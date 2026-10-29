@@ -1,0 +1,26 @@
+#!/bin/bash
+# Start Connecta CRM: ./run.sh  ->  http://127.0.0.1:5000
+set -e
+cd "$(dirname "$0")"
+
+# 1. Create the virtual environment once
+if [ ! -d .venv ]; then
+  echo "Creating .venv ..."
+  python3 -m venv .venv
+fi
+
+# 2. Install Flask only if it is missing (so the app also starts offline)
+if ! .venv/bin/python -c "import flask" 2>/dev/null; then
+  echo "Installing Flask ..."
+  .venv/bin/pip install -r requirements.txt
+fi
+
+# 3. Build connecta.db from connecta_crm.sql if it does not exist
+if [ ! -f connecta.db ]; then
+  echo "Creating connecta.db from connecta_crm.sql ..."
+  .venv/bin/python -c "import db; db.reset_db()"
+fi
+
+# 4. Start the app
+echo "Open http://127.0.0.1:5000   (stop with Ctrl+C)"
+.venv/bin/python app.py
