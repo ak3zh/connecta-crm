@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Next steps{% endblock %}
+{% block presenter %}Whole team – each responsible student explains their row{% endblock %}
+{% block content %}
+<h1>Next steps</h1>
+
+<div class="two-cols">
+  <section class="card">
+    <h2 class="ok-text">Done and working</h2>
+    <ul class="checks">
+      <li class="ok">✓ 6 tables with primary keys, foreign keys, CHECK and UNIQUE rules (<code>connecta_crm.sql</code>)</li>
+      <li class="ok">✓ ERD that matches the tables and keys</li>
+      <li class="ok">✓ Main action: create an order in one transaction (BEGIN / COMMIT / ROLLBACK)</li>
+      <li class="ok">✓ The database rejects bad data (rule tests 1–3 in the app)</li>
+      <li class="ok">✓ SQL query for VIP orders and a business decision</li>
+      <li class="ok">✓ This local demo app on top of the real database</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2 class="gold">Unfinished / planned</h2>
+    <ul class="checks">
+      <li class="todo">○ <strong>Login and role-based access – planned, not built yet.</strong>
+        Admin (owner) sees all tables; a Manager sees only his own clients, orders and tasks.</li>
+      <li class="todo">○ One clear rule for deals and orders, then update the ERD</li>
+      <li class="todo">○ Form warning before saving a phone that already exists (now the database rejects it)</li>
+      <li class="todo">○ Report: sales per manager per month (JOIN)</li>
+      <li class="todo">○ Create a follow-up task from the order page</li>
+      <li class="todo">○ Rule tests 4–6 in the app: price 0, duplicate phone, stock transaction</li>
+      <li class="todo">○ "Add client" form on the Tables page</li>
+      <li class="todo">○ Buttons to change order status (New → Paid → Delivered)</li>
+      <li class="todo">○ Several products in one order ("Add line" button)</li>
+      <li class="todo">○ Live SQL box to try our own SELECT queries</li>
+      <li class="todo">○ Small UI bugs: money format in the order list, menu highlight on the order page</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Problems and next actions</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>Problem</th><th>Why it matters</th><th>Solution</th><th>Responsible</th><th>Deadline</th></tr>
+    <tr><td>Deals and orders overlap</td><td>Same sale can be stored twice, reports wrong</td>
+        <td>Keep only ORDERS with a status (New → Paid → Delivered)</td><td>Akezhan Bekov</td><td class="nowrap">2026-11-01</td></tr>
+    <tr><td>Two managers can add the same client</td><td>Duplicate clients split order history</td>
+        <td>Phone UNIQUE + form warning</td><td>Almas, Assylbek</td><td class="nowrap">2026-11-01</td></tr>
+    <tr><td>Managers can see all clients</td><td>Client phones can leak</td>
+        <td>Role-based access: manager sees only his rows</td><td>Dias, Aslanbek</td><td class="nowrap">2026-11-08</td></tr>
+    <tr><td>Reports across many tables</td><td>Sales per manager per month needs JOIN</td>
+        <td>Write the JOIN report</td><td>Danil</td><td class="nowrap">2026-11-08</td></tr>
+  </table>
+  </div>
+</section>
+{% endblock %}

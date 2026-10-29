@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Rule tests{% endblock %}
+{% block presenter %}Student 2 – Zhengilmes Aslanbek, Student 3 – Bekberdiuly Almas, Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>Rule tests</h1>
+<p class="lead">Each test sends <strong>bad data</strong> to the database. The database must reject it.
+  After each test we do <code>ROLLBACK</code>, so our data does not change.</p>
+
+<form method="post" action="{{ url_for('rule_tests') }}">
+  <button name="test" value="all" class="btn btn-big">Run all tests</button>
+  {% if results %}
+    {% set passed = results.values()|selectattr('rejected')|list|length %}
+    <span class="summary {{ 'ok' if passed == results|length else 'bad' }}">{{ passed }} of {{ results|length }} rejected</span>
+    <span class="muted">· {{ tests|length - results|length }} tests not built yet</span>
+  {% endif %}
+</form>
+
+<div class="tests">
+{% for t in tests %}
+  {% set r = results.get(t.key) %}
+  <section class="card test" id="{{ t.key }}">
+    <div class="test-head">
+      <h2>{{ loop.index }}. {{ t.title }}</h2>
+      {% if t.ready is defined and not t.ready %}
+        <span class="badge todo">Not built yet</span>
+      {% else %}
+      <form method="post" action="{{ url_for('rule_tests') }}#{{ t.key }}">
+        <button name="test" value="{{ t.key }}" class="btn btn-small">Run test</button>
+      </form>
+      {% endif %}
+    </div>
+    <p><span class="badge rule">{{ t.rule }}</span> {{ t.idea }}</p>
+
+    {% if r %}
+      <pre class="sql">BEGIN;
+{% for s in r.sql %}{{ s }}{% if r.failed_step == loop.index %}   -- ✗ fails here{% endif %}
+{% endfor %}ROLLBACK;</pre>
+      {% if r.rejected %}
+        <p><span class="badge ok">Rejected ✓</span></p>
+        <p class="error-text"><code>{{ r.error }}</code></p>
+      {% else %}
+        <p><span class="badge bad">NOT rejected ✗</span> The database accepted bad data!</p>
+      {% endif %}
+      {% if r.after %}
+        <p class="label-small">After ROLLBACK</p>
+        <ul class="checks">
+          {% for text, ok in r.after %}<li class="{{ 'ok' if ok else 'bad' }}">{{ '✓' if ok else '✗' }} <code>{{ text }}</code></li>{% endfor %}
+        </ul>
+        <p class="muted small">Steps 1–2 worked, step 3 failed, so ROLLBACK removed the order and the line too.
+          There is no order without stock.</p>
+      {% endif %}
+    {% elif t.ready is defined and not t.ready %}
+      <p class="muted">Planned SQL (the test runner for this one is not finished):</p>
+      <pre class="sql dim">{% for s in previews[t.key] %}{{ s }}
+{% endfor %}</pre>
+    {% else %}
+      <pre class="sql dim">{% for s in previews[t.key] %}{{ s }}
+{% endfor %}</pre>
+    {% endif %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

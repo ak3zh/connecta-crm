@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Database{% endblock %}
+{% block presenter %}Student 2 – Zhengilmes Aslanbek, Student 3 – Bekberdiuly Almas, Student 4 – Zhumash Assylbek{% endblock %}
+{% block content %}
+<h1>Database design</h1>
+
+<section class="card">
+  <h2>Shared database plan</h2>
+  <p class="muted small">Primary key and foreign key columns are read live from the database (PRAGMA).</p>
+  <div class="scroll">
+  <table class="plan">
+    <tr><th>Table</th><th>Purpose</th><th>Important fields</th><th>Primary key</th><th>Foreign key</th><th>Rules and data types</th></tr>
+    {% for p in plan %}
+      <tr>
+        <td><strong>{{ p.table }}</strong></td><td>{{ p.purpose }}</td><td>{{ p.fields }}</td>
+        <td><span class="badge pk">{{ p.pk }}</span></td>
+        <td>{% if p.fk == '–' %}–{% else %}{% for fk in p.fk.split(', ') %}<span class="badge fk">{{ fk }}</span> {% endfor %}{% endif %}</td>
+        <td>{{ p.rules }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>ERD</h2>
+  <a href="{{ url_for('static', filename='erd.png') }}" target="_blank">
+    <img class="erd" src="{{ url_for('static', filename='erd.png') }}" alt="Connecta CRM ERD"></a>
+  <p class="muted small">Click the picture to open it full size.</p>
+</section>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Relationships</h2>
+    <table>
+      {% for a, kind, b, note in relationships %}
+        <tr><td><strong>{{ a }}</strong></td><td class="gold nowrap">{{ kind }}</td><td><strong>{{ b }}</strong></td>
+            <td class="muted">{{ note }}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section class="card highlight">
+    <h2>One fact in one place</h2>
+    <ul>
+      <li>The client <strong>phone</strong> is stored only in <strong>CLIENTS</strong>. Orders and tasks keep only <code>client_id</code>.</li>
+      <li>The <strong>product name</strong> is stored only in <strong>PRODUCTS</strong>. Order lines keep only <code>product_id</code>.</li>
+      <li><strong>ORDER_ITEMS</strong> keeps <code>unit_price</code> = the price <em>at the moment of the order</em>,
+        so old orders stay correct when the price in PRODUCTS changes later.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

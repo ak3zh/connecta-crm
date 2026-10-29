@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block content %}
+<h1>Connecta CRM</h1>
+<p class="lead">A CRM for a small business. <strong>Main action:</strong>
+  a sales manager creates a new order for a client.</p>
+
+<div class="counters">
+  {% for label, value in counts.items() %}
+    <div class="counter"><div class="num">{{ value }}</div><div class="label">{{ label }}</div></div>
+  {% endfor %}
+</div>
+
+<p><a class="btn btn-big" href="{{ url_for('new_order') }}">+ Create a new order</a></p>
+
+<section class="card">
+  <h2>Open and overdue tasks</h2>
+  <p class="muted">TASKS joined with CLIENTS, so the manager sees who to call and the phone number.</p>
+  <table>
+    <tr><th>Task</th><th>Client</th><th>Phone</th><th>Due time</th><th>Status</th></tr>
+    {% for t in tasks %}
+      <tr>
+        <td>{{ t.title }}</td><td>{{ t.full_name }}</td><td>{{ t.phone }}</td>
+        <td>{{ t.due_time }}</td><td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No open tasks.</td></tr>
+    {% endfor %}
+  </table>
+  <p class="label-small">SQL used</p>
+  <pre class="sql">{{ tasks_sql }}</pre>
+</section>
+{% endblock %}

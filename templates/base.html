@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} – Connecta CRM</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <!-- Top navigation: all pages, in demo order -->
+  <nav class="topnav">
+    <a class="brand" href="{{ url_for('home') }}">Connecta <span>CRM</span></a>
+    {% for endpoint, label in [('home', 'Home'), ('new_order', 'New order'), ('orders', 'Orders'),
+                                ('tables', 'Tables'), ('database', 'Database'), ('sql_page', 'SQL'),
+                                ('rule_tests', 'Rule tests'), ('next_steps', 'Next steps')] %}
+      <a href="{{ url_for(endpoint) }}"
+         class="{{ 'active' if request.endpoint == endpoint }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <main>
+    <p class="presenter">Presented by: {% block presenter %}{% endblock %}</p>
+
+    <!-- Green / red messages after an action -->
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="msg msg-{{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <span>Connecta CRM · BIS Task 9 (INFT3107) · KBTU · data from <code>connecta_crm.sql</code></span>
+    <form method="post" action="{{ url_for('reset') }}"
+          onsubmit="return confirm('Rebuild the database from connecta_crm.sql? All demo changes will be lost.');">
+      <button class="btn btn-small btn-outline">Reset demo data</button>
+    </form>
+  </footer>
+</body>
+</html>

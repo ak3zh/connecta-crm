@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}New order{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov, Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>New order <span class="tag-gold">main action</span></h1>
+
+{% if error %}
+  <div class="msg msg-error">
+    <strong>{{ error.rule }}</strong><br>
+    Failed at: <code>{{ error.step }}</code><br>
+    {% if error.sqlite %}SQLite error: <code>{{ error.sqlite }}</code><br>{% endif %}
+    <strong>Nothing was saved (ROLLBACK).</strong>
+  </div>
+{% endif %}
+
+<div class="two-cols">
+  <form method="post" class="card" id="order-form" onsubmit="saveOnce(this)">
+    <h2>Order</h2>
+    <div class="row">
+    <label>Client
+      <select name="client_id">
+        <option value="">– choose client –</option>
+        {% for c in clients %}
+          <option value="{{ c.client_id }}" {{ 'selected' if form.client_id == c.client_id|string }}>
+            {{ c.full_name }}{% if c.company_name %} ({{ c.company_name }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Manager
+      <select name="user_id">
+        <option value="">– choose manager –</option>
+        {% for m in managers %}
+          <option value="{{ m.user_id }}" {{ 'selected' if form.user_id == m.user_id|string }}>{{ m.full_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    </div>
+    <div class="row">
+      <label>Order date <input type="date" name="order_date" value="{{ form.order_date }}"></label>
+      <label>Delivery date <input type="date" name="delivery_date" value="{{ form.delivery_date }}"></label>
+    </div>
+
+    <h2>Products</h2>
+    <div id="lines">
+      {% for pid, qty in lines %}
+        <div class="line">
+          <select name="product_id">
+            <option value="">– choose product –</option>
+            {% for p in products %}
+              <option value="{{ p.product_id }}" {{ 'selected' if pid == p.product_id|string }}>
+                {{ p.product_name }} – {{ p.price|money }} – stock {{ p.stock_quantity }}</option>
+            {% endfor %}
+          </select>
+          <input type="number" name="quantity" value="{{ qty }}" class="qty" title="Quantity">
+        </div>
+      {% endfor %}
+    </div>
+    <div class="buttons form-actions">
+      <span class="muted small">More products in one order – coming soon</span>
+      <button class="btn btn-big">Save order</button>
+    </div>
+  </form>
+
+  <section class="card">
+    <h2>What happens on "Save"</h2>
+    <p>Everything runs in <strong>one transaction</strong>:</p>
+    <pre class="sql">BEGIN;
+-- 1) the order
+INSERT INTO orders
+  VALUES (max+1, client, manager,
+          order_date, delivery_date,
+          'New', total);
+-- 2) one row per product line
+INSERT INTO order_items
+  VALUES (..., quantity, unit_price);
+-- 3) take products from stock
+UPDATE products
+   SET stock_quantity = stock_quantity - qty
+ WHERE product_id = ...;
+COMMIT;   -- any error: ROLLBACK</pre>
+    <p class="muted">Python does <strong>not</strong> check stock or dates. The database CHECK rules
+      do it: <code>stock_quantity &gt;= 0</code>, <code>delivery_date &gt;= order_date</code>,
+      <code>quantity &gt; 0</code>.</p>
+    <p class="muted">Try it: order 10 × Gift box (stock 8), or a delivery date before the order date.</p>
+  </section>
+</div>
+
+<script>
+  // A double click on "Save order" must not create two orders
+  function saveOnce(form) {
+    const button = form.querySelector(".btn-big");
+    button.disabled = true;
+    button.textContent = "Saving…";
+  }
+
+  // Coming back with the browser "Back" button: make the button work again
+  window.addEventListener("pageshow", () => {
+    const button = document.querySelector("#order-form .btn-big");
+    button.disabled = false;
+    button.textContent = "Save order";
+  });
+</script>
+{% endblock %}

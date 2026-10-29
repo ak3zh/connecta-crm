@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Order {{ order.order_id }}{% endblock %}
+{% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('orders') }}">← All orders</a></p>
+<h1>Order {{ order.order_id }} <span class="status status-{{ order.status }}">{{ order.status }}</span></h1>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Order details</h2>
+    <dl class="details">
+      <dt>Client</dt><dd>{{ order.client }}{% if order.company_name %} ({{ order.company_name }}){% endif %} · {{ order.phone }}</dd>
+      <dt>Manager</dt><dd>{{ order.manager }}</dd>
+      <dt>Order date</dt><dd>{{ order.order_date }}</dd>
+      <dt>Delivery date</dt><dd>{{ order.delivery_date }}</dd>
+      <dt>Status</dt><dd>{{ order.status }}</dd>
+      <dt>Total</dt><dd class="gold">{{ order.total_amount|money }}</dd>
+    </dl>
+
+    <h3>Change status</h3>
+    <div class="placeholder">Buttons New → Paid → Delivered / Cancelled – <strong>coming soon</strong></div>
+  </section>
+
+  <section class="card connected">
+    <h2>Connected records (foreign keys)</h2>
+    {# Each row: FK in ORDERS  →  PK in the other table #}
+    {% for fk_col, table, pk_col, value, name in [('client_id', 'clients', 'client_id', order.client_id, order.client),
+                                                  ('user_id', 'users', 'user_id', order.user_id, order.manager)] %}
+      <div class="fk-row">
+        <div class="node">
+          <span class="node-title">orders</span>
+          <code class="fk">{{ fk_col }} = {{ value }}</code>
+          <span class="badge fk">FK</span>
+        </div>
+        <span class="arrow">→</span>
+        <div class="node">
+          <span class="node-title">{{ table }}</span>
+          <code class="pk">{{ pk_col }} = {{ value }}</code>
+          <span><span class="badge pk">PK</span> <strong>{{ name }}</strong></span>
+        </div>
+      </div>
+    {% endfor %}
+    <p class="muted">The order stores only the ID. The name and phone are stored once, in CLIENTS.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Order lines</h2>
+  <table>
+    <tr><th>order_item_id</th><th>Product</th><th class="num-col">Quantity</th>
+        <th class="num-col">Unit price</th><th class="num-col">Line total</th></tr>
+    {% for l in lines %}
+      <tr><td>{{ l.order_item_id }}</td><td>{{ l.product_name }}</td><td class="num-col">{{ l.quantity }}</td>
+          <td class="num-col">{{ l.unit_price|money }}</td><td class="num-col">{{ l.line_total|money }}</td></tr>
+    {% endfor %}
+    <tr class="total-row"><td colspan="4">Total (orders.total_amount)</td><td class="num-col">{{ order.total_amount|money }}</td></tr>
+  </table>
+  <p class="label-small">SQL used (JOIN order_items + products)</p>
+  <pre class="sql">{{ lines_sql | replace('?', order.order_id|string) }}</pre>
+</section>
+{% endblock %}

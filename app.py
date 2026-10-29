@@ -1,0 +1,398 @@
+"""Connecta CRM - local demo app for BIS Task 9.
+
+Run with ./run.sh and open http://127.0.0.1:5000
+All routes (pages) are in this file. Database helpers are in db.py.
+"""
+import sqlite3
+from datetime import date, timedelta
+
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
+
+import db
+
+app = Flask(__name__)
+app.secret_key = "connecta-local-demo"   # needed for flash messages (local demo only)
+
+TABLES = ["users", "clients", "products", "orders", "order_items", "tasks"]
+
+# ---------- small helpers ----------
+
+@app.template_filter("money")
+def money(value):
+    """126000 -> '126,000 ₸'"""
+    return "" if value is None else f"{value:,.0f} ₸"
+
+
+def next_id(conn, table, column):
+    """Next primary key = MAX + 1 (table/column names are fixed in our code, not user input)."""
+    return conn.execute(f"SELECT COALESCE(MAX({column}), 0) + 1 FROM {table}").fetchone()[0]
+
+
+def empty_to_null(value):
+    """An empty form field becomes NULL, so the NOT NULL rule in the database can reject it."""
+    value = (value or "").strip()
+    return value or None
+
+
+# Turn an SQLite error message into a simple sentence: which rule failed.
+# Order matters: "unit_price > 0" must be checked before "price > 0".
+RULES = [
+    ("stock_quantity >= 0", "CHECK rule: not enough products in stock (stock_quantity >= 0)."),
+    ("delivery_date >= order_date", "CHECK rule: delivery date cannot be earlier than order date."),
+    ("total_amount > 0", "CHECK rule: total_amount must be greater than 0 "
+                         "(choose at least one product with quantity above 0)."),
+    ("unit_price > 0", "CHECK rule: unit_price must be greater than 0."),
+    ("quantity > 0", "CHECK rule: quantity must be greater than 0."),
+    ("price > 0", "CHECK rule: price must be greater than 0."),
+    ("status IN", "CHECK rule: status can only be one of the allowed values."),
+    ("UNIQUE constraint failed: clients.phone", "UNIQUE rule: a client with this phone already exists."),
+    ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
+    ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
+]
+
+
+def explain(error):
+    message = str(error)
+    if message.startswith("NOT NULL"):                 # e.g. "NOT NULL constraint failed: clients.phone"
+        return f"NOT NULL rule: {message.split(': ')[-1]} is required (the field is empty)."
+    for text, rule in RULES:
+        if text in message:
+            return rule
+    return "Database rule failed."
+
+
+# ---------- 1. Home ----------
+
+OPEN_TASKS_SQL = """SELECT t.title, t.due_time, t.status, c.full_name, c.phone
+FROM tasks t JOIN clients c ON t.client_id = c.client_id
+WHERE t.status <> 'Done'
+ORDER BY t.due_time;"""
+
+
+@app.route("/")
+def home():
+    conn = db.connect()
+    counts = {
+        "Clients": conn.execute("SELECT COUNT(*) FROM clients").fetchone()[0],
+        "Products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+        "Orders": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
+        "Open tasks": conn.execute("SELECT COUNT(*) FROM tasks WHERE status <> 'Done'").fetchone()[0],
+    }
+    tasks = conn.execute(OPEN_TASKS_SQL).fetchall()
+    conn.close()
+    return render_template("home.html", counts=counts, tasks=tasks, tasks_sql=OPEN_TASKS_SQL)
+
+
+# ---------- 2. New order (THE MAIN ACTION) ----------
+
+def save_order(conn, form, lines):
+    """Save one order in ONE transaction. Returns (order_id, None) or (None, error_info).
+
+    We do NOT check stock or dates in Python: the database CHECK rules do it.
+    """
+    prices = {str(p["product_id"]): p["price"] for p in conn.execute("SELECT product_id, price FROM products")}
+    try:
+        lines = [(pid, int(qty)) for pid, qty in lines]   # quantity must be a whole number
+    except ValueError:
+        return None, {"step": "Reading the form", "rule": "Quantity must be a whole number.", "sqlite": None}
+    total = sum(prices.get(pid, 0) * qty for pid, qty in lines)
+
+    step = "BEGIN"
+    try:
+        conn.execute("BEGIN")
+        order_id = next_id(conn, "orders", "order_id")
+
+        step = "Step 1: INSERT INTO orders"
+        conn.execute(
+            "INSERT INTO orders (order_id, client_id, user_id, order_date, delivery_date, status, total_amount) "
+            "VALUES (?, ?, ?, ?, ?, 'New', ?)",
+            (order_id, empty_to_null(form.get("client_id")), empty_to_null(form.get("user_id")),
+             empty_to_null(form.get("order_date")), empty_to_null(form.get("delivery_date")), total))
+
+        for pid, qty in lines:
+            step = f"Step 2: INSERT INTO order_items (product_id = {pid})"
+            conn.execute("INSERT INTO order_items VALUES (?, ?, ?, ?, ?)",
+                         (next_id(conn, "order_items", "order_item_id"), order_id, pid, qty, prices.get(pid)))
+
+        for pid, qty in lines:
+            step = f"Step 3: UPDATE products SET stock_quantity = stock_quantity - {qty} WHERE product_id = {pid}"
+            conn.execute("UPDATE products SET stock_quantity = stock_quantity - ? WHERE product_id = ?", (qty, pid))
+
+        conn.execute("COMMIT")   # all steps worked -> save everything
+        return order_id, None
+    except sqlite3.IntegrityError as error:
+        conn.execute("ROLLBACK")  # one step failed -> undo everything
+        return None, {"step": step, "rule": explain(error), "sqlite": str(error)}
+
+
+@app.route("/orders/new", methods=["GET", "POST"])
+def new_order():
+    conn = db.connect()
+    today = date.today()
+    form = {"client_id": "", "user_id": "", "order_date": today.isoformat(),
+            "delivery_date": (today + timedelta(days=2)).isoformat()}
+    lines = [("", "1")]
+    error = None
+
+    if request.method == "POST":
+        form = request.form.to_dict()
+        # product lines come as two lists; skip lines without a product
+        lines = [(pid, qty) for pid, qty in zip(request.form.getlist("product_id"),
+                                                request.form.getlist("quantity")) if pid]
+        order_id, error = save_order(conn, form, lines)
+        if order_id:
+            conn.close()
+            flash(f"Order {order_id} saved: 1 row in ORDERS, {len(lines)} row(s) in ORDER_ITEMS, "
+                  f"stock updated in PRODUCTS (COMMIT).", "ok")
+            return redirect(url_for("order_page", order_id=order_id))
+        lines = lines or [("", "1")]
+
+    clients = conn.execute("SELECT client_id, full_name, company_name FROM clients ORDER BY client_id").fetchall()
+    managers = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
+    products = conn.execute("SELECT * FROM products ORDER BY product_id").fetchall()
+    conn.close()
+    return render_template("new_order.html", clients=clients, managers=managers, products=products,
+                           form=form, lines=lines, error=error)
+
+
+# ---------- 3. Orders ----------
+
+@app.route("/orders")
+def orders():
+    conn = db.connect()
+    rows = conn.execute("""
+        SELECT o.order_id, o.order_date, c.full_name AS client, u.full_name AS manager,
+               o.status, o.total_amount
+        FROM orders o
+        JOIN clients c ON o.client_id = c.client_id
+        JOIN users u   ON o.user_id = u.user_id
+        ORDER BY o.order_id DESC""").fetchall()
+    conn.close()
+    return render_template("orders.html", orders=rows)
+
+
+LINES_SQL = """SELECT oi.order_item_id, p.product_name, oi.quantity, oi.unit_price,
+       oi.quantity * oi.unit_price AS line_total
+FROM order_items oi JOIN products p ON oi.product_id = p.product_id
+WHERE oi.order_id = ?;"""
+
+
+@app.route("/orders/<int:order_id>")
+def order_page(order_id):
+    conn = db.connect()
+    order = conn.execute("""
+        SELECT o.*, c.full_name AS client, c.phone, c.company_name, u.full_name AS manager
+        FROM orders o
+        JOIN clients c ON o.client_id = c.client_id
+        JOIN users u   ON o.user_id = u.user_id
+        WHERE o.order_id = ?""", (order_id,)).fetchone()
+    if order is None:
+        conn.close()
+        abort(404)
+    lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
+    conn.close()
+    return render_template("order.html", order=order, lines=lines, lines_sql=LINES_SQL)
+
+
+# ---------- 4. Tables ----------
+
+def table_info(conn, name):
+    """Columns (with PK / FK / UNIQUE info) and all rows of one table."""
+    fks = {fk["from"]: fk["table"] for fk in conn.execute(f"PRAGMA foreign_key_list({name})")}
+    unique = set()
+    for index in conn.execute(f"PRAGMA index_list({name})"):
+        if index["unique"] and index["origin"] == "u":        # "u" = UNIQUE written in CREATE TABLE
+            unique.update(col["name"] for col in conn.execute(f'PRAGMA index_info("{index["name"]}")'))
+    columns = [{"name": col["name"], "type": col["type"], "pk": col["pk"] > 0, "fk": fks.get(col["name"]),
+                "unique": col["name"] in unique, "notnull": bool(col["notnull"])}
+               for col in conn.execute(f"PRAGMA table_info({name})")]
+    rows = conn.execute(f"SELECT * FROM {name}").fetchall()
+    return {"name": name, "columns": columns, "rows": rows}
+
+
+@app.route("/tables")
+def tables():
+    conn = db.connect()
+    info = [table_info(conn, name) for name in TABLES]
+    managers = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
+    conn.close()
+    return render_template("tables.html", tables=info, managers=managers)
+
+
+# ---------- 5. Database ----------
+
+# Text from our Word file (section 2). PK and FK columns are read live from the database.
+PLAN = [
+    ("users", "Owner and managers who work in the CRM", "full_name, email, role",
+     "INTEGER id; email VARCHAR(100) required and UNIQUE; role only Admin / Manager / User"),
+    ("clients", "Each client stored once", "full_name, phone, company_name, created_at",
+     "phone VARCHAR(12) required and UNIQUE, format +7XXXXXXXXXX; created_at DATE"),
+    ("products", "What the business sells", "product_name, price, stock_quantity",
+     "price DECIMAL(10,2) > 0; stock_quantity INTEGER ≥ 0"),
+    ("orders", "Every order of a client", "order_date, delivery_date, status, total_amount",
+     "delivery_date ≥ order_date; status only New / Paid / Delivered / Cancelled; total_amount DECIMAL(10,2) > 0"),
+    ("order_items", "Bridge table: products inside each order (M:N)", "quantity, unit_price",
+     "quantity INTEGER > 0; unit_price DECIMAL(10,2) > 0; valid FK required"),
+    ("tasks", "Follow-up calls and reminders", "title, due_time, status",
+     "title VARCHAR(150) required; due_time TIMESTAMP; status only Open / Done / Overdue"),
+]
+
+RELATIONSHIPS = [
+    ("USERS", "1 : M", "CLIENTS", "one manager manages many clients (clients.assigned_user_id)"),
+    ("USERS", "1 : M", "ORDERS", "one manager creates many orders (orders.user_id)"),
+    ("CLIENTS", "1 : M", "ORDERS", "one client can make many orders (orders.client_id)"),
+    ("ORDERS", "M : N", "PRODUCTS", "via the bridge table ORDER_ITEMS (order_id + product_id)"),
+    ("CLIENTS", "1 : M", "TASKS", "one client can have many tasks (tasks.client_id)"),
+    ("USERS", "1 : M", "TASKS", "one manager can have many tasks (tasks.user_id)"),
+]
+
+
+@app.route("/database")
+def database():
+    conn = db.connect()
+    plan = []
+    for name, purpose, fields, rules in PLAN:
+        pk = [c["name"] for c in conn.execute(f"PRAGMA table_info({name})") if c["pk"]]
+        fks = [f'{fk["from"]} → {fk["table"].upper()}' for fk in conn.execute(f"PRAGMA foreign_key_list({name})")]
+        plan.append({"table": name.upper(), "purpose": purpose, "fields": fields,
+                     "pk": ", ".join(pk), "fk": ", ".join(reversed(fks)) or "–", "rules": rules})
+    conn.close()
+    return render_template("database.html", plan=plan, relationships=RELATIONSHIPS)
+
+
+# ---------- 6. SQL ----------
+
+VIP_SQL = "SELECT order_id, client_id, total_amount FROM orders WHERE total_amount > 100000;"
+VIP_JOIN_SQL = """SELECT o.order_id, o.client_id, c.full_name, c.company_name, o.total_amount
+FROM orders o JOIN clients c ON o.client_id = c.client_id
+WHERE o.total_amount > 100000;"""
+
+
+def run_select(sql):
+    """Run ONE read-only query. Returns {"columns", "rows", "error"}."""
+    sql = (sql or "").strip()
+    if not sql.upper().startswith("SELECT"):
+        return {"columns": [], "rows": [], "error": "Refused: only SELECT queries are allowed here (read-only)."}
+    conn = db.connect_readonly()          # even if something slips through, the file is read-only
+    try:
+        cursor = conn.execute(sql)        # sqlite3 runs only one statement at a time
+        return {"columns": [d[0] for d in cursor.description], "rows": cursor.fetchall(), "error": None}
+    except (sqlite3.Error, sqlite3.Warning) as error:
+        return {"columns": [], "rows": [], "error": f"SQLite error: {error}"}
+    finally:
+        conn.close()
+
+
+@app.route("/sql")
+def sql_page():
+    return render_template("sql.html", vip_sql=VIP_SQL, vip=run_select(VIP_SQL),
+                           vip_join_sql=VIP_JOIN_SQL, vip_join=run_select(VIP_JOIN_SQL))
+
+
+# ---------- 7. Rule tests ----------
+
+# Each test is bad SQL that the database must reject.
+# {order_id}, {item_id}, {product_id}, {client_id} = next free id, so only the tested rule can fail.
+RULE_TESTS = [
+    {"key": "pk", "title": "Duplicate primary key", "rule": "PRIMARY KEY (UNIQUE)",
+     "idea": "Order 5001 already exists. We insert order 5001 again.",
+     "sql": ["INSERT INTO orders VALUES (5001, 101, 2, '2026-10-29', '2026-10-30', 'New', 12500);"]},
+    {"key": "fk", "title": "Orphan record", "rule": "FOREIGN KEY",
+     "idea": "Client 777 does not exist. An order for this client must be rejected.",
+     "sql": ["INSERT INTO orders VALUES ({order_id}, 777, 2, '2026-10-29', '2026-10-30', 'New', 12500);"]},
+    {"key": "dates", "title": "Delivery date before order date", "rule": "CHECK (delivery_date >= order_date)",
+     "idea": "Order on 29 October, delivery on 20 October – impossible.",
+     "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-20', 'New', 12500);"]},
+    {"key": "price", "ready": False, "title": "Product with price 0", "rule": "CHECK (price > 0)",
+     "idea": "A product cannot cost 0 or less.",
+     "sql": ["INSERT INTO products VALUES ({product_id}, 'Free sample', 0, 10);"]},
+    {"key": "phone", "ready": False, "title": "Duplicate client phone", "rule": "UNIQUE (phone)",
+     "idea": "Phone +77010000001 already belongs to Aru Flowers.",
+     "sql": ["INSERT INTO clients VALUES ({client_id}, 'Aru Flowers copy', '+77010000001', NULL, 2, '2026-10-29');"]},
+    {"key": "stock", "ready": False, "title": "Transaction with not enough stock", "rule": "CHECK (stock_quantity >= 0) + ROLLBACK",
+     "idea": "Order 10 × Gift box, but stock is only 8 (sample data). Step 3 fails, so steps 1–2 are undone too.",
+     "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-30', 'New', 30000);",
+             "INSERT INTO order_items VALUES ({item_id}, {order_id}, 2, 10, 3000);",
+             "UPDATE products SET stock_quantity = stock_quantity - 10 WHERE product_id = 2;"]},
+]
+
+
+def gift_box_stock(conn):
+    return conn.execute("SELECT stock_quantity FROM products WHERE product_id = 2").fetchone()[0]
+
+
+def free_ids(conn):
+    """Next free id in each table, used in the test SQL instead of {order_id} etc."""
+    return {"order_id": next_id(conn, "orders", "order_id"), "item_id": next_id(conn, "order_items", "order_item_id"),
+            "product_id": next_id(conn, "products", "product_id"), "client_id": next_id(conn, "clients", "client_id")}
+
+
+def run_rule_test(test):
+    """Run the bad SQL inside a transaction, catch the error, then ROLLBACK."""
+    conn = db.connect()
+    ids = free_ids(conn)
+    statements = [sql.format(**ids) for sql in test["sql"]]
+    stock_before = gift_box_stock(conn)
+    result = {"test": test, "sql": statements, "rejected": False, "error": None, "failed_step": None}
+
+    conn.execute("BEGIN")
+    try:
+        for step, sql in enumerate(statements, start=1):
+            result["failed_step"] = step
+            conn.execute(sql)
+        result["failed_step"] = None          # nothing failed (this would be a problem!)
+    except sqlite3.IntegrityError as error:
+        result["rejected"] = True
+        result["error"] = f"sqlite3.IntegrityError: {error}"
+    finally:
+        conn.execute("ROLLBACK")              # always undo: tests never change our data
+
+    if test["key"] == "stock":                # prove that steps 1–2 were undone
+        oid = ids["order_id"]
+        orders_left = conn.execute("SELECT COUNT(*) FROM orders WHERE order_id = ?", (oid,)).fetchone()[0]
+        items_left = conn.execute("SELECT COUNT(*) FROM order_items WHERE order_id = ?", (oid,)).fetchone()[0]
+        stock_after = gift_box_stock(conn)
+        result["after"] = [
+            (f"SELECT COUNT(*) FROM orders WHERE order_id = {oid};  →  {orders_left}", orders_left == 0),
+            (f"SELECT COUNT(*) FROM order_items WHERE order_id = {oid};  →  {items_left}", items_left == 0),
+            (f"Gift box stock before: {stock_before}, after ROLLBACK: {stock_after}", stock_after == stock_before),
+        ]
+    conn.close()
+    return result
+
+
+@app.route("/tests", methods=["GET", "POST"])
+def rule_tests():
+    results = {}
+    if request.method == "POST":
+        chosen = request.form.get("test", "all")
+        for test in RULE_TESTS:
+            if chosen in ("all", test["key"]) and test.get("ready", True):   # skip tests not built yet
+                results[test["key"]] = run_rule_test(test)
+    # SQL shown before a test runs, with the real ids filled in
+    conn = db.connect()
+    ids = free_ids(conn)
+    conn.close()
+    previews = {test["key"]: [sql.format(**ids) for sql in test["sql"]] for test in RULE_TESTS}
+    return render_template("tests.html", tests=RULE_TESTS, results=results, previews=previews)
+
+
+# ---------- 8. Next steps ----------
+
+@app.route("/next")
+def next_steps():
+    return render_template("next.html")
+
+
+# ---------- Footer: reset demo data ----------
+
+@app.route("/reset", methods=["POST"])
+def reset():
+    db.reset_db()
+    flash("Demo data reset: connecta.db was rebuilt from connecta_crm.sql.", "ok")
+    return redirect(url_for("home"))
+
+
+if __name__ == "__main__":
+    db.ensure_db()                            # create connecta.db if it does not exist
+    app.run(host="127.0.0.1", port=5000, debug=False)

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}SQL{% endblock %}
+{% block presenter %}Student 5 – Kozlov Danil{% endblock %}
+{% block content %}
+<h1>SQL query and business use</h1>
+<p class="lead">Question: which orders are bigger than 100,000 tenge?</p>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>1. Main query</h2>
+    <pre class="sql big">{{ vip_sql }}</pre>
+    {% with result = vip %}{% include "_result.html" %}{% endwith %}
+  </section>
+
+  <section class="card">
+    <h2>How to read it</h2>
+    <table>
+      <tr><td><code>SELECT</code></td><td>which <strong>columns</strong> we want</td></tr>
+      <tr><td><code>FROM</code></td><td>which <strong>table</strong></td></tr>
+      <tr><td><code>WHERE</code></td><td>the <strong>condition</strong> (only big orders)</td></tr>
+    </table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>2. Same result with client names (JOIN)</h2>
+  <pre class="sql">{{ vip_join_sql }}</pre>
+  {% with result = vip_join %}{% include "_result.html" %}{% endwith %}
+</section>
+
+<div class="msg msg-gold big-text">
+  <strong>Business decision:</strong> give the biggest clients a discount or a personal manager.
+</div>
+
+<div class="placeholder">Live SQL box (type your own SELECT query) – <strong>not built yet</strong></div>
+{% endblock %}
