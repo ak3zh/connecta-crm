@@ -1,0 +1,9 @@
+# Python virtual environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local database: run.sh rebuilds it from connecta_crm.sql
+connecta.db
+
+.DS_Store
