@@ -225,3 +225,7 @@ footer {
   color: var(--muted); background: rgba(170, 179, 194, 0.05); margin-top: 14px;
 }
 .badge.todo { color: var(--muted); border-color: var(--muted); border-style: dashed; }
+
+/* Login box on the right side of the top menu (templates/user_box.html, login feature) */
+.user-box { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9em; }
+.user-box strong { color: var(--text); }

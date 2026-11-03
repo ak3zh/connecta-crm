@@ -3,12 +3,15 @@
 Run with ./run.sh and open http://127.0.0.1:5000
 All routes (pages) are in this file. Database helpers are in db.py.
 """
+import importlib
+import pkgutil
 import sqlite3
 from datetime import date, timedelta
 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
 import db
+import features
 
 app = Flask(__name__)
 app.secret_key = "connecta-local-demo"   # needed for flash messages (local demo only)
@@ -422,6 +425,23 @@ def reset():
     db.reset_db()
     flash("Demo data reset: connecta.db was rebuilt from connecta_crm.sql.", "ok")
     return redirect(url_for("home"))
+
+
+# ---------- Team features ----------
+# Every file in features/ is one team member's part, with its own pages (a Flask Blueprint "bp").
+# NAV = [(endpoint, label)] in that file adds links to the top menu.
+# So each person only adds NEW files and nobody overwrites app.py.
+
+EXTRA_NAV = []
+for module_info in pkgutil.iter_modules(features.__path__):
+    module = importlib.import_module(f"features.{module_info.name}")
+    app.register_blueprint(module.bp)
+    EXTRA_NAV.extend(getattr(module, "NAV", []))
+
+
+@app.context_processor
+def extra_nav():
+    return {"extra_nav": EXTRA_NAV}
 
 
 if __name__ == "__main__":
