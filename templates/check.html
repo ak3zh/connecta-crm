@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Database check{% endblock %}
+{% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
+{% block content %}
+<h1>Database check</h1>
+<p class="muted">Is the structure right, and can we save a row that points to an id that does not exist?</p>
+
+<section class="card">
+  <h2>1. Structure of every table</h2>
+  <table>
+    <tr><th>Table</th><th>Primary key</th><th>Foreign keys</th><th class="num-col">Rows</th></tr>
+    {% for t in structure %}
+      <tr>
+        <td><strong>{{ t.table|upper }}</strong></td>
+        <td><span class="badge pk">PK</span> <code>{{ t.pk }}</code></td>
+        <td>{% for fk in t.fks %}<span class="badge fk">FK</span> <code>{{ fk }}</code><br>{% else %}<span class="muted">–</span>{% endfor %}</td>
+        <td class="num-col">{{ t.rows }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>2. Health check</h2>
+  <p><code>PRAGMA integrity_check</code> →
+    <strong class="{{ 'ok-text' if integrity == 'ok' else 'gold' }}">{{ integrity }}</strong></p>
+  <p><code>PRAGMA foreign_key_check</code> →
+    {% if orphans %}<strong class="gold">{{ orphans|length }} orphan row(s) found</strong>
+    {% else %}<strong class="ok-text">no orphan rows ✓</strong>{% endif %}</p>
+</section>
+
+<section class="card">
+  <h2>3. Rows that point to an id that does not exist</h2>
+  <form method="post"><button class="btn">Try to save them</button></form>
+  {% if results %}
+    {% for r in results %}
+      <p class="label-small">{{ r.label }}</p>
+      <pre class="sql">{{ r.sql }}</pre>
+      {% if r.rejected %}<p><span class="badge ok">Rejected ✓</span></p>
+      {% else %}<p><span class="badge bad">NOT rejected ✗</span></p>{% endif %}
+      <p class="error-text"><code>{{ r.error }}</code></p>
+    {% endfor %}
+    <p class="muted">After each try we do ROLLBACK, so the data does not change.</p>
+  {% endif %}
+</section>
+{% endblock %}
