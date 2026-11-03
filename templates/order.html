@@ -18,7 +18,16 @@
     </dl>
 
     <h3>Change status</h3>
-    <div class="placeholder">Buttons New → Paid → Delivered / Cancelled – <strong>coming soon</strong></div>
+    {% if next_status %}
+      <form method="post" action="{{ url_for('change_status', order_id=order.order_id) }}" class="buttons">
+        {% for s in next_status %}
+          <button name="status" value="{{ s }}" class="btn {{ 'btn-danger' if s == 'Cancelled' else '' }}">→ {{ s }}</button>
+        {% endfor %}
+      </form>
+      <p class="muted">New → Paid → Delivered. New or Paid can also be Cancelled.</p>
+    {% else %}
+      <p class="muted">{{ order.status }} is a final status: it cannot be changed.</p>
+    {% endif %}
   </section>
 
   <section class="card connected">

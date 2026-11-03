@@ -124,6 +124,36 @@ def test_sql_vip_query_returns_only_order_5002(client):
     assert "126000" in page and "Nurlan Auto" in page and "Business decision" in page
 
 
+def status(order_id):
+    conn = db.connect()
+    value = conn.execute("SELECT status FROM orders WHERE order_id = ?", (order_id,)).fetchone()[0]
+    conn.close()
+    return value
+
+
+def test_order_status_buttons(client):
+    page = client.get("/orders/5003").get_data(as_text=True)           # 5003 is New in the sample data
+    assert 'value="Paid"' in page and 'value="Cancelled"' in page and 'value="Delivered"' not in page
+
+    page = client.post("/orders/5003/status", data={"status": "Paid"}, follow_redirects=True).get_data(as_text=True)
+    assert status(5003) == "Paid" and "status changed from New to Paid" in page
+    client.post("/orders/5003/status", data={"status": "Delivered"})
+    assert status(5003) == "Delivered"
+    page = client.get("/orders/5003").get_data(as_text=True)
+    assert "final status" in page and 'name="status"' not in page        # no buttons any more
+
+
+def test_wrong_status_change_is_refused(client):
+    # wrong step: a New order cannot jump straight to Delivered
+    page = client.post("/orders/5003/status", data={"status": "Delivered"}, follow_redirects=True).get_data(as_text=True)
+    assert "Not allowed" in page and status(5003) == "New"
+    # unknown status: the CHECK rule in the database rejects it
+    page = client.post("/orders/5003/status", data={"status": "Lost"}, follow_redirects=True).get_data(as_text=True)
+    assert "status can only be one of the allowed values" in page and status(5003) == "New"
+    # order that does not exist
+    assert client.post("/orders/9999/status", data={"status": "Paid"}).status_code == 404
+
+
 def test_reset_rebuilds_the_data(client):
     client.post("/orders/new", data=dict(ORDER_FORM, product_id=["4"], quantity=["1"]))
     assert count("SELECT COUNT(*) FROM orders") == 5

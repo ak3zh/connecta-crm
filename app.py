@@ -191,7 +191,38 @@ def order_page(order_id):
         abort(404)
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
     conn.close()
-    return render_template("order.html", order=order, lines=lines, lines_sql=LINES_SQL)
+    return render_template("order.html", order=order, lines=lines, lines_sql=LINES_SQL,
+                           next_status=NEXT_STATUS[order["status"]])
+
+
+# Order life: New -> Paid -> Delivered. New or Paid can also be Cancelled.
+# Delivered and Cancelled are final: no buttons.
+NEXT_STATUS = {"New": ["Paid", "Cancelled"], "Paid": ["Delivered", "Cancelled"],
+               "Delivered": [], "Cancelled": []}
+
+
+@app.route("/orders/<int:order_id>/status", methods=["POST"])
+def change_status(order_id):
+    new_status = request.form.get("status", "")
+    conn = db.connect()
+    row = conn.execute("SELECT status FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    if row is None:
+        conn.close()
+        abort(404)
+
+    if new_status in NEXT_STATUS and new_status not in NEXT_STATUS[row["status"]]:
+        # A known status, but the wrong step (for example Delivered -> New): our business rule says no
+        flash(f"Not allowed: an order cannot go from {row['status']} to {new_status}.", "error")
+    else:
+        try:
+            # An unknown status (for example 'Lost') is rejected by the CHECK rule in the database
+            conn.execute("UPDATE orders SET status = ? WHERE order_id = ?", (new_status, order_id))
+            flash(f"Order {order_id}: status changed from {row['status']} to {new_status} "
+                  f"(UPDATE orders SET status = '{new_status}').", "ok")
+        except sqlite3.IntegrityError as error:
+            flash(f"{explain(error)} Nothing was changed.", "error")
+    conn.close()
+    return redirect(url_for("order_page", order_id=order_id))
 
 
 # ---------- 4. Tables ----------
