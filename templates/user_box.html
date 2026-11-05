@@ -1,0 +1,9 @@
+{# Shown on the right side of the top menu (included from base.html) #}
+<div class="user-box">
+  {% if session.login %}
+    <span><strong>{{ session.login.name }}</strong> · {{ session.login.role }}</span>
+    <form method="post" action="{{ url_for('login.logout') }}"><button class="btn btn-small btn-outline">Log out</button></form>
+  {% else %}
+    <a class="btn btn-small" href="{{ url_for('login.login_page') }}">Log in</a>
+  {% endif %}
+</div>

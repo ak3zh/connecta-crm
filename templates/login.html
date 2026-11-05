@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block presenter %}Student 2 – Zhengilmes Aslanbek{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+<p class="muted">Demo version: no passwords yet. Our tables have no password column – this is our next step.</p>
+
+<div class="two-cols">
+  <form method="post" action="{{ url_for('login.staff_login') }}" class="card">
+    <h2>Administration (staff)</h2>
+    <label>Email (from USERS)
+      <select name="email">
+        {% for u in users %}<option value="{{ u.email }}">{{ u.email }} – {{ u.full_name }} ({{ u.role }})</option>{% endfor %}
+      </select>
+    </label>
+    <div class="buttons"><button class="btn">Log in as staff</button></div>
+  </form>
+
+  <form method="post" action="{{ url_for('login.client_login') }}" class="card">
+    <h2>Client</h2>
+    <label>Phone (from CLIENTS) <input name="phone" placeholder="+77010000001"></label>
+    <div class="buttons"><button class="btn">Log in as client</button></div>
+    <p class="muted">The phone is UNIQUE, so it finds exactly one client.</p>
+  </form>
+</div>
+{% endblock %}
