@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My orders{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>My orders</h1>
+<p class="muted">Logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}):
+  you see only your own orders, not the orders and data of others.</p>
+
+<section class="card">
+  <table>
+    <tr><th>Order</th><th>Date</th><th>Client</th><th>Manager</th><th>Status</th><th class="num-col">Total</th></tr>
+    {% for o in orders %}
+      <tr>
+        <td><a href="{{ url_for('order_page', order_id=o.order_id) }}">{{ o.order_id }}</a></td>
+        <td>{{ o.order_date }}</td><td>{{ o.client }}</td><td>{{ o.manager }}</td>
+        <td><span class="status status-{{ o.status }}">{{ o.status }}</span></td>
+        <td class="num-col">{{ o.total_amount|money }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No orders.</td></tr>
+    {% endfor %}
+  </table>
+  <p class="label-small">SQL used (only rows that belong to you)</p>
+  <pre class="sql">{{ sql }}</pre>
+</section>
+{% endblock %}

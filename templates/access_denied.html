@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>Access denied (403)</h1>
+<div class="msg msg-error">{{ reason }}</div>
+<p class="muted">Each person gets only the data they need for their job.
+  You are logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}).</p>
+<p><a class="btn" href="{{ url_for('access.my_orders') }}">My orders</a></p>
+{% endblock %}
