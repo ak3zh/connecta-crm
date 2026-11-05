@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Add product{% endblock %}
+{% block presenter %}Student 5 – Kozlov Danil{% endblock %}
+{% block content %}
+<h1>Add product</h1>
+
+{% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
+
+<div class="two-cols">
+  <form method="post" class="card">
+    <h2>New product</h2>
+    <label>Product name <input name="product_name" value="{{ form.product_name }}"></label>
+    <div class="row">
+      {# No min="1" here on purpose: the DATABASE must reject price 0, not the browser #}
+      <label>Price (₸) <input type="number" name="price" value="{{ form.price }}"></label>
+      <label>Stock <input type="number" name="stock_quantity" value="{{ form.stock_quantity }}"></label>
+    </div>
+    <div class="buttons"><button class="btn">Save product</button></div>
+  </form>
+
+  <section class="card">
+    <h2>The rule</h2>
+    <pre class="sql">price DECIMAL(10,2) NOT NULL CHECK (price &gt; 0)</pre>
+    <p class="muted">Try price <code>0</code> or <code>-100</code>: the database rejects it and nothing is saved.
+      A real price like <code>5000</code> is saved and you see it on the Tables page.</p>
+  </section>
+</div>
+{% endblock %}
