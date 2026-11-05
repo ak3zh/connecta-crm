@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block presenter %}Student 4 – Zhumash Assylbek{% endblock %}
+{% block content %}
+<h1>Tasks</h1>
+<p class="muted">Follow-up calls and reminders for managers. A new task starts as <strong>Open</strong>;
+  "Complete" sets it to <strong>Done</strong>.</p>
+
+<section class="card">
+  <h2>New task</h2>
+  <form method="post" action="{{ url_for('tasks.new_task') }}">
+    <label>What to do <input name="title" placeholder="Call the client about the next order"></label>
+    <div class="row">
+      <label>Client
+        <select name="client_id">
+          <option value="">– choose client –</option>
+          {% for c in clients %}<option value="{{ c.client_id }}">{{ c.full_name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Manager
+        <select name="user_id">
+          <option value="">– choose manager –</option>
+          {% for m in managers %}<option value="{{ m.user_id }}">{{ m.full_name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Due date <input type="date" name="due_date"></label>
+      <label>Time <input type="time" name="due_hour" value="10:00"></label>
+    </div>
+    <div class="buttons"><button class="btn">+ Add task</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>All tasks</h2>
+  <table>
+    <tr><th>Task</th><th>Client</th><th>Phone</th><th>Manager</th><th>Due time</th><th>Status</th><th></th></tr>
+    {% for t in tasks %}
+      <tr>
+        <td>{{ t.title }}</td><td>{{ t.client }}</td><td>{{ t.phone }}</td><td>{{ t.manager }}</td>
+        <td>{{ t.due_time }}</td><td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
+        <td>
+          {% if t.status != 'Done' %}
+            <form method="post" action="{{ url_for('tasks.complete_task', task_id=t.task_id) }}">
+              <button class="btn btn-small">✓ Complete</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+  <p class="label-small">SQL used (TASKS joined with CLIENTS and USERS)</p>
+  <pre class="sql">{{ tasks_sql }}</pre>
+</section>
+{% endblock %}
