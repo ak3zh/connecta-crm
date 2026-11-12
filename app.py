@@ -5,6 +5,7 @@ All routes (pages) are in this file. Database helpers are in db.py.
 """
 import importlib
 import pkgutil
+import secrets
 import sqlite3
 from datetime import date, timedelta
 
@@ -14,9 +15,11 @@ import db
 import features
 
 app = Flask(__name__)
-app.secret_key = "connecta-local-demo"   # needed for flash messages (local demo only)
+# Signs the session cookie (login + flash messages). A new random key at every start,
+# so nobody can fake a login cookie by knowing the key. Restart = everybody is logged out.
+app.secret_key = secrets.token_hex(32)
 
-TABLES = ["users", "clients", "products", "orders", "order_items", "tasks"]
+TABLES = ["users", "clients", "products", "orders", "order_items", "tasks", "audit_log"]
 
 # ---------- small helpers ----------
 
@@ -48,6 +51,8 @@ RULES = [
     ("quantity > 0", "CHECK rule: quantity must be greater than 0."),
     ("price > 0", "CHECK rule: price must be greater than 0."),
     ("status IN", "CHECK rule: status can only be one of the allowed values."),
+    ("phone GLOB", "CHECK rule: phone must look like +7XXXXXXXXXX (+7 and 10 digits)."),
+    ("email LIKE", "CHECK rule: email must look like name@domain.kz."),
     ("UNIQUE constraint failed: clients.phone", "UNIQUE rule: a client with this phone already exists."),
     ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
     ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
@@ -257,10 +262,12 @@ def tables():
 
 # Text from our Word file (section 2). PK and FK columns are read live from the database.
 PLAN = [
-    ("users", "Owner and managers who work in the CRM", "full_name, email, role",
-     "INTEGER id; email VARCHAR(100) required and UNIQUE; role only Admin / Manager / User"),
-    ("clients", "Each client stored once", "full_name, phone, company_name, created_at",
-     "phone VARCHAR(12) required and UNIQUE, format +7XXXXXXXXXX; created_at DATE"),
+    ("users", "Owner, managers and warehouse staff who work in the CRM", "full_name, email, role, password_hash",
+     "INTEGER id; email VARCHAR(100) required, UNIQUE, format name@domain; "
+     "role only Admin / Manager / Warehouse / User; password_hash required (never the password itself)"),
+    ("clients", "Each client stored once", "full_name, phone, company_name, created_at, password_hash",
+     "phone VARCHAR(12) required, UNIQUE, CHECK format +7XXXXXXXXXX; company_name may be NULL; "
+     "password_hash NULL = no online account; cannot be deleted while it has orders or tasks (ON DELETE RESTRICT)"),
     ("products", "What the business sells", "product_name, price, stock_quantity",
      "price DECIMAL(10,2) > 0; stock_quantity INTEGER ≥ 0"),
     ("orders", "Every order of a client", "order_date, delivery_date, status, total_amount",
@@ -269,6 +276,9 @@ PLAN = [
      "quantity INTEGER > 0; unit_price DECIMAL(10,2) > 0; valid FK required"),
     ("tasks", "Follow-up calls and reminders", "title, due_time, status",
      "title VARCHAR(150) required; due_time TIMESTAMP; status only Open / Done / Overdue"),
+    ("audit_log", "History: who did what and when (POST actions, denied pages, bans)",
+     "created_at, actor_role, actor_id, action, result",
+     "result only OK / Error / Denied / Banned; no FOREIGN KEY on purpose, so the history stays after a delete"),
 ]
 
 RELATIONSHIPS = [
@@ -342,7 +352,8 @@ RULE_TESTS = [
      "sql": ["INSERT INTO products VALUES ({product_id}, 'Free sample', 0, 10);"]},
     {"key": "phone", "ready": False, "title": "Duplicate client phone", "rule": "UNIQUE (phone)",
      "idea": "Phone +77010000001 already belongs to Aru Flowers.",
-     "sql": ["INSERT INTO clients VALUES ({client_id}, 'Aru Flowers copy', '+77010000001', NULL, 2, '2026-10-29');"]},
+     "sql": ["INSERT INTO clients (client_id, full_name, phone, assigned_user_id, created_at) "
+             "VALUES ({client_id}, 'Aru Flowers copy', '+77010000001', 2, '2026-10-29');"]},
     {"key": "stock", "ready": False, "title": "Transaction with not enough stock", "rule": "CHECK (stock_quantity >= 0) + ROLLBACK",
      "idea": "Order 10 × Gift box, but stock is only 8 (sample data). Step 3 fails, so steps 1–2 are undone too.",
      "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-30', 'New', 30000);",

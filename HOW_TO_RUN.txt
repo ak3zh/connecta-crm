@@ -72,7 +72,15 @@
   все данные к началу. Нажмите её перед выступлением.
 - Порядок показа на защите:
   Home → New order (создать заказ) → Orders → Tables → Database (ERD) →
-  SQL → Rule tests (Run all tests) → Next steps → Reset demo data.
+  SQL → Rule tests (Run all tests) → Log in → Tasks / Add client →
+  Warehouse → DB check → Audit → Next steps → Reset demo data.
+- Пароль для ВСЕХ демо-аккаунтов:  demo1234
+    owner@example.kz   – Admin (видит всё, в т.ч. Audit)
+    dana@example.kz, timur@example.kz – Manager (только свои заказы)
+    store@example.kz   – Warehouse (только страница склада)
+    клиенты по телефону: +77010000001, +77010000002, +77010000003
+  В базе хранится только хеш пароля (password_hash), сам пароль – нигде.
+- Если сайт перезапустить, все выходят из аккаунтов (это нормально).
 - Чтобы показать ROLLBACK: на странице New order выберите «Gift box»
   и количество 10 (на складе только 8) — заказ не сохранится.
 
@@ -96,3 +104,11 @@
 
 Сайт открылся, но данные странные (лишние заказы)
    → Нажмите «Reset demo data» внизу страницы.
+
+После обновления проекта ошибка вроде «no such column: password_hash»
+   → Остановите сайт и запустите снова: старая база пересоздастся сама.
+     Или нажмите «Reset demo data».
+
+«Too many requests (429)» после входа клиентом
+   → Это защита: слишком много запросов за 10 секунд. Подождите 1 минуту
+     или нажмите Log out.

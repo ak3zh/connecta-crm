@@ -1,22 +1,29 @@
 -- Connecta CRM - database for Task 9 (CRM for Small Business)
 -- Main action: a sales manager creates a new order for a client.
 -- All data below is fictional.
+-- Version 2 (week of 2026-11-12): passwords are stored only as a hash (password_hash),
+-- a Warehouse role, clear format rules for email and phone, ON DELETE RESTRICT
+-- (a client with orders or tasks cannot be deleted) and the AUDIT_LOG table.
+-- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
     user_id      INTEGER PRIMARY KEY,
     full_name    VARCHAR(100) NOT NULL,
-    email        VARCHAR(100) NOT NULL UNIQUE,
-    role         VARCHAR(20)  NOT NULL CHECK (role IN ('Admin', 'Manager', 'User'))
+    email        VARCHAR(100) NOT NULL UNIQUE CHECK (email LIKE '_%@_%._%'),
+    role         VARCHAR(20)  NOT NULL CHECK (role IN ('Admin', 'Manager', 'Warehouse', 'User')),
+    password_hash VARCHAR(200) NOT NULL         -- never the password itself
 );
 
 CREATE TABLE clients (
     client_id         INTEGER PRIMARY KEY,
     full_name         VARCHAR(100) NOT NULL,
-    phone             VARCHAR(12)  NOT NULL UNIQUE,
-    company_name      VARCHAR(100),
+    phone             VARCHAR(12)  NOT NULL UNIQUE
+                      CHECK (phone GLOB '+7[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
+    company_name      VARCHAR(100),               -- NULL allowed: a private person has no company
     assigned_user_id  INTEGER      NOT NULL,
     created_at        DATE         NOT NULL,
-    FOREIGN KEY (assigned_user_id) REFERENCES users(user_id)
+    password_hash     VARCHAR(200),               -- NULL = the client has no online account yet
+    FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE products (
@@ -35,8 +42,8 @@ CREATE TABLE orders (
     status         VARCHAR(20)   NOT NULL CHECK (status IN ('New', 'Paid', 'Delivered', 'Cancelled')),
     total_amount   DECIMAL(10,2) NOT NULL CHECK (total_amount > 0),
     CHECK (delivery_date >= order_date),
-    FOREIGN KEY (client_id) REFERENCES clients(client_id),
-    FOREIGN KEY (user_id)   REFERENCES users(user_id)
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE RESTRICT,
+    FOREIGN KEY (user_id)   REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE order_items (
@@ -45,8 +52,8 @@ CREATE TABLE order_items (
     product_id     INTEGER       NOT NULL,
     quantity       INTEGER       NOT NULL CHECK (quantity > 0),
     unit_price     DECIMAL(10,2) NOT NULL CHECK (unit_price > 0),
-    FOREIGN KEY (order_id)   REFERENCES orders(order_id),
-    FOREIGN KEY (product_id) REFERENCES products(product_id)
+    FOREIGN KEY (order_id)   REFERENCES orders(order_id) ON DELETE RESTRICT,
+    FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE tasks (
@@ -56,21 +63,41 @@ CREATE TABLE tasks (
     title      VARCHAR(150) NOT NULL,
     due_time   TIMESTAMP    NOT NULL,
     status     VARCHAR(20)  NOT NULL CHECK (status IN ('Open', 'Done', 'Overdue')),
-    FOREIGN KEY (client_id) REFERENCES clients(client_id),
-    FOREIGN KEY (user_id)   REFERENCES users(user_id)
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE RESTRICT,
+    FOREIGN KEY (user_id)   REFERENCES users(user_id) ON DELETE RESTRICT
+);
+
+-- Audit: who did what and when (Dias). No FOREIGN KEY on purpose:
+-- the history must stay even after a client or user is deleted.
+CREATE TABLE audit_log (
+    log_id      INTEGER PRIMARY KEY,
+    created_at  TIMESTAMP    NOT NULL,
+    actor_role  VARCHAR(20)  NOT NULL CHECK (actor_role IN ('Admin', 'Manager', 'Warehouse', 'User', 'Client', 'Guest')),
+    actor_id    INTEGER,                         -- users.user_id or clients.client_id; NULL for a guest
+    action      VARCHAR(200) NOT NULL,           -- e.g. POST /orders/new
+    result      VARCHAR(20)  NOT NULL CHECK (result IN ('OK', 'Error', 'Denied', 'Banned'))
 );
 
 -- Sample data
 INSERT INTO users VALUES
- (1, 'Aida Owner',     'owner@example.kz',   'Admin'),
- (2, 'Dana Manager',   'dana@example.kz',    'Manager'),
- (3, 'Timur Manager',  'timur@example.kz',   'Manager');
+ (1, 'Aida Owner',     'owner@example.kz',   'Admin',
+  'scrypt:32768:8:1$pDFqFMj6xRDq4SLy$4d9a61f2954c6e2b21c41a70c7152b21b2173498adb774be1fae2c9df04e1fb267c44556611e40bfbf2cd1f5302931084951beffdb452eaccc1c51118279807c'),
+ (2, 'Dana Manager',   'dana@example.kz',    'Manager',
+  'scrypt:32768:8:1$HxoYIFJGayZpcCVu$1396c137e231f783048be5c867ac871a373f33d23a7dfe0eb8cbec721466a5474da67a8c3f7d6e02b3ed9bce74b83e9a1c3a8e1b0008d26cbd3213ce0877b844'),
+ (3, 'Timur Manager',  'timur@example.kz',   'Manager',
+  'scrypt:32768:8:1$zLBkqb5ZhyI8tE68$91ca70b0b2c1924f9374360cd21c87e38108baab82d565dc5058a8103c7b7ee3ad8e11275f330abc720ccdcce8a0a5f8836fa8c166e12f6289f9aacda79341f3'),
+ (4, 'Erlan Storekeeper', 'store@example.kz', 'Warehouse',
+  'scrypt:32768:8:1$7URLZGOzV5AIYE2W$0cfcbbb5078f02c5b6fb66364fae290405d548b5a2d4c696aed9a9e747899a04b55e906a960ad205a55311f57cd808d5f8090ca70d99f3691d370bbfaa1cff43');
 
 INSERT INTO clients VALUES
- (101, 'Aru Flowers',       '+77010000001', 'Aru Flowers LLP',  2, '2026-09-01'),
- (102, 'Nurlan Auto',       '+77010000002', 'Nurlan Auto Service', 2, '2026-09-05'),
- (103, 'Sunny Cafe',        '+77010000003', 'Sunny Cafe',       3, '2026-09-10'),
- (104, 'Green Market',      '+77010000004', NULL,               3, '2026-09-20');
+ (101, 'Aru Flowers',       '+77010000001', 'Aru Flowers LLP',  2, '2026-09-01',
+  'scrypt:32768:8:1$SD7rn0n3Vx9kB2rj$fd41e74ab185433f6e32369ac9aad9a7516cc1431a8a7e895be051ec6b4fb73a611742e4052a025d8b6ede399009074b22f8ac30791de3a46da6962005f7bffb'),
+ (102, 'Nurlan Auto',       '+77010000002', 'Nurlan Auto Service', 2, '2026-09-05',
+  'scrypt:32768:8:1$Ym9443mtOZCQC5BX$ffbc72c6f8d1fc698b2ee3e958719c945dbf76b829d30f9533d619c828a681851bddf622355e03499b799df29e4d13f69b4cd806bd8c19332fdab22d6c7e33a3'),
+ (103, 'Sunny Cafe',        '+77010000003', 'Sunny Cafe',       3, '2026-09-10',
+  'scrypt:32768:8:1$zvzKc5uOyXiuImLi$c0888d243e07046c2cee55dbe6bc7b7b054c85ef48232561804747bd9b5e4309d53760c953050d47706e43d23983dca4cd645b2665415590bff5123846361fa6'),
+ (104, 'Green Market',      '+77010000004', NULL,               3, '2026-09-20',
+  NULL);   -- Green Market has no online account
 
 INSERT INTO products VALUES
  (1, 'Roses (pack of 25)',   12500, 40),

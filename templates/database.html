@@ -47,6 +47,8 @@
       <li>The <strong>product name</strong> is stored only in <strong>PRODUCTS</strong>. Order lines keep only <code>product_id</code>.</li>
       <li><strong>ORDER_ITEMS</strong> keeps <code>unit_price</code> = the price <em>at the moment of the order</em>,
         so old orders stay correct when the price in PRODUCTS changes later.</li>
+      <li>A <strong>password</strong> is never stored. USERS and CLIENTS keep only <code>password_hash</code>.</li>
+      <li><strong>AUDIT_LOG</strong> has no foreign key on purpose: the history stays even after a client is deleted.</li>
     </ul>
   </section>
 </div>

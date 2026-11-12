@@ -5,6 +5,23 @@
 2. Open http://127.0.0.1:5000 in the browser (not `localhost:5000` – on a Mac that is AirPlay).
 3. Stop with `Ctrl+C`. Checks: `.venv/bin/pip install pytest && .venv/bin/python -m pytest -q`
 
+Demo accounts (password for all: `demo1234`):
+`owner@example.kz` (Admin), `dana@example.kz` / `timur@example.kz` (Manager),
+`store@example.kz` (Warehouse), clients by phone `+77010000001` … `+77010000003`.
+
 ## Demo order for the presentation
 Home → New order (create an order live) → Orders (open it) → Tables → Database (ERD) →
-SQL → Rule tests (run all) → Next steps → Reset demo data.
+SQL → Rule tests (run all) → Log in (roles) → Tasks / Add client → Warehouse → DB check →
+Audit → Next steps → Reset demo data.
+
+## Who made what
+| Part | File | Student |
+|---|---|---|
+| App, orders, status buttons, database file | `app.py`, `db.py`, `connecta_crm.sql` | Akezhan Bekov |
+| Login with passwords (hash) | `features/login.py` | Zhengilmes Aslanbek |
+| DB check: rules of every column, delete protection | `features/check.py` | Bekberdiuly Almas |
+| Tasks (new / complete / reopen), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
+| Warehouse: registration, products, deliveries | `features/warehouse.py`, `features/products.py` | Kozlov Danil |
+| Access by role, audit log, ban | `features/access.py` | Jamalov Dias |
+
+Every file in `features/` is added to the app automatically (see `features/__init__.py`).

@@ -21,7 +21,8 @@ BAD_ROWS = [
     ("order_items → orders", "INSERT INTO order_items VALUES (100, 9999, 1, 1, 12500);"),
     ("order_items → products", "INSERT INTO order_items VALUES (100, 5001, 99, 1, 12500);"),
     ("tasks → clients", "INSERT INTO tasks VALUES (100, 777, 2, 'Call nobody', '2026-11-05 10:00', 'Open');"),
-    ("clients → users", "INSERT INTO clients VALUES (200, 'No manager', '+77019999999', NULL, 99, '2026-11-04');"),
+    ("clients → users", "INSERT INTO clients (client_id, full_name, phone, assigned_user_id, created_at) "
+                        "VALUES (200, 'No manager', '+77019999999', 99, '2026-11-04');"),
 ]
 
 

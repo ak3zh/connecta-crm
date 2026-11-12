@@ -133,6 +133,8 @@ h1 .status { font-size: 0.45em; vertical-align: middle; }
 .status-Delivered, .status-Done { color: var(--ok); }
 .status-Cancelled, .status-Overdue { color: var(--bad); }
 .status-Open { color: var(--pk); }
+.status-OK { color: var(--ok); }
+.status-Error, .status-Denied, .status-Banned { color: var(--bad); }
 
 /* ----- messages ----- */
 .msg { border-radius: var(--r-md); padding: 12px 18px; margin: 14px 0; border: 1px solid; }
@@ -229,3 +231,17 @@ footer {
 /* Login box on the right side of the top menu (templates/user_box.html, login feature) */
 .user-box { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9em; }
 .user-box strong { color: var(--text); }
+
+/* Narrow form (warehouse login) */
+.narrow { max-width: 560px; }
+
+/* Reopen task: manager + button in one line */
+.reopen { display: flex; gap: 8px; align-items: center; }
+.reopen select { margin: 0; min-width: 170px; font-size: 0.9em; padding: 5px 10px; }
+
+/* Warning window (duplicate client). <dialog> + showModal() */
+.dialog {
+  max-width: 720px; width: calc(100% - 32px); color: var(--text); background: var(--card);
+  border: 2px solid var(--gold); border-radius: var(--r-lg); padding: 22px 26px;
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.7); }

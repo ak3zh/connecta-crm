@@ -8,29 +8,32 @@
   <section class="card">
     <h2 class="ok-text">Done and working</h2>
     <ul class="checks">
-      <li class="ok">✓ 6 tables with primary keys, foreign keys, CHECK and UNIQUE rules (<code>connecta_crm.sql</code>)</li>
-      <li class="ok">✓ ERD that matches the tables and keys</li>
+      <li class="ok">✓ 7 tables with primary keys, foreign keys, CHECK and UNIQUE rules (<code>connecta_crm.sql</code>, version 2)</li>
+      <li class="ok">✓ ERD that matches the tables and keys (updated: password_hash, AUDIT_LOG)</li>
       <li class="ok">✓ Main action: create an order in one transaction (BEGIN / COMMIT / ROLLBACK)</li>
-      <li class="ok">✓ The database rejects bad data (rule tests 1–3 in the app)</li>
+      <li class="ok">✓ The database rejects bad data (rule tests 1–3, DB check page)</li>
       <li class="ok">✓ SQL query for VIP orders and a business decision</li>
-      <li class="ok">✓ Order status buttons: New → Paid → Delivered, or Cancelled (one status field in ORDERS)</li>
-      <li class="ok">✓ This local demo app on top of the real database</li>
+      <li class="ok">✓ Order status buttons: New → Paid → Delivered, or Cancelled – <em>Akezhan</em></li>
+      <li class="ok">✓ Login for staff and clients with passwords; only the hash is saved – <em>Aslanbek</em></li>
+      <li class="ok">✓ Access by role: Admin / Manager / Warehouse / Client see only their data – <em>Dias</em></li>
+      <li class="ok">✓ Audit log (who did what and when) and a ban for too many requests – <em>Dias</em></li>
+      <li class="ok">✓ Tasks: new, complete, reopen with a confirm window; Add client with a duplicate warning – <em>Assylbek</em></li>
+      <li class="ok">✓ Clear rules for every column (NULL, UNIQUE, CHECK); a client with orders cannot be deleted – <em>Almas</em></li>
+      <li class="ok">✓ Warehouse: registration with a password hash, new products, receive a delivery – <em>Danil</em></li>
+      <li class="ok">✓ Automatic checks: <code>pytest</code> for every part</li>
     </ul>
   </section>
 
   <section class="card">
     <h2 class="gold">Unfinished / planned</h2>
     <ul class="checks">
-      <li class="todo">○ <strong>Login and role-based access – planned, not built yet.</strong>
-        Admin (owner) sees all tables; a Manager sees only his own clients, orders and tasks.</li>
-      <li class="todo">○ One clear rule for deals and orders, then update the ERD</li>
-      <li class="todo">○ Form warning before saving a phone that already exists (now the database rejects it)</li>
       <li class="todo">○ Report: sales per manager per month (JOIN)</li>
-      <li class="todo">○ Create a follow-up task from the order page</li>
       <li class="todo">○ Rule tests 4–6 in the app: price 0, duplicate phone, stock transaction</li>
-      <li class="todo">○ "Add client" form on the Tables page</li>
       <li class="todo">○ Several products in one order ("Add line" button)</li>
       <li class="todo">○ Live SQL box to try our own SELECT queries</li>
+      <li class="todo">○ Create a follow-up task from the order page</li>
+      <li class="todo">○ Change password page; keep the ban list in the database (now it is lost on restart)</li>
+      <li class="todo">○ Protection for a real internet server: HTTPS and CSRF tokens on forms (now: local demo only)</li>
       <li class="todo">○ Small UI bugs: money format in the order list, menu highlight on the order page</li>
     </ul>
   </section>
@@ -40,15 +43,25 @@
   <h2>Problems and next actions</h2>
   <div class="scroll">
   <table>
-    <tr><th>Problem</th><th>Why it matters</th><th>Solution</th><th>Responsible</th><th>Deadline</th></tr>
+    <tr><th>Problem</th><th>Why it matters</th><th>Solution</th><th>Responsible</th><th>Deadline</th><th>Status</th></tr>
     <tr><td>Deals and orders overlap</td><td>Same sale can be stored twice, reports wrong</td>
-        <td>Keep only ORDERS with a status (New → Paid → Delivered)</td><td>Akezhan Bekov</td><td class="nowrap">2026-11-01</td></tr>
+        <td>Keep only ORDERS with a status (New → Paid → Delivered)</td><td>Akezhan Bekov</td><td class="nowrap">2026-11-01</td>
+        <td><span class="status status-Done">Done</span></td></tr>
     <tr><td>Two managers can add the same client</td><td>Duplicate clients split order history</td>
-        <td>Phone UNIQUE + form warning</td><td>Almas, Assylbek</td><td class="nowrap">2026-11-01</td></tr>
+        <td>Phone UNIQUE + form warning</td><td>Almas, Assylbek</td><td class="nowrap">2026-11-01</td>
+        <td><span class="status status-Done">Done</span></td></tr>
     <tr><td>Managers can see all clients</td><td>Client phones can leak</td>
-        <td>Role-based access: manager sees only his rows</td><td>Dias, Aslanbek</td><td class="nowrap">2026-11-08</td></tr>
+        <td>Role-based access: manager sees only his rows</td><td>Dias, Aslanbek</td><td class="nowrap">2026-11-08</td>
+        <td><span class="status status-Done">Done</span></td></tr>
+    <tr><td>Passwords could be read from the database</td><td>One leak opens every account</td>
+        <td>Store only password_hash (scrypt + salt)</td><td>Aslanbek, Danil</td><td class="nowrap">2026-11-15</td>
+        <td><span class="status status-Done">Done</span></td></tr>
+    <tr><td>Nobody knows who changed what</td><td>Mistakes and abuse cannot be found</td>
+        <td>AUDIT_LOG + ban for too many requests</td><td>Dias</td><td class="nowrap">2026-11-15</td>
+        <td><span class="status status-Done">Done</span></td></tr>
     <tr><td>Reports across many tables</td><td>Sales per manager per month needs JOIN</td>
-        <td>Write the JOIN report</td><td>Danil</td><td class="nowrap">2026-11-08</td></tr>
+        <td>Write the JOIN report</td><td>Danil</td><td class="nowrap">2026-11-22</td>
+        <td><span class="status status-Open">Planned</span></td></tr>
   </table>
   </div>
 </section>
