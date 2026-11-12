@@ -1,17 +1,26 @@
 """Login page – Aslanbek (Application & Development).
 
-Two ways to log in:
-  - staff (Admin or Manager): choose your account from USERS (found by email);
-  - client: type your phone number, it is found in CLIENTS (phone is UNIQUE).
+Two ways to log in, both with a password:
+  - staff (Admin, Manager, Warehouse): email from USERS + password;
+  - client: phone from CLIENTS (phone is UNIQUE) + password.
+The password is NEVER saved. USERS and CLIENTS keep only password_hash
+(werkzeug: scrypt + a random salt). At login we hash what was typed and compare.
 Who is logged in is kept in the session:
-  session["login"] = {"kind": "user" or "client", "id": ..., "name": ..., "role": "Admin" / "Manager" / "Client"}
-Demo version: no passwords yet (our tables have no password column). Passwords are a next step.
+  session["login"] = {"kind": "user" or "client", "id": ..., "name": ..., "role": "Admin" / "Manager" / "Warehouse" / "Client"}
 """
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash
 
 import db
 
 bp = Blueprint("login", __name__)
+
+WRONG = "Wrong login or password."     # the same message for both cases: do not tell which part was wrong
+
+
+def password_ok(row, password):
+    """True if the row exists, has a password and the typed password matches its hash."""
+    return row is not None and row["password_hash"] is not None and check_password_hash(row["password_hash"], password)
 
 
 @bp.route("/login")
@@ -25,25 +34,28 @@ def login_page():
 @bp.route("/login/staff", methods=["POST"])
 def staff_login():
     conn = db.connect()
-    user = conn.execute("SELECT user_id, full_name, role FROM users WHERE email = ?",
+    user = conn.execute("SELECT user_id, full_name, role, password_hash FROM users WHERE email = ?",
                         (request.form.get("email", "").strip(),)).fetchone()
     conn.close()
-    if user is None:
-        flash("No user with this email in USERS.", "error")
+    if not password_ok(user, request.form.get("password", "")):
+        flash(WRONG, "error")
         return redirect(url_for("login.login_page"))
     session["login"] = {"kind": "user", "id": user["user_id"], "name": user["full_name"], "role": user["role"]}
-    flash(f"Logged in as {user['full_name']} ({user['role']}).", "ok")
+    flash(f"Logged in as {user['full_name']} ({user['role']}). The password was checked against its hash.", "ok")
     return redirect(url_for("home"))
 
 
 @bp.route("/login/client", methods=["POST"])
 def client_login():
     conn = db.connect()
-    client = conn.execute("SELECT client_id, full_name FROM clients WHERE phone = ?",
+    client = conn.execute("SELECT client_id, full_name, password_hash FROM clients WHERE phone = ?",
                           (request.form.get("phone", "").strip(),)).fetchone()
     conn.close()
-    if client is None:
-        flash("No client with this phone in CLIENTS.", "error")
+    if client is not None and client["password_hash"] is None:
+        flash("This client has no online account yet (password_hash is NULL).", "error")
+        return redirect(url_for("login.login_page"))
+    if not password_ok(client, request.form.get("password", "")):
+        flash(WRONG, "error")
         return redirect(url_for("login.login_page"))
     session["login"] = {"kind": "client", "id": client["client_id"], "name": client["full_name"], "role": "Client"}
     flash(f"Logged in as client {client['full_name']}.", "ok")
