@@ -3,7 +3,8 @@
 {% block presenter %}Student 2 – Zhengilmes Aslanbek{% endblock %}
 {% block content %}
 <h1>Log in</h1>
-<p class="muted">Demo version: no passwords yet. Our tables have no password column – this is our next step.</p>
+<p class="muted">Passwords are never saved. The database keeps only <code>password_hash</code>.
+  Demo password for every sample account: <code>demo1234</code></p>
 
 <div class="two-cols">
   <form method="post" action="{{ url_for('login.staff_login') }}" class="card">
@@ -13,14 +14,25 @@
         {% for u in users %}<option value="{{ u.email }}">{{ u.email }} – {{ u.full_name }} ({{ u.role }})</option>{% endfor %}
       </select>
     </label>
+    <label>Password <input type="password" name="password" autocomplete="current-password"></label>
     <div class="buttons"><button class="btn">Log in as staff</button></div>
   </form>
 
   <form method="post" action="{{ url_for('login.client_login') }}" class="card">
     <h2>Client</h2>
     <label>Phone (from CLIENTS) <input name="phone" placeholder="+77010000001"></label>
+    <label>Password <input type="password" name="password" autocomplete="current-password"></label>
     <div class="buttons"><button class="btn">Log in as client</button></div>
     <p class="muted">The phone is UNIQUE, so it finds exactly one client.</p>
   </form>
 </div>
+
+<section class="card">
+  <h2>How the password is checked</h2>
+  <pre class="sql">-- 1) find the account (the password is NOT in the query)
+SELECT user_id, full_name, role, password_hash FROM users WHERE email = ?;
+-- 2) in Python: check_password_hash(password_hash, typed_password) -> True / False</pre>
+  <p class="muted">A hash is one-way: from <code>scrypt:32768:8:1$salt$…</code> you cannot get the password back.
+    The random salt makes the hash different even when two people use the same password.</p>
+</section>
 {% endblock %}
