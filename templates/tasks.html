@@ -4,7 +4,8 @@
 {% block content %}
 <h1>Tasks</h1>
 <p class="muted">Follow-up calls and reminders for managers. A new task starts as <strong>Open</strong>;
-  "Complete" sets it to <strong>Done</strong>.</p>
+  "Complete" sets it to <strong>Done</strong>. A Done task can be <strong>reopened</strong> after a confirm window,
+  and you choose who will follow it up.</p>
 
 <section class="card">
   <h2>New task</h2>
@@ -42,6 +43,16 @@
           {% if t.status != 'Done' %}
             <form method="post" action="{{ url_for('tasks.complete_task', task_id=t.task_id) }}">
               <button class="btn btn-small">✓ Complete</button>
+            </form>
+          {% else %}
+            {# confirm() = the browser window "Are you sure?"; Cancel = nothing is sent #}
+            <form method="post" action="{{ url_for('tasks.reopen_task', task_id=t.task_id) }}" class="reopen"
+                  onsubmit="return confirm('Reopen task {{ t.task_id }}? It was marked Done. The chosen manager must follow it up.');">
+              <select name="user_id" aria-label="Who will follow up">
+                <option value="">– who follows up –</option>
+                {% for m in managers %}<option value="{{ m.user_id }}">{{ m.full_name }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-small btn-outline">↺ Reopen</button>
             </form>
           {% endif %}
         </td>
