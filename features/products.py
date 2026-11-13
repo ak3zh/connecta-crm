@@ -11,7 +11,8 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 import db
 
 bp = Blueprint("products", __name__)
-NAV = [("products.add_product", "Add product")]
+# No menu link any more: products are now created on the Warehouse page (warehouse.py).
+# This page stays as the simple open demo of CHECK (price > 0).
 
 
 @bp.route("/products/new", methods=["GET", "POST"])
