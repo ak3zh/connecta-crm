@@ -38,3 +38,38 @@ def test_admin_sees_everything(client):
     log_in(client, "user", 1, "Aida Owner", "Admin")
     for url in ["/orders", "/orders/5001", "/tables", "/sql"]:
         assert client.get(url).status_code == 200, url
+
+
+from conftest import count          # noqa: E402
+import features.access as access    # noqa: E402
+
+
+def test_warehouse_staff_see_only_the_warehouse(client):
+    log_in(client, "user", 4, "Erlan Storekeeper", "Warehouse")
+    for url in ["/orders/new", "/tables", "/sql", "/audit"]:
+        assert client.get(url).status_code == 403, url
+
+
+def test_audit_writes_actions_and_denied_pages(client):
+    client.post("/tasks/1/done")                                     # a guest action
+    log_in(client, "user", 3, "Timur Manager", "Manager")
+    client.get("/tables")                                            # denied for a manager
+    assert count("SELECT COUNT(*) FROM audit_log WHERE actor_role = 'Guest' AND action = 'POST /tasks/1/done' "
+                 "AND result = 'OK'") == 1
+    assert count("SELECT COUNT(*) FROM audit_log WHERE actor_role = 'Manager' AND actor_id = 3 "
+                 "AND action = 'GET /tables' AND result = 'Denied'") == 1
+    assert client.get("/audit").status_code == 403                   # only the Admin sees the audit
+    log_in(client, "user", 1, "Aida Owner", "Admin")
+    page = client.get("/audit").get_data(as_text=True)
+    assert "GET /tables" in page and "Denied" in page
+
+
+def test_client_with_too_many_requests_is_banned(client, monkeypatch):
+    monkeypatch.setattr(access, "LIMIT", 3)
+    monkeypatch.setattr(access, "HITS", {})
+    monkeypatch.setattr(access, "BANNED", {})
+    log_in(client, "client", 103, "Sunny Cafe", "Client")
+    codes = [client.get("/my/orders").status_code for _ in range(5)]
+    assert codes == [200, 200, 200, 429, 429]                        # 4th request: banned
+    assert count("SELECT COUNT(*) FROM audit_log WHERE result = 'Banned' AND actor_id = 103") == 2
+    assert client.post("/logout").status_code == 302                 # logging out still works during a ban
