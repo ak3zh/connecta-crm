@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Audit{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Who did what and when. Every action (POST), every denied page (403) and every ban (429)
+  is written to the table <code>AUDIT_LOG</code>. Only the Admin can open this page.</p>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Totals</h2>
+    <table>
+      <tr><th>Result</th><th class="num-col">Rows</th></tr>
+      {% for t in totals %}<tr><td><span class="status status-{{ t.result }}">{{ t.result }}</span></td><td class="num-col">{{ t.n }}</td></tr>
+      {% else %}<tr><td colspan="2" class="muted">No rows yet. Do something (create an order, log in) and come back.</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="card">
+    <h2>Ban rule</h2>
+    <p>A client who sends more than <strong>{{ limit }}</strong> requests in <strong>{{ window }}</strong> seconds
+      is banned for <strong>{{ ban }}</strong> seconds (HTTP 429). The ban is written here as <span class="status status-Banned">Banned</span>.</p>
+    <p class="muted small">Try it: log in as a client and press F5 very fast.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Last 50 rows</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>ID</th><th>When</th><th>Who (role)</th><th>ID of who</th><th>Action</th><th>Result</th></tr>
+    {% for r in rows %}
+      <tr><td>{{ r.log_id }}</td><td class="nowrap">{{ r.created_at }}</td><td>{{ r.actor_role }}</td>
+          <td>{{ 'NULL' if r.actor_id is none else r.actor_id }}</td><td><code>{{ r.action }}</code></td>
+          <td><span class="status status-{{ r.result }}">{{ r.result }}</span></td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="label-small">SQL used</p>
+  <pre class="sql">SELECT * FROM audit_log ORDER BY log_id DESC LIMIT 50;</pre>
+</section>
+{% endblock %}
