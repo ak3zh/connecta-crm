@@ -159,3 +159,45 @@ def test_reset_rebuilds_the_data(client):
     assert count("SELECT COUNT(*) FROM orders") == 5
     client.post("/reset")
     assert count("SELECT COUNT(*) FROM orders") == 4 and stock(4) == 25
+
+
+def test_one_order_with_several_lines(client):
+    data = dict(ORDER_FORM, product_id=["4", "1", "2"], quantity=["2", "1", "3"])   # 3 lines
+    response = client.post("/orders/new", data=data)
+    assert response.location.endswith("/orders/5005")
+    assert count("SELECT COUNT(*) FROM order_items WHERE order_id = 5005") == 3
+    assert count("SELECT total_amount FROM orders WHERE order_id = 5005") == 2 * 9500 + 12500 + 3 * 3000
+    assert (stock(4), stock(1), stock(2)) == (23, 39, 5)
+    page = client.get("/orders/new").get_data(as_text=True)
+    assert "+ Add line" in page and 'data-price="9500"' in page
+
+
+def test_bad_second_line_undoes_the_first(client):
+    # line 1 is fine, line 2 wants 10 × Gift box (stock 8) -> ROLLBACK of everything
+    data = dict(ORDER_FORM, product_id=["4", "2"], quantity=["1", "10"])
+    page = client.post("/orders/new", data=data).get_data(as_text=True)
+    assert "Nothing was saved (ROLLBACK)" in page
+    assert count("SELECT COUNT(*) FROM orders") == 4 and stock(4) == 25 and stock(2) == 8
+    assert count("SELECT COUNT(*) FROM order_status_history") == 7
+
+
+def test_status_history(client):
+    client.post("/orders/new", data=dict(ORDER_FORM, product_id="4", quantity="1"))         # order 5005
+    assert count("SELECT COUNT(*) FROM order_status_history WHERE order_id = 5005 "
+                 "AND old_status IS NULL AND new_status = 'New' AND changed_by IS NULL") == 1
+    with client.session_transaction() as s:                                              # Timur is logged in
+        s["login"] = {"kind": "user", "id": 3, "name": "Timur Manager", "role": "Manager"}
+    client.post("/orders/5003/status", data={"status": "Paid"})
+    assert count("SELECT COUNT(*) FROM order_status_history WHERE order_id = 5003 "
+                 "AND old_status = 'New' AND new_status = 'Paid' AND changed_by = 3") == 1
+    page = client.get("/orders/5003").get_data(as_text=True)
+    assert "Status history" in page and "Timur Manager" in page and "order created" in page
+    # a refused change writes no history
+    client.post("/orders/5003/status", data={"status": "Lost"})
+    assert count("SELECT COUNT(*) FROM order_status_history WHERE order_id = 5003") == 2
+
+
+def test_sample_history_matches_the_orders(client):
+    # the last history row of every order = its current status
+    assert count("""SELECT COUNT(*) FROM orders o WHERE o.status <> (SELECT h.new_status FROM order_status_history h
+                    WHERE h.order_id = o.order_id ORDER BY h.history_id DESC LIMIT 1)""") == 0

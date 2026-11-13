@@ -44,19 +44,24 @@
     <div id="lines">
       {% for pid, qty in lines %}
         <div class="line">
-          <select name="product_id">
+          <select name="product_id" onchange="showTotal()">
             <option value="">– choose product –</option>
             {% for p in products %}
-              <option value="{{ p.product_id }}" {{ 'selected' if pid == p.product_id|string }}>
+              <option value="{{ p.product_id }}" data-price="{{ p.price }}" {{ 'selected' if pid == p.product_id|string }}>
                 {{ p.product_name }} – {{ p.price|money }} – stock {{ p.stock_quantity }}</option>
             {% endfor %}
           </select>
-          <input type="number" name="quantity" value="{{ qty }}" class="qty" title="Quantity">
+          <input type="number" name="quantity" value="{{ qty }}" class="qty" title="Quantity" oninput="showTotal()">
+          <button type="button" class="btn btn-small btn-outline" title="Remove this line" onclick="removeLine(this)">×</button>
         </div>
       {% endfor %}
     </div>
+    <div class="buttons">
+      <button type="button" class="btn btn-outline" onclick="addLine()">+ Add line</button>
+      <span class="muted">Total: <strong class="gold" id="total">0 ₸</strong></span>
+    </div>
     <div class="buttons form-actions">
-      <span class="muted small">More products in one order – coming soon</span>
+      <span class="muted small">Each line = 1 row in ORDER_ITEMS</span>
       <button class="btn btn-big">Save order</button>
     </div>
   </form>
@@ -70,22 +75,58 @@ INSERT INTO orders
   VALUES (max+1, client, manager,
           order_date, delivery_date,
           'New', total);
--- 2) one row per product line
+-- 2) one row PER LINE
 INSERT INTO order_items
   VALUES (..., quantity, unit_price);
--- 3) take products from stock
+-- 3) PER LINE: take products from stock
 UPDATE products
    SET stock_quantity = stock_quantity - qty
  WHERE product_id = ...;
+-- 4) history: the order was created
+INSERT INTO order_status_history
+  VALUES (..., order_id, NULL, 'New', now, who);
 COMMIT;   -- any error: ROLLBACK</pre>
     <p class="muted">Python does <strong>not</strong> check stock or dates. The database CHECK rules
       do it: <code>stock_quantity &gt;= 0</code>, <code>delivery_date &gt;= order_date</code>,
       <code>quantity &gt; 0</code>.</p>
-    <p class="muted">Try it: order 10 × Gift box (stock 8), or a delivery date before the order date.</p>
+    <p class="muted">Try it: order 10 × Gift box (stock 8), or a delivery date before the order date.
+      With 2 lines, if line 2 fails, line 1 is undone too.</p>
   </section>
 </div>
 
 <script>
+  // "+ Add line": copy the first line, clear it and put it at the end
+  function addLine() {
+    const lines = document.getElementById("lines");
+    const line = lines.querySelector(".line").cloneNode(true);
+    line.querySelector("select").value = "";
+    line.querySelector(".qty").value = 1;
+    lines.appendChild(line);
+    showTotal();
+  }
+
+  // "×": remove a line (the last line is only cleared)
+  function removeLine(button) {
+    const lines = document.querySelectorAll("#lines .line");
+    if (lines.length > 1) {
+      button.closest(".line").remove();
+    } else {
+      lines[0].querySelector("select").value = "";
+    }
+    showTotal();
+  }
+
+  // Total = sum of price × quantity. Only to help the manager: the server counts it again.
+  function showTotal() {
+    let total = 0;
+    document.querySelectorAll("#lines .line").forEach(line => {
+      const option = line.querySelector("select").selectedOptions[0];
+      total += Number(option.dataset.price || 0) * Number(line.querySelector(".qty").value || 0);
+    });
+    document.getElementById("total").textContent = total.toLocaleString("en-US") + " ₸";
+  }
+  showTotal();
+
   // A double click on "Save order" must not create two orders
   function saveOnce(form) {
     const button = form.querySelector(".btn-big");

@@ -67,4 +67,23 @@
   <p class="label-small">SQL used (JOIN order_items + products)</p>
   <pre class="sql">{{ lines_sql | replace('?', order.order_id|string) }}</pre>
 </section>
+
+<section class="card">
+  <h2>Status history</h2>
+  <table>
+    <tr><th>When</th><th>From</th><th></th><th>To</th><th>Who</th></tr>
+    {% for h in history %}
+      <tr>
+        <td class="nowrap">{{ h.changed_at }}</td>
+        <td>{% if h.old_status %}<span class="status status-{{ h.old_status }}">{{ h.old_status }}</span>
+            {% else %}<span class="muted">order created</span>{% endif %}</td>
+        <td class="gold">→</td>
+        <td><span class="status status-{{ h.new_status }}">{{ h.new_status }}</span></td>
+        <td>{{ h.changed_by or '–' }}{% if not h.changed_by %} <span class="muted small">(demo mode, nobody logged in)</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  <p class="label-small">SQL used (ORDER_STATUS_HISTORY LEFT JOIN USERS)</p>
+  <pre class="sql">{{ history_sql | replace('?', order.order_id|string) }}</pre>
+</section>
 {% endblock %}

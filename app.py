@@ -7,9 +7,9 @@ import importlib
 import pkgutil
 import secrets
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
 import db
 import features
@@ -19,7 +19,7 @@ app = Flask(__name__)
 # so nobody can fake a login cookie by knowing the key. Restart = everybody is logged out.
 app.secret_key = secrets.token_hex(32)
 
-TABLES = ["users", "clients", "products", "orders", "order_items", "tasks", "audit_log"]
+TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks", "audit_log"]
 
 # ---------- small helpers ----------
 
@@ -32,6 +32,23 @@ def money(value):
 def next_id(conn, table, column):
     """Next primary key = MAX + 1 (table/column names are fixed in our code, not user input)."""
     return conn.execute(f"SELECT COALESCE(MAX({column}), 0) + 1 FROM {table}").fetchone()[0]
+
+
+def now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def who_is_working():
+    """user_id of the logged-in staff member, or None (demo mode / a client). Login: features/login.py"""
+    login = session.get("login")
+    return login["id"] if login and login["kind"] == "user" else None
+
+
+def add_history(conn, order_id, old_status, new_status):
+    """One row in ORDER_STATUS_HISTORY. Runs inside the same transaction as the change itself."""
+    conn.execute("INSERT INTO order_status_history VALUES (?, ?, ?, ?, ?, ?)",
+                 (next_id(conn, "order_status_history", "history_id"), order_id, old_status, new_status,
+                  now(), who_is_working()))
 
 
 def empty_to_null(value):
@@ -126,6 +143,9 @@ def save_order(conn, form, lines):
             step = f"Step 3: UPDATE products SET stock_quantity = stock_quantity - {qty} WHERE product_id = {pid}"
             conn.execute("UPDATE products SET stock_quantity = stock_quantity - ? WHERE product_id = ?", (qty, pid))
 
+        step = "Step 4: INSERT INTO order_status_history (order created, status New)"
+        add_history(conn, order_id, None, "New")
+
         conn.execute("COMMIT")   # all steps worked -> save everything
         return order_id, None
     except sqlite3.IntegrityError as error:
@@ -151,7 +171,7 @@ def new_order():
         if order_id:
             conn.close()
             flash(f"Order {order_id} saved: 1 row in ORDERS, {len(lines)} row(s) in ORDER_ITEMS, "
-                  f"stock updated in PRODUCTS (COMMIT).", "ok")
+                  f"stock updated in PRODUCTS, 1 row in ORDER_STATUS_HISTORY (COMMIT).", "ok")
             return redirect(url_for("order_page", order_id=order_id))
         lines = lines or [("", "1")]
 
@@ -198,9 +218,17 @@ def order_page(order_id):
         conn.close()
         abort(404)
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
+    history = conn.execute(HISTORY_SQL, (order_id,)).fetchall()
     conn.close()
     return render_template("order.html", order=order, lines=lines, lines_sql=LINES_SQL,
-                           next_status=NEXT_STATUS[order["status"]])
+                           history=history, history_sql=HISTORY_SQL, next_status=NEXT_STATUS[order["status"]])
+
+
+# LEFT JOIN: a row with changed_by = NULL (demo mode) is still shown
+HISTORY_SQL = """SELECT h.changed_at, h.old_status, h.new_status, u.full_name AS changed_by
+FROM order_status_history h LEFT JOIN users u ON h.changed_by = u.user_id
+WHERE h.order_id = ?
+ORDER BY h.history_id;"""
 
 
 # Order life: New -> Paid -> Delivered. New or Paid can also be Cancelled.
@@ -223,12 +251,17 @@ def change_status(order_id):
         flash(f"Not allowed: an order cannot go from {row['status']} to {new_status}.", "error")
     else:
         try:
+            # The new status and its history row are saved together, or not at all
+            conn.execute("BEGIN")
             # An unknown status (for example 'Lost') is rejected by the CHECK rule in the database
             conn.execute("UPDATE orders SET status = ? WHERE order_id = ?", (new_status, order_id))
+            add_history(conn, order_id, row["status"], new_status)
+            conn.execute("COMMIT")
             flash(f"Order {order_id}: status changed from {row['status']} to {new_status} "
-                  f"(UPDATE orders SET status = '{new_status}').", "ok")
+                  f"(UPDATE orders + 1 row in ORDER_STATUS_HISTORY).", "ok")
         except sqlite3.IntegrityError as error:
-            flash(f"{explain(error)} Nothing was changed.", "error")
+            conn.execute("ROLLBACK")
+            flash(f"{explain(error)} Nothing was changed (ROLLBACK).", "error")
     conn.close()
     return redirect(url_for("order_page", order_id=order_id))
 
@@ -274,6 +307,10 @@ PLAN = [
      "delivery_date ≥ order_date; status only New / Paid / Delivered / Cancelled; total_amount DECIMAL(10,2) > 0"),
     ("order_items", "Bridge table: products inside each order (M:N)", "quantity, unit_price",
      "quantity INTEGER > 0; unit_price DECIMAL(10,2) > 0; valid FK required"),
+    ("order_status_history", "Every status change of an order: from what, to what, when, who",
+     "old_status, new_status, changed_at, changed_by",
+     "old_status NULL = order created; both statuses only New / Paid / Delivered / Cancelled; "
+     "old_status <> new_status; changed_by NULL = demo mode"),
     ("tasks", "Follow-up calls and reminders", "title, due_time, status",
      "title VARCHAR(150) required; due_time TIMESTAMP; status only Open / Done / Overdue"),
     ("audit_log", "History: who did what and when (POST actions, denied pages, bans)",
@@ -288,6 +325,8 @@ RELATIONSHIPS = [
     ("ORDERS", "M : N", "PRODUCTS", "via the bridge table ORDER_ITEMS (order_id + product_id)"),
     ("CLIENTS", "1 : M", "TASKS", "one client can have many tasks (tasks.client_id)"),
     ("USERS", "1 : M", "TASKS", "one manager can have many tasks (tasks.user_id)"),
+    ("ORDERS", "1 : M", "ORDER_STATUS_HISTORY", "one order has many status changes (order_status_history.order_id)"),
+    ("USERS", "1 : M", "ORDER_STATUS_HISTORY", "one user can change many statuses (order_status_history.changed_by)"),
 ]
 
 

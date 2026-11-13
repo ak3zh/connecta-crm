@@ -43,10 +43,10 @@ def reset_db():
 
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (version 1 had no audit_log table and no password_hash columns)."""
+    (the newest table is order_status_history)."""
     if os.path.exists(DB_PATH):
         conn = connect()
-        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'audit_log'").fetchone()[0] == 1
+        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'order_status_history'").fetchone()[0] == 1
         conn.close()
         if is_new:
             return

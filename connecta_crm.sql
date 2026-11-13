@@ -4,6 +4,7 @@
 -- Version 2 (week of 2026-11-12): passwords are stored only as a hash (password_hash),
 -- a Warehouse role, clear format rules for email and phone, ON DELETE RESTRICT
 -- (a client with orders or tasks cannot be deleted) and the AUDIT_LOG table.
+-- Version 2.1: ORDER_STATUS_HISTORY (who changed the status of an order, when, from what to what).
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -67,6 +68,19 @@ CREATE TABLE tasks (
     FOREIGN KEY (user_id)   REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
+-- History of order statuses (Akezhan): one row when the order is created and one row per status change.
+CREATE TABLE order_status_history (
+    history_id  INTEGER PRIMARY KEY,
+    order_id    INTEGER      NOT NULL,
+    old_status  VARCHAR(20)  CHECK (old_status IN ('New', 'Paid', 'Delivered', 'Cancelled')),  -- NULL = order created
+    new_status  VARCHAR(20)  NOT NULL CHECK (new_status IN ('New', 'Paid', 'Delivered', 'Cancelled')),
+    changed_at  TIMESTAMP    NOT NULL,
+    changed_by  INTEGER,                         -- users.user_id; NULL = demo mode (nobody logged in)
+    CHECK (old_status IS NULL OR old_status <> new_status),
+    FOREIGN KEY (order_id)   REFERENCES orders(order_id) ON DELETE RESTRICT,
+    FOREIGN KEY (changed_by) REFERENCES users(user_id) ON DELETE RESTRICT
+);
+
 -- Audit: who did what and when (Dias). No FOREIGN KEY on purpose:
 -- the history must stay even after a client or user is deleted.
 CREATE TABLE audit_log (
@@ -111,6 +125,15 @@ INSERT INTO orders VALUES
  (5003, 103, 3, '2026-10-20', '2026-10-21', 'New',       19000),
  (5004, 101, 2, '2026-10-22', '2026-10-24', 'New',       37500);
 
+INSERT INTO order_status_history VALUES
+ (1, 5001, NULL,  'New',       '2026-10-12 10:05', 2),
+ (2, 5001, 'New', 'Paid',      '2026-10-13 09:30', 2),
+ (3, 5001, 'Paid', 'Delivered', '2026-10-14 16:00', 2),
+ (4, 5002, NULL,  'New',       '2026-10-15 11:20', 2),
+ (5, 5002, 'New', 'Paid',      '2026-10-16 12:00', 2),
+ (6, 5003, NULL,  'New',       '2026-10-20 14:45', 3),
+ (7, 5004, NULL,  'New',       '2026-10-22 10:10', 2);
+
 INSERT INTO order_items VALUES
  (1, 5001, 1, 2, 12500),
  (2, 5001, 2, 1, 3000),
@@ -136,4 +159,5 @@ INSERT INTO tasks VALUES
 -- INSERT INTO orders VALUES (5005, 104, 3, '2026-10-25', '2026-10-27', 'New', 19000);
 -- INSERT INTO order_items VALUES (6, 5005, 4, 2, 9500);
 -- UPDATE products SET stock_quantity = stock_quantity - 2 WHERE product_id = 4;
+-- INSERT INTO order_status_history VALUES (8, 5005, NULL, 'New', '2026-10-25 10:00', 3);
 -- COMMIT;   -- if any step fails: ROLLBACK;
