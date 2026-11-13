@@ -3,12 +3,12 @@
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
 <h1>Database check</h1>
-<p class="muted">Is the structure right, and can we save a row that points to an id that does not exist?</p>
+<p class="muted">Is the structure right, are the rules clear, and does the database protect the important data?</p>
 
 <section class="card">
   <h2>1. Structure of every table</h2>
   <table>
-    <tr><th>Table</th><th>Primary key</th><th>Foreign keys</th><th class="num-col">Rows</th></tr>
+    <tr><th>Table</th><th>Primary key</th><th>Foreign keys (on delete)</th><th class="num-col">Rows</th></tr>
     {% for t in structure %}
       <tr>
         <td><strong>{{ t.table|upper }}</strong></td>
@@ -21,7 +21,26 @@
 </section>
 
 <section class="card">
-  <h2>2. Health check</h2>
+  <h2>2. Rules of every column: NULL, UNIQUE, CHECK</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>Table</th><th>Column</th><th>Type</th><th>NULL?</th><th>UNIQUE?</th><th>CHECK</th></tr>
+    {% for r in rules %}
+      <tr>
+        <td>{{ r.table|upper }}</td><td><code>{{ r.column }}</code></td><td class="muted">{{ r.type }}</td>
+        <td class="{{ 'gold' if r.null == 'NULL allowed' else '' }}">{{ r.null }}</td>
+        <td>{% if r.unique %}<span class="badge uq">UNIQUE</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td>{% for c in r.checks %}<code>{{ c }}</code><br>{% else %}<span class="muted">–</span>{% endfor %}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="muted small">Read live from the database: <code>PRAGMA table_info</code>, <code>PRAGMA index_list</code>
+    and the CREATE TABLE text in <code>sqlite_master</code>.</p>
+</section>
+
+<section class="card">
+  <h2>3. Health check</h2>
   <p><code>PRAGMA integrity_check</code> →
     <strong class="{{ 'ok-text' if integrity == 'ok' else 'gold' }}">{{ integrity }}</strong></p>
   <p><code>PRAGMA foreign_key_check</code> →
@@ -30,7 +49,7 @@
 </section>
 
 <section class="card">
-  <h2>3. Rows that point to an id that does not exist</h2>
+  <h2>4. Rows that point to an id that does not exist</h2>
   <form method="post"><button class="btn">Try to save them</button></form>
   {% if results %}
     {% for r in results %}
@@ -43,4 +62,38 @@
     <p class="muted">After each try we do ROLLBACK, so the data does not change.</p>
   {% endif %}
 </section>
+
+<div class="two-cols" id="delete">
+  <section class="card">
+    <h2>5. Delete a client</h2>
+    <p class="muted">A client with orders or tasks cannot be deleted: the order history would lose its client.</p>
+    <table>
+      <tr><th>Client</th><th class="num-col">Orders</th><th class="num-col">Tasks</th><th></th></tr>
+      {% for c in clients %}
+        <tr>
+          <td>{{ c.client_id }} – {{ c.full_name }}</td>
+          <td class="num-col">{{ c.orders }}</td><td class="num-col">{{ c.tasks }}</td>
+          <td>
+            <form method="post" action="{{ url_for('check.delete_client', client_id=c.client_id) }}"
+                  onsubmit="return confirm('Delete client {{ c.client_id }}?');">
+              <button class="btn btn-small btn-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+    <pre class="sql">FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE RESTRICT</pre>
+  </section>
+
+  <section class="card">
+    <h2>Who may do what with client data</h2>
+    <table>
+      <tr><th>Role</th><th>See</th><th>Add</th><th>Change</th><th>Delete</th></tr>
+      {% for role, see, add, change, delete in rights %}
+        <tr><td><strong>{{ role }}</strong></td><td>{{ see }}</td><td>{{ add }}</td><td>{{ change }}</td><td>{{ delete }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="muted small">A client has the most limited rights: he sees only his own orders and changes nothing.</p>
+  </section>
+</div>
 {% endblock %}
