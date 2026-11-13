@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Warehouse login{% endblock %}
+{% block presenter %}Student 5 – Kozlov Danil{% endblock %}
+{% block content %}
+<h1>Warehouse employee login</h1>
+<form class="card narrow" method="post">
+  <label>Email <input name="email" placeholder="store@example.kz" autocomplete="username"></label>
+  <label>Password <input type="password" name="password" autocomplete="current-password"></label>
+  <div class="buttons">
+    <button class="btn">Log in</button>
+    <a href="{{ url_for('warehouse.register') }}">New employee? Register</a>
+  </div>
+  <p class="muted small">Sample account: <code>store@example.kz</code> / <code>demo1234</code></p>
+</form>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Warehouse{% endblock %}
+{% block presenter %}Student 5 – Kozlov Danil{% endblock %}
+{% block content %}
+<h1>Warehouse</h1>
+<p class="muted">Logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}).</p>
+
+<div class="two-cols">
+  <form class="card" method="post" action="{{ url_for('warehouse.receive_stock') }}">
+    <h2>Receive a delivery</h2>
+    <label>Product
+      <select name="product_id" id="product">
+        <option value="">– choose product –</option>
+        {% for p in products %}
+          <option value="{{ p.product_id }}" data-price="{{ p.price|money }}" data-stock="{{ p.stock_quantity }}">{{ p.product_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="row">
+      <label>Price (automatic) <input id="price" readonly></label>
+      <label>In stock now (automatic) <input id="stock" readonly></label>
+      <label>Arrived now <input type="number" name="arrived" placeholder="10"></label>
+    </div>
+    <div class="buttons"><button class="btn">+ Add to stock</button></div>
+  </form>
+
+  <form class="card" method="post" action="{{ url_for('warehouse.create_product') }}">
+    <h2>Create a new product</h2>
+    <label>Product name <input name="product_name"></label>
+    <div class="row">
+      {# No min="1" on purpose: the DATABASE must reject price 0, not the browser #}
+      <label>Price (₸) <input type="number" name="price"></label>
+      <label>Stock at start <input type="number" name="stock_quantity" value="0"></label>
+    </div>
+    <div class="buttons"><button class="btn">Create product</button></div>
+    <p class="muted small">Rule in the database: <code>CHECK (price &gt; 0)</code></p>
+  </form>
+</div>
+
+<section class="card">
+  <h2>Existing products</h2>
+  <table>
+    <tr><th>ID</th><th>Product</th><th class="num-col">Price</th><th class="num-col">In stock</th></tr>
+    {% for p in products %}
+      <tr><td>{{ p.product_id }}</td><td>{{ p.product_name }}</td>
+          <td class="num-col">{{ p.price|money }}</td><td class="num-col">{{ p.stock_quantity }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<script>
+  // When a product is chosen, show its price and current stock (read from data-* of the option)
+  document.getElementById("product").addEventListener("change", function () {
+    const option = this.options[this.selectedIndex];
+    document.getElementById("price").value = option.dataset.price || "";
+    document.getElementById("stock").value = option.dataset.stock || "";
+  });
+</script>
+{% endblock %}
