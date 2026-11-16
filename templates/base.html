@@ -8,9 +8,21 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <!-- Top navigation: all pages, in demo order -->
+  <!-- Background decoration only (soft stripes + blue glow), see static/style.css -->
+  <div class="page-illustration" aria-hidden="true">
+    <div class="stripes"></div><div class="glow glow-1"></div><div class="glow glow-2"></div>
+  </div>
+
+  <!-- Top navigation: all pages, in demo order. A floating white bar. -->
+  <header class="site-header">
   <nav class="topnav">
-    <a class="brand" href="{{ url_for('home') }}">Connecta <span>CRM</span></a>
+    <a class="brand" href="{{ url_for('home') }}">
+      {# Logo: two linked rings = "connect" #}
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <circle cx="10" cy="14" r="7" fill="none" stroke="#3b82f6" stroke-width="3.5"/>
+        <circle cx="18" cy="14" r="7" fill="none" stroke="#93c5fd" stroke-width="3.5"/>
+      </svg>
+      Connecta <span>CRM</span></a>
     {% for endpoint, label in [('home', 'Home'), ('new_order', 'New order'), ('orders', 'Orders'),
                                 ('tables', 'Tables'), ('database', 'Database'), ('sql_page', 'SQL'),
                                 ('rule_tests', 'Rule tests'), ('next_steps', 'Next steps')] %}
@@ -24,6 +36,7 @@
     {# Login box: appears when templates/user_box.html exists (login feature) #}
     {% include "user_box.html" ignore missing %}
   </nav>
+  </header>
 
   <main>
     <p class="presenter">Presented by: {% block presenter %}{% endblock %}</p>
