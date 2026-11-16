@@ -1,0 +1,85 @@
+// Small helpers for every page (loaded at the end of base.html). Plain JavaScript, no libraries.
+
+// 1. Light / dark theme: the button in the top menu. The choice is saved in this browser.
+document.querySelector(".theme-toggle").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch (e) {}
+});
+
+// 2. Phone menu: the ☰ button opens and closes the links
+const menuButton = document.querySelector(".menu-toggle");
+menuButton.addEventListener("click", () => {
+  const open = document.getElementById("nav-links").classList.toggle("open");
+  menuButton.setAttribute("aria-expanded", open);
+});
+
+// 3. "Team" drop-down: close it when you click somewhere else
+document.addEventListener("click", (event) => {
+  document.querySelectorAll(".nav-more[open]").forEach((menu) => {
+    if (!menu.contains(event.target)) menu.removeAttribute("open");
+  });
+});
+
+// 4. Messages (toasts): × closes them; green ones close by themselves after 8 seconds
+//    (not while the mouse is on them). Red ones stay until you close them.
+document.querySelectorAll(".toast").forEach((toast) => {
+  const close = () => { toast.classList.add("hide"); setTimeout(() => toast.remove(), 200); };
+  toast.querySelector(".toast-close").addEventListener("click", close);
+  if (toast.classList.contains("msg-ok")) {
+    let timer = setTimeout(close, 8000);
+    toast.addEventListener("mouseenter", () => clearTimeout(timer));
+    toast.addEventListener("mouseleave", () => { timer = setTimeout(close, 3000); });
+  }
+});
+
+// 5. Tooltips: PK / FK / UNIQUE badges explain themselves; any element with data-tip="..." too
+const TIPS = { pk: "Primary key: the unique ID of each row", fk: "Foreign key: points to the primary key of another table",
+               uq: "UNIQUE: two rows cannot have the same value" };
+document.querySelectorAll(".badge.pk, .badge.fk, .badge.uq").forEach((badge) => {
+  const kind = ["pk", "fk", "uq"].find((k) => badge.classList.contains(k));
+  if (!badge.dataset.tip) badge.dataset.tip = TIPS[kind];
+});
+const tip = document.createElement("div");
+tip.className = "tooltip";
+document.body.appendChild(tip);
+document.addEventListener("mouseover", (event) => {
+  const target = event.target.closest("[data-tip]");
+  if (!target) { tip.classList.remove("show"); return; }
+  tip.textContent = target.dataset.tip;
+  const box = target.getBoundingClientRect();
+  // "fixed" position, so a table with a scroll bar cannot cut the tooltip
+  tip.style.left = Math.max(8, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8)) + "px";
+  tip.style.top = (box.top - tip.offsetHeight - 8 < 0 ? box.bottom + 8 : box.top - tip.offsetHeight - 8) + "px";
+  tip.classList.add("show");
+});
+
+// 6. Counters on the home page count up from 0 (skipped if the computer asks for less motion)
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+document.querySelectorAll("[data-count]").forEach((element) => {
+  const target = Number(element.dataset.count);
+  if (calm || !target) return;
+  const start = performance.now();
+  const step = (now) => {
+    const progress = Math.min((now - start) / 900, 1);
+    element.textContent = Math.round(target * (1 - Math.pow(1 - progress, 3)));   // fast, then slow
+    if (progress < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+});
+
+// 7. Search on the Tables page: hide rows that do not contain the text
+const search = document.getElementById("table-search");
+if (search) {
+  search.addEventListener("input", () => {
+    const text = search.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll("section.card table tr").forEach((row) => {
+      if (row.querySelector("th")) return;                       // keep the header row
+      const match = !text || row.textContent.toLowerCase().includes(text);
+      row.hidden = !match;
+      if (match) shown++;
+    });
+    document.getElementById("search-count").textContent = text ? `${shown} row(s) found` : "";
+  });
+}

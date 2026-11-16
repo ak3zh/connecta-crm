@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import avatar, whatsapp %}
 {% block title %}Order {{ order.order_id }}{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
@@ -9,8 +10,9 @@
   <section class="card">
     <h2>Order details</h2>
     <dl class="details">
-      <dt>Client</dt><dd>{{ order.client }}{% if order.company_name %} ({{ order.company_name }}){% endif %} · {{ order.phone }}</dd>
-      <dt>Manager</dt><dd>{{ order.manager }}</dd>
+      <dt>Client</dt><dd>{{ avatar(order.client) }} {{ order.client }}{% if order.company_name %} ({{ order.company_name }}){% endif %}</dd>
+      <dt>Phone</dt><dd>{{ order.phone|phone }} {{ whatsapp(order.phone) }}</dd>
+      <dt>Manager</dt><dd>{{ avatar(order.manager) }} {{ order.manager }}</dd>
       <dt>Order date</dt><dd>{{ order.order_date }}</dd>
       <dt>Delivery date</dt><dd>{{ order.delivery_date }}</dd>
       <dt>Status</dt><dd>{{ order.status }}</dd>
@@ -79,7 +81,8 @@
             {% else %}<span class="muted">order created</span>{% endif %}</td>
         <td class="gold">→</td>
         <td><span class="status status-{{ h.new_status }}">{{ h.new_status }}</span></td>
-        <td>{{ h.changed_by or '–' }}{% if not h.changed_by %} <span class="muted small">(demo mode, nobody logged in)</span>{% endif %}</td>
+        <td>{% if h.changed_by %}{{ avatar(h.changed_by) }} {{ h.changed_by }}
+            {% else %}– <span class="muted small">(demo mode, nobody logged in)</span>{% endif %}</td>
       </tr>
     {% endfor %}
   </table>

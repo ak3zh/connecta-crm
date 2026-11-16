@@ -10,6 +10,12 @@
 
 <p class="jump">{% for t in tables %}<a href="#{{ t.name }}">{{ t.name }}</a>{% endfor %}</p>
 
+{# Search: hides the rows that do not contain the text (static/app.js). The data in the database does not change. #}
+<div class="table-search">
+  <input type="search" id="table-search" placeholder="Search in all tables, e.g. Aru or 5001" autocomplete="off">
+  <span class="muted small" id="search-count"></span>
+</div>
+
 {% for t in tables %}
 <section class="card" id="{{ t.name }}">
   <h2>{{ t.name|upper }} <span class="muted small">({{ t.rows|length }} rows)</span></h2>

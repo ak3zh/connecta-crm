@@ -29,6 +29,15 @@ def money(value):
     return "" if value is None else f"{value:,.0f} ₸"
 
 
+@app.template_filter("phone")
+def phone(value):
+    """'+77010000001' -> '+7 701 000 00 01' (Kazakh format, only for showing; the database keeps +77010000001)"""
+    value = value or ""
+    if len(value) == 12 and value.startswith("+7"):
+        return f"{value[:2]} {value[2:5]} {value[5:8]} {value[8:10]} {value[10:]}"
+    return value
+
+
 def next_id(conn, table, column):
     """Next primary key = MAX + 1 (table/column names are fixed in our code, not user input)."""
     return conn.execute(f"SELECT COALESCE(MAX({column}), 0) + 1 FROM {table}").fetchone()[0]
@@ -93,6 +102,13 @@ FROM tasks t JOIN clients c ON t.client_id = c.client_id
 WHERE t.status <> 'Done'
 ORDER BY t.due_time;"""
 
+# For the small chart on the home page
+STATUS_SQL = """SELECT status, COUNT(*) AS orders, SUM(total_amount) AS revenue
+FROM orders GROUP BY status ORDER BY revenue DESC;"""
+
+TEAM = ["Akezhan Bekov", "Zhengilmes Aslanbek", "Bekberdiuly Almas",
+        "Zhumash Assylbek", "Kozlov Danil", "Jamalov Dias"]
+
 
 @app.route("/")
 def home():
@@ -104,8 +120,11 @@ def home():
         "Open tasks": conn.execute("SELECT COUNT(*) FROM tasks WHERE status <> 'Done'").fetchone()[0],
     }
     tasks = conn.execute(OPEN_TASKS_SQL).fetchall()
+    by_status = conn.execute(STATUS_SQL).fetchall()
     conn.close()
-    return render_template("home.html", counts=counts, tasks=tasks, tasks_sql=OPEN_TASKS_SQL)
+    biggest = max([row["revenue"] for row in by_status] or [1])        # the longest bar = 100%
+    return render_template("home.html", counts=counts, tasks=tasks, tasks_sql=OPEN_TASKS_SQL,
+                           by_status=by_status, biggest=biggest, status_sql=STATUS_SQL, team=TEAM)
 
 
 # ---------- 2. New order (THE MAIN ACTION) ----------

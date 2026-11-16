@@ -1,34 +1,65 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, avatar, whatsapp %}
 {% block title %}Home{% endblock %}
 {% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
 {% block content %}
-<h1>Connecta CRM</h1>
-<p class="lead">A CRM for a small business. <strong>Main action:</strong>
-  a sales manager creates a new order for a client.</p>
+<section class="hero">
+  {# The 6 students who made the project #}
+  <div class="team-avatars">{% for name in team %}{{ avatar(name) }}{% endfor %}</div>
+  <h1>A CRM for a <span class="grad">small business</span></h1>
+  <p class="lead">Clients, products, orders and tasks in one database.
+    <strong>Main action:</strong> a sales manager creates a new order for a client.</p>
+  <div class="hero-buttons">
+    <a class="btn btn-big" href="{{ url_for('new_order') }}">{{ icon('plus') }} Create a new order</a>
+    <a class="btn btn-big btn-outline" href="{{ url_for('database') }}">{{ icon('database') }} See the database</a>
+  </div>
+  <p class="muted small">🇰🇿 Prices in tenge (₸) · phones +7 · made by 6 students of KBTU</p>
+</section>
 
 <div class="counters">
   {% for label, value in counts.items() %}
-    <div class="counter"><div class="num">{{ value }}</div><div class="label">{{ label }}</div></div>
+    {# data-count: the number counts up from 0 when the page opens (static/app.js) #}
+    <div class="counter"><div class="num" data-count="{{ value }}">{{ value }}</div><div class="label">{{ label }}</div></div>
   {% endfor %}
 </div>
 
-<p><a class="btn btn-big" href="{{ url_for('new_order') }}">+ Create a new order</a></p>
+<div class="two-cols home-grid">
+  <section class="card">
+    <h2>{{ icon('chart') }} Orders by status</h2>
+    <div class="bars">
+      {% for s in by_status %}
+        <div class="bar-row">
+          <span class="status status-{{ s.status }}">{{ s.status }}</span>
+          {# bar length = revenue of this status compared with the biggest one #}
+          <div class="bar"><div class="bar-fill bar-{{ s.status }}" style="--w: {{ (s.revenue / biggest * 100)|round(1) }}%"></div></div>
+          <span class="bar-value">{{ s.revenue|money }} <span class="muted small">· {{ s.orders }} order{{ 's' if s.orders != 1 }}</span></span>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="label-small">SQL used (GROUP BY)</p>
+    <pre class="sql">{{ status_sql }}</pre>
+  </section>
 
-<section class="card">
-  <h2>Open and overdue tasks</h2>
-  <p class="muted">TASKS joined with CLIENTS, so the manager sees who to call and the phone number.</p>
-  <table>
-    <tr><th>Task</th><th>Client</th><th>Phone</th><th>Due time</th><th>Status</th></tr>
-    {% for t in tasks %}
-      <tr>
-        <td>{{ t.title }}</td><td>{{ t.full_name }}</td><td>{{ t.phone }}</td>
-        <td>{{ t.due_time }}</td><td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
-      </tr>
+  <section class="card">
+    <h2>{{ icon('check') }} Open and overdue tasks</h2>
+    <p class="muted">TASKS joined with CLIENTS, so the manager sees who to call and the phone number.</p>
+    {% if tasks %}
+      <table>
+        <tr><th>Task</th><th>Client</th><th>Phone</th><th>Status</th></tr>
+        {% for t in tasks %}
+          <tr>
+            <td>{{ t.title }}<div class="muted small">{{ t.due_time }}</div></td>
+            <td class="nowrap">{{ avatar(t.full_name) }} {{ t.full_name }}</td>
+            <td class="nowrap">{{ t.phone|phone }} {{ whatsapp(t.phone) }}</td>
+            <td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
+          </tr>
+        {% endfor %}
+      </table>
     {% else %}
-      <tr><td colspan="5" class="muted">No open tasks.</td></tr>
-    {% endfor %}
-  </table>
-  <p class="label-small">SQL used</p>
-  <pre class="sql">{{ tasks_sql }}</pre>
-</section>
+      <div class="empty"><div class="empty-icon">🎉</div><strong>All done!</strong><p class="muted">No open tasks right now.</p></div>
+    {% endif %}
+    <p class="label-small">SQL used</p>
+    <pre class="sql">{{ tasks_sql }}</pre>
+  </section>
+</div>
 {% endblock %}

@@ -1,20 +1,28 @@
 {% extends "base.html" %}
+{% from "_ui.html" import avatar %}
 {% block title %}Orders{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
 <h1>Orders</h1>
 <p class="muted">ORDERS joined with CLIENTS (client name) and USERS (manager name). Click an order to open it.</p>
 <section class="card">
+  {% if orders %}
   <table>
     <tr><th>Order ID</th><th>Date</th><th>Client</th><th>Manager</th><th>Status</th><th class="num-col">Total</th></tr>
     {% for o in orders %}
       <tr class="click-row" onclick="location.href='{{ url_for('order_page', order_id=o.order_id) }}'">
         <td><a href="{{ url_for('order_page', order_id=o.order_id) }}">{{ o.order_id }}</a></td>
-        <td>{{ o.order_date }}</td><td>{{ o.client }}</td><td>{{ o.manager }}</td>
+        <td>{{ o.order_date }}</td>
+        <td class="nowrap">{{ avatar(o.client) }} {{ o.client }}</td>
+        <td class="nowrap">{{ avatar(o.manager) }} {{ o.manager }}</td>
         <td><span class="status status-{{ o.status }}">{{ o.status }}</span></td>
-        <td class="num-col">{{ o.total_amount }}</td>
+        <td class="num-col">{{ o.total_amount|money }}</td>
       </tr>
     {% endfor %}
   </table>
+  {% else %}
+    <div class="empty"><div class="empty-icon">🛒</div><strong>No orders yet</strong>
+      <p class="muted">Create the first one on the New order page.</p></div>
+  {% endif %}
 </section>
 {% endblock %}

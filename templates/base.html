@@ -1,3 +1,4 @@
+{% from "_ui.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,6 +7,10 @@
   <title>{% block title %}{% endblock %} – Connecta CRM</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    // Dark or light theme: read the saved choice before the page is drawn (no white flash)
+    try { const theme = localStorage.getItem("theme"); if (theme) document.documentElement.dataset.theme = theme; } catch (e) {}
+  </script>
 </head>
 <body>
   <!-- Background decoration only (soft stripes + blue glow), see static/style.css -->
@@ -13,7 +18,17 @@
     <div class="stripes"></div><div class="glow glow-1"></div><div class="glow glow-2"></div>
   </div>
 
-  <!-- Top navigation: all pages, in demo order. A floating white bar. -->
+  {# Main pages (in demo order) and the pages of the team features (features/*.py) #}
+  {% set MAIN = [('home', 'Home', 'home'), ('new_order', 'New order', 'plus'), ('orders', 'Orders', 'list'),
+                 ('tables', 'Tables', 'table'), ('database', 'Database', 'database'), ('sql_page', 'SQL', 'code'),
+                 ('rule_tests', 'Rule tests', 'shield'), ('next_steps', 'Next steps', 'arrow')] %}
+  {% set TEAM_ICONS = {'tasks.tasks_page': 'check', 'tasks.new_client': 'user-plus', 'check.check_page': 'search',
+                       'warehouse.dashboard': 'box', 'access.audit': 'eye'} %}
+  {% set TEAM_NAMES = {'tasks.tasks_page': 'Assylbek', 'tasks.new_client': 'Assylbek', 'check.check_page': 'Almas',
+                       'warehouse.dashboard': 'Danil', 'access.audit': 'Dias'} %}
+  {% set team_open = request.endpoint in extra_nav|map('first')|list %}
+
+  <!-- Top navigation: a floating white bar -->
   <header class="site-header">
   <nav class="topnav">
     <a class="brand" href="{{ url_for('home') }}">
@@ -22,39 +37,63 @@
         <circle cx="10" cy="14" r="7" fill="none" stroke="#3b82f6" stroke-width="3.5"/>
         <circle cx="18" cy="14" r="7" fill="none" stroke="#93c5fd" stroke-width="3.5"/>
       </svg>
-      Connecta <span>CRM</span></a>
-    {% for endpoint, label in [('home', 'Home'), ('new_order', 'New order'), ('orders', 'Orders'),
-                                ('tables', 'Tables'), ('database', 'Database'), ('sql_page', 'SQL'),
-                                ('rule_tests', 'Rule tests'), ('next_steps', 'Next steps')] %}
-      <a href="{{ url_for(endpoint) }}"
-         class="{{ 'active' if request.endpoint == endpoint }}">{{ label }}</a>
-    {% endfor %}
-    {# Links from team features (features/*.py, NAV = [...]) #}
-    {% for endpoint, label in extra_nav %}
-      <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ label }}</a>
-    {% endfor %}
-    {# Login box: appears when templates/user_box.html exists (login feature) #}
-    {% include "user_box.html" ignore missing %}
+      Connecta <span>CRM</span> <small class="kz" data-tip="Made for small businesses in Kazakhstan">KZ</small></a>
+
+    {# On a phone the links are hidden behind this button #}
+    <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-links">{{ icon('menu', 22) }}</button>
+
+    <div class="nav-links" id="nav-links">
+      {% for endpoint, label, icon_name in MAIN %}
+        <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ icon(icon_name, 16) }}{{ label }}</a>
+      {% endfor %}
+      {% if extra_nav %}
+        {# Team pages in one drop-down menu (a <details> element: no JavaScript needed to open it) #}
+        <details class="nav-more">
+          <summary class="{{ 'active' if team_open }}">{{ icon('team', 16) }}Team {{ icon('chevron', 14) }}</summary>
+          <div class="nav-menu">
+            {% for endpoint, label in extra_nav %}
+              <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">
+                {{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ label }}
+                {% if TEAM_NAMES.get(endpoint) %}<span class="who">{{ TEAM_NAMES[endpoint] }}</span>{% endif %}</a>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+    </div>
+
+    <div class="nav-right">
+      <button class="theme-toggle" type="button" data-tip="Light / dark theme" aria-label="Switch light or dark theme">
+        <span class="to-dark">{{ icon('moon', 18) }}</span><span class="to-light">{{ icon('sun', 18) }}</span>
+      </button>
+      {# Login box: appears when templates/user_box.html exists (login feature) #}
+      {% include "user_box.html" ignore missing %}
+    </div>
   </nav>
   </header>
 
+  <!-- Green / red messages after an action: small cards in the corner (toasts) -->
+  <div class="toasts" aria-live="polite">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="toast msg msg-{{ category }}" role="status">
+        <span>{{ message }}</span>
+        <button type="button" class="toast-close" aria-label="Close">×</button>
+      </div>
+    {% endfor %}
+  </div>
+
   <main>
     <p class="presenter">Presented by: {% block presenter %}{% endblock %}</p>
-
-    <!-- Green / red messages after an action -->
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-      <div class="msg msg-{{ category }}">{{ message }}</div>
-    {% endfor %}
-
     {% block content %}{% endblock %}
   </main>
 
   <footer>
-    <span>Connecta CRM · BIS Task 9 (INFT3107) · KBTU · data from <code>connecta_crm.sql</code></span>
+    <span>Connecta CRM · BIS Task 9 (INFT3107) · KBTU · made for small businesses in Kazakhstan · data from <code>connecta_crm.sql</code></span>
     <form method="post" action="{{ url_for('reset') }}"
           onsubmit="return confirm('Rebuild the database from connecta_crm.sql? All demo changes will be lost.');">
       <button class="btn btn-small btn-outline">Reset demo data</button>
     </form>
   </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
