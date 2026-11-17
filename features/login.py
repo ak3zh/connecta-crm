@@ -48,7 +48,8 @@ def staff_login():
 @bp.route("/login/client", methods=["POST"])
 def client_login():
     conn = db.connect()
-    client = conn.execute("SELECT client_id, full_name, password_hash FROM clients WHERE phone = ?",
+    # a deleted client (soft delete, deleted_at is not NULL) cannot log in
+    client = conn.execute("SELECT client_id, full_name, password_hash FROM clients WHERE phone = ? AND deleted_at IS NULL",
                           (request.form.get("phone", "").strip(),)).fetchone()
     conn.close()
     if client is not None and client["password_hash"] is None:

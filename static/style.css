@@ -154,8 +154,9 @@ code { color: var(--blue-tx); background: var(--blue-bg); padding: 1px 6px; bord
 .menu-toggle { display: none; margin-left: auto; }
 
 /* Smaller screens: first the menu icons go away, then the links fold into the menu button */
-@media (max-width: 1260px) {
-  .nav-links > a .icon, .nav-more summary .icon:first-child { display: none; }
+@media (max-width: 1440px) {
+  .nav-links > a .icon, .nav-more summary .icon:first-child, .topnav .kz { display: none; }
+  .user-box > span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 1080px) {
   .menu-toggle { display: inline-flex; }
@@ -455,3 +456,26 @@ footer {
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 }
 .dialog::backdrop { background: rgba(17, 24, 39, 0.4); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+/* Audit page: section tabs, filter chips, more result colours */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.tabs a {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; text-decoration: none;
+  color: var(--muted); background: var(--card); border: 1px solid var(--line); font-weight: 500;
+}
+.tabs a:hover { color: var(--text); background: var(--hover); }
+.tabs a.active { color: #fff; background: var(--blue); border-color: var(--blue); }
+.tabs .count { font-size: 0.8em; padding: 0 7px; border-radius: 999px; background: var(--hover); color: var(--muted); }
+.tabs a.active .count { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.filters { display: grid; gap: 10px; margin-bottom: 14px; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip {
+  font-size: 0.85em; font-weight: 600; padding: 3px 11px; border-radius: 999px; text-decoration: none;
+  color: var(--muted); background: var(--card); border: 1px solid var(--line);
+}
+.chip:hover { border-color: var(--line-2); }
+.chip.active { outline: 2px solid var(--blue); outline-offset: 1px; }
+.status-DB-rejected, .status-Server-error { color: var(--red-tx); background: var(--red-bg); }
+.status-Login-failed, .status-Not-found { color: var(--amber-tx); background: var(--amber-bg); }
+.error-code { color: var(--bad); font-weight: 700; }
+td.detail { min-width: 240px; color: var(--text-2); }

@@ -37,7 +37,8 @@ def managers(conn):
 def tasks_page():
     conn = db.connect()
     tasks = conn.execute(TASKS_SQL).fetchall()
-    clients = conn.execute("SELECT client_id, full_name FROM clients ORDER BY client_id").fetchall()
+    clients = conn.execute("SELECT client_id, full_name FROM clients WHERE deleted_at IS NULL "
+                           "ORDER BY client_id").fetchall()       # deleted clients are not offered
     staff = managers(conn)
     conn.close()
     return render_template("tasks.html", tasks=tasks, clients=clients, managers=staff, tasks_sql=TASKS_SQL)

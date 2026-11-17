@@ -80,6 +80,7 @@ RULES = [
     ("phone GLOB", "CHECK rule: phone must look like +7XXXXXXXXXX (+7 and 10 digits)."),
     ("email LIKE", "CHECK rule: email must look like name@domain.kz."),
     ("UNIQUE constraint failed: clients.phone", "UNIQUE rule: a client with this phone already exists."),
+    ("client is deleted", "Soft delete rule: this client is deleted. Restore the client first (DB check page)."),
     ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
     ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
 ]
@@ -114,7 +115,7 @@ TEAM = ["Akezhan Bekov", "Zhengilmes Aslanbek", "Bekberdiuly Almas",
 def home():
     conn = db.connect()
     counts = {
-        "Clients": conn.execute("SELECT COUNT(*) FROM clients").fetchone()[0],
+        "Clients": conn.execute("SELECT COUNT(*) FROM clients WHERE deleted_at IS NULL").fetchone()[0],
         "Products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
         "Orders": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
         "Open tasks": conn.execute("SELECT COUNT(*) FROM tasks WHERE status <> 'Done'").fetchone()[0],
@@ -194,7 +195,9 @@ def new_order():
             return redirect(url_for("order_page", order_id=order_id))
         lines = lines or [("", "1")]
 
-    clients = conn.execute("SELECT client_id, full_name, company_name FROM clients ORDER BY client_id").fetchall()
+    # deleted clients (soft delete) are not offered; the database would reject them anyway (trigger)
+    clients = conn.execute("SELECT client_id, full_name, company_name FROM clients "
+                           "WHERE deleted_at IS NULL ORDER BY client_id").fetchall()
     managers = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
     products = conn.execute("SELECT * FROM products ORDER BY product_id").fetchall()
     conn.close()
@@ -319,7 +322,8 @@ PLAN = [
      "role only Admin / Manager / Warehouse / User; password_hash required (never the password itself)"),
     ("clients", "Each client stored once", "full_name, phone, company_name, created_at, password_hash",
      "phone VARCHAR(12) required, UNIQUE, CHECK format +7XXXXXXXXXX; company_name may be NULL; "
-     "password_hash NULL = no online account; cannot be deleted while it has orders or tasks (ON DELETE RESTRICT)"),
+     "password_hash NULL = no online account; deleted_at NULL = active, a date = soft deleted (can be restored); "
+     "a hard DELETE is blocked while it has orders or tasks (ON DELETE RESTRICT)"),
     ("products", "What the business sells", "product_name, price, stock_quantity",
      "price DECIMAL(10,2) > 0; stock_quantity INTEGER ≥ 0"),
     ("orders", "Every order of a client", "order_date, delivery_date, status, total_amount",
@@ -332,9 +336,11 @@ PLAN = [
      "old_status <> new_status; changed_by NULL = demo mode"),
     ("tasks", "Follow-up calls and reminders", "title, due_time, status",
      "title VARCHAR(150) required; due_time TIMESTAMP; status only Open / Done / Overdue"),
-    ("audit_log", "History: who did what and when (POST actions, denied pages, bans)",
-     "created_at, actor_role, actor_id, action, result",
-     "result only OK / Error / Denied / Banned; no FOREIGN KEY on purpose, so the history stays after a delete"),
+    ("audit_log", "History: who did what and when (actions, errors, denied pages, bans)",
+     "created_at, actor_role, actor_id, action, result, category, http_status, detail",
+     "result: OK / Error / DB rejected / Login failed / Not found / Denied / Banned / Server error; "
+     "category: Orders / Clients / Tasks / Warehouse / Login / Database / Security / Other; "
+     "no FOREIGN KEY on purpose, so the history stays after a delete"),
 ]
 
 RELATIONSHIPS = [

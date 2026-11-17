@@ -5,6 +5,8 @@
 -- a Warehouse role, clear format rules for email and phone, ON DELETE RESTRICT
 -- (a client with orders or tasks cannot be deleted) and the AUDIT_LOG table.
 -- Version 2.1: ORDER_STATUS_HISTORY (who changed the status of an order, when, from what to what).
+-- Version 2.2: soft delete of clients (deleted_at + triggers) and a more detailed AUDIT_LOG
+--              (category, http_status, detail and more result values).
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -24,6 +26,7 @@ CREATE TABLE clients (
     assigned_user_id  INTEGER      NOT NULL,
     created_at        DATE         NOT NULL,
     password_hash     VARCHAR(200),               -- NULL = the client has no online account yet
+    deleted_at        TIMESTAMP,                  -- soft delete: NULL = active; a date = deleted (can be restored)
     FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
@@ -89,8 +92,27 @@ CREATE TABLE audit_log (
     actor_role  VARCHAR(20)  NOT NULL CHECK (actor_role IN ('Admin', 'Manager', 'Warehouse', 'User', 'Client', 'Guest')),
     actor_id    INTEGER,                         -- users.user_id or clients.client_id; NULL for a guest
     action      VARCHAR(200) NOT NULL,           -- e.g. POST /orders/new
-    result      VARCHAR(20)  NOT NULL CHECK (result IN ('OK', 'Error', 'Denied', 'Banned'))
+    result      VARCHAR(20)  NOT NULL CHECK (result IN ('OK', 'Error', 'DB rejected', 'Login failed',
+                                                         'Not found', 'Denied', 'Banned', 'Server error')),
+    category    VARCHAR(20)  NOT NULL DEFAULT 'Other' CHECK (category IN ('Orders', 'Clients', 'Tasks', 'Warehouse',
+                                                         'Login', 'Database', 'Security', 'Other')),
+    http_status INTEGER,                         -- 200, 302, 403, 404, 429, 500
+    detail      VARCHAR(300)                     -- the message the user saw, e.g. which rule failed
 );
+
+-- Soft delete (Almas): a deleted client keeps all orders and tasks (the history),
+-- but the database does not accept NEW orders or tasks for him until he is restored.
+CREATE TRIGGER no_new_order_for_deleted_client BEFORE INSERT ON orders
+WHEN (SELECT deleted_at FROM clients WHERE client_id = NEW.client_id) IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'client is deleted (soft delete): restore the client first');
+END;
+
+CREATE TRIGGER no_new_task_for_deleted_client BEFORE INSERT ON tasks
+WHEN (SELECT deleted_at FROM clients WHERE client_id = NEW.client_id) IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'client is deleted (soft delete): restore the client first');
+END;
 
 -- Sample data
 INSERT INTO users VALUES
@@ -103,7 +125,7 @@ INSERT INTO users VALUES
  (4, 'Erlan Storekeeper', 'store@example.kz', 'Warehouse',
   'scrypt:32768:8:1$7URLZGOzV5AIYE2W$0cfcbbb5078f02c5b6fb66364fae290405d548b5a2d4c696aed9a9e747899a04b55e906a960ad205a55311f57cd808d5f8090ca70d99f3691d370bbfaa1cff43');
 
-INSERT INTO clients VALUES
+INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at, password_hash) VALUES
  (101, 'Aru Flowers',       '+77010000001', 'Aru Flowers LLP',  2, '2026-09-01',
   'scrypt:32768:8:1$SD7rn0n3Vx9kB2rj$fd41e74ab185433f6e32369ac9aad9a7516cc1431a8a7e895be051ec6b4fb73a611742e4052a025d8b6ede399009074b22f8ac30791de3a46da6962005f7bffb'),
  (102, 'Nurlan Auto',       '+77010000002', 'Nurlan Auto Service', 2, '2026-09-05',
