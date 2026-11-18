@@ -478,3 +478,39 @@ footer {
 .status-Login-failed, .status-Not-found { color: var(--amber-tx); background: var(--amber-bg); }
 .error-code { color: var(--bad); font-weight: 700; }
 td.detail { min-width: 240px; color: var(--text-2); }
+
+/* Order tracking: New → Paid → Delivered (macro steps() in templates/_ui.html) */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 0; counter-reset: none; }
+.steps li { flex: 1; position: relative; display: grid; justify-items: center; text-align: center; gap: 4px; color: var(--muted); }
+.steps li::before {                                   /* the line between two steps */
+  content: ""; position: absolute; top: 15px; right: 50%; width: 100%; height: 3px; background: var(--line); z-index: 0;
+}
+.steps li:first-child::before { display: none; }
+.steps .dot {
+  position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; background: var(--card); border: 2px solid var(--line-2); color: var(--muted);
+}
+.steps li.done .dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.steps li.done::before, .steps li.now::before { background: var(--ok); }
+.steps li.now .dot { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 0 0 5px var(--blue-bg); }
+.steps li.done, .steps li.now { color: var(--text); font-weight: 600; }
+.steps li.cancelled .dot { background: var(--bad); border-color: var(--bad); color: #fff; }
+.steps li.cancelled { color: var(--bad); font-weight: 600; }
+.steps .step-date { font-size: 0.85em; font-weight: 400; color: var(--muted); }
+.steps.small .dot { width: 22px; height: 22px; font-size: 0.75em; }
+.steps.small li::before { top: 10px; }
+.steps.small .step-name { font-size: 0.8em; }
+
+/* Client account page (features/client.py) */
+.account-counters { grid-template-columns: 1fr 1.4fr 1.6fr; }
+.counter.vip { display: grid; gap: 6px; align-content: center; }
+.counter.vip .bar { height: 12px; }
+.counter.vip .bar-fill { background: linear-gradient(to right, #f59e0b, #fbbf24); }
+.manager-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.manager-card .avatar { width: 40px; height: 40px; font-size: 0.85em; }
+.my-order { padding: 12px 0 14px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.my-order:last-of-type { border-bottom: none; }
+.my-order-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.my-order-head .gold { margin-left: auto; }
+.my-order form { justify-self: start; }
+@media (max-width: 700px) { .account-counters { grid-template-columns: 1fr; } }

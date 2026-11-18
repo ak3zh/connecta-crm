@@ -201,3 +201,10 @@ def test_sample_history_matches_the_orders(client):
     # the last history row of every order = its current status
     assert count("""SELECT COUNT(*) FROM orders o WHERE o.status <> (SELECT h.new_status FROM order_status_history h
                     WHERE h.order_id = o.order_id ORDER BY h.history_id DESC LIMIT 1)""") == 0
+
+
+def test_cancel_returns_products_to_stock(client):
+    # order 5003 (New) has 2 × Coffee beans; stock of Coffee beans is 25
+    page = client.post("/orders/5003/status", data={"status": "Cancelled"}, follow_redirects=True).get_data(as_text=True)
+    assert status(5003) == "Cancelled" and stock(4) == 27 and "products returned to stock" in page
+    assert count("SELECT COUNT(*) FROM order_status_history WHERE order_id = 5003 AND new_status = 'Cancelled'") == 1

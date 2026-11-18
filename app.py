@@ -7,7 +7,7 @@ import importlib
 import pkgutil
 import secrets
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
@@ -43,21 +43,12 @@ def next_id(conn, table, column):
     return conn.execute(f"SELECT COALESCE(MAX({column}), 0) + 1 FROM {table}").fetchone()[0]
 
 
-def now():
-    return datetime.now().strftime("%Y-%m-%d %H:%M")
-
-
 def who_is_working():
     """user_id of the logged-in staff member, or None (demo mode / a client). Login: features/login.py"""
     login = session.get("login")
     return login["id"] if login and login["kind"] == "user" else None
 
 
-def add_history(conn, order_id, old_status, new_status):
-    """One row in ORDER_STATUS_HISTORY. Runs inside the same transaction as the change itself."""
-    conn.execute("INSERT INTO order_status_history VALUES (?, ?, ?, ?, ?, ?)",
-                 (next_id(conn, "order_status_history", "history_id"), order_id, old_status, new_status,
-                  now(), who_is_working()))
 
 
 def empty_to_null(value):
@@ -164,7 +155,7 @@ def save_order(conn, form, lines):
             conn.execute("UPDATE products SET stock_quantity = stock_quantity - ? WHERE product_id = ?", (qty, pid))
 
         step = "Step 4: INSERT INTO order_status_history (order created, status New)"
-        add_history(conn, order_id, None, "New")
+        db.add_history(conn, order_id, None, "New", who_is_working())
 
         conn.execute("COMMIT")   # all steps worked -> save everything
         return order_id, None
@@ -273,16 +264,13 @@ def change_status(order_id):
         flash(f"Not allowed: an order cannot go from {row['status']} to {new_status}.", "error")
     else:
         try:
-            # The new status and its history row are saved together, or not at all
-            conn.execute("BEGIN")
-            # An unknown status (for example 'Lost') is rejected by the CHECK rule in the database
-            conn.execute("UPDATE orders SET status = ? WHERE order_id = ?", (new_status, order_id))
-            add_history(conn, order_id, row["status"], new_status)
-            conn.execute("COMMIT")
+            # New status + history row (+ products back in stock for Cancelled) in one transaction.
+            # An unknown status (for example 'Lost') is rejected by the CHECK rule in the database.
+            db.change_order_status(conn, order_id, row["status"], new_status, who_is_working())
             flash(f"Order {order_id}: status changed from {row['status']} to {new_status} "
-                  f"(UPDATE orders + 1 row in ORDER_STATUS_HISTORY).", "ok")
+                  f"(UPDATE orders + 1 row in ORDER_STATUS_HISTORY"
+                  f"{'; products returned to stock' if new_status == 'Cancelled' else ''}).", "ok")
         except sqlite3.IntegrityError as error:
-            conn.execute("ROLLBACK")
             flash(f"{explain(error)} Nothing was changed (ROLLBACK).", "error")
     conn.close()
     return redirect(url_for("order_page", order_id=order_id))

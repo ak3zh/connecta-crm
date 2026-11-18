@@ -22,6 +22,6 @@ Audit → Next steps → Reset demo data.
 | DB check: rules of every column, bad data tests, soft delete + restore; detailed audit log | `features/check.py`, `features/access.py` (audit) | Bekberdiuly Almas |
 | Tasks (new / complete / reopen), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
 | Warehouse: registration, products, deliveries | `features/warehouse.py`, `features/products.py` | Kozlov Danil |
-| Access by role, audit log, ban | `features/access.py` | Jamalov Dias |
+| Access by role, ban, client account (`/me`) | `features/access.py`, `features/client.py` | Jamalov Dias |
 
 Every file in `features/` is added to the app automatically (see `features/__init__.py`).

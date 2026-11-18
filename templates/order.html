@@ -1,10 +1,15 @@
 {% extends "base.html" %}
-{% from "_ui.html" import avatar, whatsapp %}
+{% from "_ui.html" import avatar, whatsapp, steps %}
 {% block title %}Order {{ order.order_id }}{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
 <p><a href="{{ url_for('orders') }}">← All orders</a></p>
 <h1>Order {{ order.order_id }} <span class="status status-{{ order.status }}">{{ order.status }}</span></h1>
+
+{# Order tracking: the date of every step comes from ORDER_STATUS_HISTORY #}
+{% set dates = {} %}
+{% for h in history %}{% set _ = dates.update({h.new_status: h.changed_at}) %}{% endfor %}
+<section class="card">{{ steps(order.status, dates) }}</section>
 
 <div class="two-cols">
   <section class="card">
@@ -19,6 +24,8 @@
       <dt>Total</dt><dd class="gold">{{ order.total_amount|money }}</dd>
     </dl>
 
+    {# Only people who may change the status see the buttons (a client may not: features/access.py) #}
+    {% if can_open is not defined or can_open('change_status') %}
     <h3>Change status</h3>
     {% if next_status %}
       <form method="post" action="{{ url_for('change_status', order_id=order.order_id) }}" class="buttons">
@@ -29,6 +36,7 @@
       <p class="muted">New → Paid → Delivered. New or Paid can also be Cancelled.</p>
     {% else %}
       <p class="muted">{{ order.status }} is a final status: it cannot be changed.</p>
+    {% endif %}
     {% endif %}
   </section>
 
@@ -82,7 +90,7 @@
         <td class="gold">→</td>
         <td><span class="status status-{{ h.new_status }}">{{ h.new_status }}</span></td>
         <td>{% if h.changed_by %}{{ avatar(h.changed_by) }} {{ h.changed_by }}
-            {% else %}– <span class="muted small">(demo mode, nobody logged in)</span>{% endif %}</td>
+            {% else %}– <span class="muted small">(the client or demo mode: not a staff member)</span>{% endif %}</td>
       </tr>
     {% endfor %}
   </table>

@@ -41,3 +41,27 @@
   <a class="wa" href="https://wa.me/{{ phone|replace('+', '') }}" target="_blank" rel="noopener"
      data-tip="Write on WhatsApp">{{ icon('chat', 16) }}</a>
 {%- endmacro %}
+
+{# steps('Paid', {'New': '2026-10-15 11:20', ...}) – order tracking: New → Paid → Delivered.
+   Done steps are green, the current one is blue, a cancelled order shows a red step at the end. #}
+{% macro steps(status, dates={}, small=False) -%}
+  {%- set flow = ['New', 'Paid', 'Delivered'] -%}
+  {%- set reached = flow.index(status) if status in flow else flow.index('Paid' if 'Paid' in dates else 'New') -%}
+  <ol class="steps {{ 'small' if small }}">
+    {% for step in flow %}
+      {% if status in ('Delivered', 'Cancelled') %}
+        {% set state = 'done' if loop.index0 <= reached else '' %}             {# finished: no "current" step #}
+      {% else %}
+        {% set state = 'done' if loop.index0 < reached else ('now' if loop.index0 == reached else '') %}
+      {% endif %}
+      <li class="{{ state }}">
+        <span class="dot">{{ loop.index }}</span><span class="step-name">{{ step }}</span>
+        {% if dates.get(step) %}<span class="step-date">{{ dates[step] }}</span>{% endif %}
+      </li>
+    {% endfor %}
+    {% if status == 'Cancelled' %}
+      <li class="cancelled"><span class="dot">×</span><span class="step-name">Cancelled</span>
+        {% if dates.get('Cancelled') %}<span class="step-date">{{ dates['Cancelled'] }}</span>{% endif %}</li>
+    {% endif %}
+  </ol>
+{%- endmacro %}

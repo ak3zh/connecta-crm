@@ -3,9 +3,11 @@
 connect()          - normal connection (foreign keys ON)
 connect_readonly() - read-only connection for the live SQL box
 reset_db()         - delete connecta.db and rebuild it from connecta_crm.sql
+add_history(), change_order_status() - order status rules used by app.py and by features
 """
 import os
 import sqlite3
+from datetime import datetime
 from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,3 +53,28 @@ def ensure_db():
         if is_new:
             return
     reset_db()
+
+
+def add_history(conn, order_id, old_status, new_status, changed_by):
+    """One row in ORDER_STATUS_HISTORY. Call it inside the same transaction as the change itself."""
+    history_id = conn.execute("SELECT COALESCE(MAX(history_id), 0) + 1 FROM order_status_history").fetchone()[0]
+    conn.execute("INSERT INTO order_status_history VALUES (?, ?, ?, ?, ?, ?)",
+                 (history_id, order_id, old_status, new_status, datetime.now().strftime("%Y-%m-%d %H:%M"), changed_by))
+
+
+def change_order_status(conn, order_id, old_status, new_status, changed_by):
+    """ONE transaction: the new status + a history row. "Cancelled" also puts the products back in stock.
+    If a database rule fails, everything is undone (ROLLBACK) and the error goes to the caller."""
+    conn.execute("BEGIN")
+    try:
+        conn.execute("UPDATE orders SET status = ? WHERE order_id = ?", (new_status, order_id))
+        if new_status == "Cancelled":
+            lines = conn.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,)).fetchall()
+            for line in lines:
+                conn.execute("UPDATE products SET stock_quantity = stock_quantity + ? WHERE product_id = ?",
+                             (line["quantity"], line["product_id"]))
+        add_history(conn, order_id, old_status, new_status, changed_by)
+        conn.execute("COMMIT")
+    except sqlite3.IntegrityError:
+        conn.execute("ROLLBACK")
+        raise
