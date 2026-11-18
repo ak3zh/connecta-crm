@@ -62,7 +62,7 @@ body {
   position: relative; overflow-x: hidden;
   transition: background-color 200ms ease-out, color 200ms ease-out;
 }
-main { max-width: 1180px; margin: 0 auto; padding: 8px 24px 48px; position: relative; }
+main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 48px; position: relative; }
 a { color: var(--blue); }
 h1 {
   font-size: 2.4em; font-weight: 800; letter-spacing: -0.037em; line-height: 1.15;
@@ -80,7 +80,6 @@ code { color: var(--blue-tx); background: var(--blue-bg); padding: 1px 6px; bord
 .icon { flex: none; }
 
 /* Only two small sizes in the whole app: 0.9em (notes) and 0.85em (badges) */
-.presenter { color: var(--muted); font-size: 0.9em; margin: 14px 0 0; }
 .small, .muted.small { font-size: 0.9em; }
 .label-small { color: var(--muted); font-size: 0.85em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin: 16px 0 4px; }
 .lead { font-size: 1.15em; color: var(--text-2); }
@@ -169,7 +168,7 @@ code { color: var(--blue-tx); background: var(--blue-bg); padding: 1px 6px; bord
 }
 @media (max-width: 900px) {
   .user-box > span { display: none; }            /* only the button, the name does not fit */
-  main { padding: 8px 16px 40px; }
+  main { padding: 16px 16px 40px; }
   h1 { font-size: 1.9em; }
 }
 @media (max-width: 480px) {
