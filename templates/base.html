@@ -26,7 +26,11 @@
                        'warehouse.dashboard': 'box', 'access.audit': 'eye'} %}
   {% set TEAM_NAMES = {'tasks.tasks_page': 'Assylbek', 'tasks.new_client': 'Assylbek', 'check.check_page': 'Almas',
                        'warehouse.dashboard': 'Danil', 'access.audit': 'Dias'} %}
-  {% set team_open = request.endpoint in extra_nav|map('first')|list %}
+  {# Show only the pages this person may open (can_open comes from features/access.py; without it: all pages) #}
+  {% set allowed = can_open if can_open is defined else none %}
+  {% set team_links = [] %}
+  {% for endpoint, label in extra_nav if allowed is none or allowed(endpoint) %}{% set _ = team_links.append((endpoint, label)) %}{% endfor %}
+  {% set team_open = request.endpoint in team_links|map('first')|list %}
 
   <!-- Top navigation: a floating white bar -->
   <header class="site-header">
@@ -43,15 +47,19 @@
     <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-links">{{ icon('menu', 22) }}</button>
 
     <div class="nav-links" id="nav-links">
-      {% for endpoint, label, icon_name in MAIN %}
+      {% for endpoint, label, icon_name in MAIN if allowed is none or allowed(endpoint) %}
         <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ icon(icon_name, 16) }}{{ label }}</a>
       {% endfor %}
-      {% if extra_nav %}
+      {% if session.login and session.login.kind == 'client' and allowed is not none %}
+        {# A client has only one page: his own orders #}
+        <a href="{{ url_for('access.my_orders') }}" class="{{ 'active' if request.endpoint == 'access.my_orders' }}">{{ icon('list', 16) }}My orders</a>
+      {% endif %}
+      {% if team_links %}
         {# Team pages in one drop-down menu (a <details> element: no JavaScript needed to open it) #}
         <details class="nav-more">
           <summary class="{{ 'active' if team_open }}">{{ icon('team', 16) }}Team {{ icon('chevron', 14) }}</summary>
           <div class="nav-menu">
-            {% for endpoint, label in extra_nav %}
+            {% for endpoint, label in team_links %}
               <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">
                 {{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ label }}
                 {% if TEAM_NAMES.get(endpoint) %}<span class="who">{{ TEAM_NAMES[endpoint] }}</span>{% endif %}</a>
@@ -87,10 +95,12 @@
 
   <footer>
     <span>Connecta CRM · BIS Task 9 (INFT3107) · KBTU · made for small businesses in Kazakhstan · data from <code>connecta_crm.sql</code></span>
+    {% if allowed is none or allowed('reset') %}
     <form method="post" action="{{ url_for('reset') }}"
           onsubmit="return confirm('Rebuild the database from connecta_crm.sql? All demo changes will be lost.');">
       <button class="btn btn-small btn-outline">Reset demo data</button>
     </form>
+    {% endif %}
   </footer>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
