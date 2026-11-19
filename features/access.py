@@ -9,15 +9,19 @@ Who may see what (works together with the login page, session["login"]):
   - Not logged in: demo mode, everything is open (so the class demo still works).
 The check runs before EVERY page (before_app_request), so a hidden link is not enough to get in.
 
-Audit: every POST (an action that changes something), every denied page (403) and every ban (429)
-is written to AUDIT_LOG: when, who (role + id), what (method + page), result.
+Audit (Dias, improved by Almas): every POST (an action that changes something), every error page
+(403, 404, 429, 500) is written to AUDIT_LOG: when, who (role + id), what (method + page), the category
+(Orders, Clients, Login ...), the HTTP status, the result (OK, DB rejected, Login failed ...) and the
+detail = the message the user saw, so we know WHERE and WHY something went wrong.
 Ban: a client who sends more than LIMIT requests in WINDOW seconds is banned for BAN_SECONDS.
 """
+import html
+import re
 import sqlite3
 import time
 from datetime import datetime
 
-from flask import Blueprint, current_app, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, g, redirect, render_template, request, session, url_for
 
 import db
 
@@ -63,6 +67,8 @@ def too_many_requests(client_id):
 
 @bp.before_app_request
 def check_access():
+    # Remember how many messages wait in the session now: the audit takes only the NEW ones of this request
+    g.old_flashes = len(session.get("_flashes", []))
     login = session.get("login")
     if not login or login["role"] == "Admin":
         return None                                  # demo mode or owner: everything is open
@@ -90,37 +96,135 @@ def check_access():
     return None
 
 
+# ----- Audit -----
+
+# Category = which part of the CRM. The first matching start of the page address wins.
+CATEGORIES = [("/warehouse/login", "Login"), ("/warehouse/register", "Login"), ("/login", "Login"),
+              ("/logout", "Login"), ("/warehouse", "Warehouse"), ("/products", "Warehouse"),
+              ("/orders", "Orders"), ("/my/orders", "Orders"), ("/clients", "Clients"), ("/tasks", "Tasks"),
+              ("/check", "Database"), ("/tests", "Database"), ("/reset", "Database"), ("/tables", "Database"),
+              ("/sql", "Database"), ("/database", "Database"), ("/audit", "Security")]
+CATEGORY_NAMES = ["Orders", "Clients", "Tasks", "Warehouse", "Login", "Database", "Security", "Other"]
+RESULTS = ["OK", "Error", "DB rejected", "Login failed", "Not found", "Denied", "Banned", "Server error"]
+DB_WORDS = ("CHECK", "UNIQUE", "FOREIGN KEY", "NOT NULL", "constraint", "client is deleted")
+
+
+def category_of(path):
+    return next((name for start, name in CATEGORIES if path.startswith(start)), "Other")
+
+
+def new_flashes():
+    """Messages (kind, text) added by THIS request, not the old ones that still wait in the session."""
+    return session.get("_flashes", [])[getattr(g, "old_flashes", 0):]
+
+
+def error_message(response):
+    """The red message the user saw: a flash message, or a red box inside the page (msg-error)."""
+    errors = [message for kind, message in new_flashes() if kind == "error"]
+    if errors:
+        return errors[-1]
+    if response.mimetype == "text/html" and not response.direct_passthrough:
+        # class="msg msg-error" = the red box of the page itself (old messages are shown as "toast msg msg-error")
+        found = re.search(r'class="msg msg-error"[^>]*>(.*?)</div>', response.get_data(as_text=True), re.S)
+        if found:
+            text = re.sub(r"<[^>]+>|×", " ", found.group(1))           # remove HTML tags and the close button
+            return html.unescape(" ".join(text.split()))
+    return None
+
+
+def result_of(response, category, message):
+    """Turn the HTTP status and the message into one clear result."""
+    status = response.status_code
+    if status == 403:
+        return "Denied"
+    if status == 429:
+        return "Banned"
+    if status == 404:
+        return "Not found"
+    if status >= 500:
+        return "Server error"
+    if message is None:
+        return "OK"
+    if category == "Login":
+        return "Login failed"
+    if any(word in message for word in DB_WORDS):
+        return "DB rejected"                         # a database rule (CHECK, UNIQUE, FOREIGN KEY ...) said no
+    return "Error"
+
+
 @bp.after_app_request
 def write_audit(response):
-    """Write one AUDIT_LOG row for every action (POST), denied page (403) and ban (429)."""
-    if request.method != "POST" and response.status_code not in (403, 429):
+    """Write one AUDIT_LOG row for every action (POST) and every error page (403, 404, 429, 500)."""
+    if request.method != "POST" and response.status_code not in (403, 404, 429) and response.status_code < 500:
         return response
+    if request.endpoint == "static" or request.path == "/favicon.ico":
+        return response                              # the browser asks for these by itself: not a user action
     login = session.get("login") or {"role": "Guest", "id": None}
-    if response.status_code in (403, 429):
-        result = "Denied" if response.status_code == 403 else "Banned"
-    elif response.status_code >= 400 or any(c == "error" for c, _ in session.get("_flashes", [])):
-        result = "Error"                             # e.g. a wrong password or a rule that rejected the data
+    category = category_of(request.path)
+    message = error_message(response)
+    if message is None and response.status_code in (403, 429):
+        message = "Access denied" if response.status_code == 403 else "Too many requests"
+    if message is None:                              # for a good action keep the green message, if any
+        oks = [text for kind, text in new_flashes() if kind == "ok"]
+        detail = oks[-1] if oks else None
     else:
-        result = "OK"
+        detail = message
     try:
         conn = db.connect()
         # log_id is INTEGER PRIMARY KEY: SQLite gives the next number by itself
-        conn.execute("INSERT INTO audit_log (created_at, actor_role, actor_id, action, result) VALUES (?, ?, ?, ?, ?)",
+        conn.execute("INSERT INTO audit_log (created_at, actor_role, actor_id, action, result, category, http_status, detail) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                      (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), login["role"], login["id"],
-                      f"{request.method} {request.path}", result))
+                      f"{request.method} {request.path}", result_of(response, category, message), category,
+                      response.status_code, (detail or "")[:300] or None))
         conn.close()
     except sqlite3.Error:
         pass                                         # the audit must never break the page itself
     return response
 
 
+SORTS = {"new": "a.log_id DESC", "old": "a.log_id ASC", "result": "a.result, a.log_id DESC",
+         "who": "a.actor_role, a.actor_id, a.log_id DESC"}
+
+# LEFT JOIN: the name of the user or the client (a guest has none)
+AUDIT_SQL = """SELECT a.*, CASE a.actor_role WHEN 'Client' THEN c.full_name ELSE u.full_name END AS who
+FROM audit_log a
+LEFT JOIN users u   ON a.actor_role <> 'Client' AND u.user_id = a.actor_id
+LEFT JOIN clients c ON a.actor_role = 'Client' AND c.client_id = a.actor_id"""
+
+
 @bp.route("/audit")
 def audit():
+    # Filters come from the address, e.g. /audit?category=Orders&result=DB+rejected&sort=old.
+    # Only values from our own lists are used, so nobody can put SQL into the address.
+    category = request.args.get("category") if request.args.get("category") in CATEGORY_NAMES else None
+    result = request.args.get("result") if request.args.get("result") in RESULTS else None
+    problems = request.args.get("problems") == "1"
+    sort = request.args.get("sort") if request.args.get("sort") in SORTS else "new"
+
+    where, params = [], []
+    if category:
+        where.append("a.category = ?")
+        params.append(category)
+    if result:
+        where.append("a.result = ?")
+        params.append(result)
+    if problems:
+        where.append("a.result <> 'OK'")
+    sql = AUDIT_SQL + (" WHERE " + " AND ".join(where) if where else "") + f" ORDER BY {SORTS[sort]} LIMIT 100;"
+
     conn = db.connect()
-    rows = conn.execute("SELECT * FROM audit_log ORDER BY log_id DESC LIMIT 50").fetchall()
-    totals = conn.execute("SELECT result, COUNT(*) AS n FROM audit_log GROUP BY result").fetchall()
+    rows = conn.execute(sql, params).fetchall()
+    by_category = dict(conn.execute("SELECT category, COUNT(*) FROM audit_log GROUP BY category").fetchall())
+    by_result = dict(conn.execute("SELECT result, COUNT(*) FROM audit_log GROUP BY result").fetchall())
+    total = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
     conn.close()
-    return render_template("audit.html", rows=rows, totals=totals,
+    shown_sql = sql
+    for value in params:                             # show the real values in the SQL box
+        shown_sql = shown_sql.replace("?", f"'{value}'", 1)
+    return render_template("audit.html", rows=rows, total=total, by_category=by_category, by_result=by_result,
+                           categories=CATEGORY_NAMES, results=RESULTS, chosen={"category": category, "result": result,
+                           "problems": problems, "sort": sort}, sql=shown_sql,
                            limit=LIMIT, window=WINDOW, ban=BAN_SECONDS)
 
 
