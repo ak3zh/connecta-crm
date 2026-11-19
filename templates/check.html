@@ -48,41 +48,71 @@
     {% else %}<strong class="ok-text">no orphan rows ✓</strong>{% endif %}</p>
 </section>
 
-<section class="card">
-  <h2>4. Rows that point to an id that does not exist</h2>
-  <form method="post"><button class="btn">Try to save them</button></form>
+<section class="card" id="bad-data">
+  <div class="test-head">
+    <h2>4. Try to save bad data</h2>
+    <form method="post" action="{{ url_for('check.check_page') }}#bad-data"><button class="btn">Try all {{ groups|length }} groups</button></form>
+  </div>
+  <p class="muted">Ids that do not exist, a wrong phone or email, price 0, duplicates, a hard delete and a new order
+    for a deleted client. The database must reject <strong>every</strong> one. After each try we do ROLLBACK.</p>
   {% if results %}
-    {% for r in results %}
-      <p class="label-small">{{ r.label }}</p>
-      <pre class="sql">{{ r.sql }}</pre>
-      {% if r.rejected %}<p><span class="badge ok">Rejected ✓</span></p>
-      {% else %}<p><span class="badge bad">NOT rejected ✗</span></p>{% endif %}
-      <p class="error-text"><code>{{ r.error }}</code></p>
+    {% set rejected = results|selectattr('rejected')|list|length %}
+    <p class="msg {{ 'msg-ok' if rejected == results|length else 'msg-error' }}">
+      <strong>{{ rejected }} of {{ results|length }} rejected</strong>
+      {{ '– the database protects itself ✓' if rejected == results|length else '– some bad data was accepted!' }}</p>
+    {% for group in groups %}
+      <h3>{{ group }}</h3>
+      <div class="tests">
+      {% for r in results if r.group == group %}
+        <div>
+          <p class="label-small">{{ r.label }} · rule: {{ r.rule }}</p>
+          <pre class="sql">{{ r.sql }}</pre>
+          {% if r.rejected %}<p><span class="badge ok">Rejected ✓</span></p>
+          {% else %}<p><span class="badge bad">NOT rejected ✗</span></p>{% endif %}
+          <p class="error-text"><code>{{ r.error }}</code></p>
+        </div>
+      {% endfor %}
+      </div>
     {% endfor %}
-    <p class="muted">After each try we do ROLLBACK, so the data does not change.</p>
   {% endif %}
 </section>
 
 <div class="two-cols" id="delete">
   <section class="card">
-    <h2>5. Delete a client</h2>
-    <p class="muted">A client with orders or tasks cannot be deleted: the order history would lose its client.</p>
+    <h2>5. Soft delete of a client</h2>
+    <p class="muted">The row is <strong>not</strong> removed. We only write when it was deleted, so all orders and tasks
+      (the history) stay, and the client can be restored. A deleted client is hidden from new orders and tasks,
+      cannot log in, and the database rejects new orders for him (trigger).</p>
     <table>
-      <tr><th>Client</th><th class="num-col">Orders</th><th class="num-col">Tasks</th><th></th></tr>
+      <tr><th>Client</th><th>Status</th><th class="num-col">Orders</th><th class="num-col">Tasks</th><th></th></tr>
       {% for c in clients %}
         <tr>
           <td>{{ c.client_id }} – {{ c.full_name }}</td>
+          <td>{% if c.deleted_at %}<span class="status status-Cancelled">Deleted</span>
+                <div class="muted small">{{ c.deleted_at }}</div>
+              {% else %}<span class="status status-Done">Active</span>{% endif %}</td>
           <td class="num-col">{{ c.orders }}</td><td class="num-col">{{ c.tasks }}</td>
           <td>
-            <form method="post" action="{{ url_for('check.delete_client', client_id=c.client_id) }}"
-                  onsubmit="return confirm('Delete client {{ c.client_id }}?');">
-              <button class="btn btn-small btn-danger">Delete</button>
-            </form>
+            {% if c.deleted_at %}
+              <form method="post" action="{{ url_for('check.restore_client', client_id=c.client_id) }}">
+                <button class="btn btn-small btn-outline">↺ Restore</button>
+              </form>
+            {% else %}
+              <form method="post" action="{{ url_for('check.delete_client', client_id=c.client_id) }}"
+                    onsubmit="return confirm('Delete client {{ c.client_id }}? Orders and tasks are kept, the client can be restored.');">
+                <button class="btn btn-small btn-danger">Delete</button>
+              </form>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}
     </table>
-    <pre class="sql">FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE RESTRICT</pre>
+    <pre class="sql">-- delete (soft)
+UPDATE clients SET deleted_at = '2026-11-17 10:00' WHERE client_id = 104;
+-- restore
+UPDATE clients SET deleted_at = NULL WHERE client_id = 104;
+-- a real DELETE is still blocked while the client has orders:
+FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE RESTRICT</pre>
   </section>
 
   <section class="card">

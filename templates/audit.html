@@ -1,18 +1,78 @@
 {% extends "base.html" %}
 {% block title %}Audit{% endblock %}
-{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias, Student 3 – Bekberdiuly Almas{% endblock %}
+{% macro link(category=chosen.category, result=chosen.result, problems=chosen.problems, sort=chosen.sort) -%}
+  {{ url_for('access.audit', category=category or None, result=result or None, problems='1' if problems else None,
+             sort=sort if sort != 'new' else None) }}
+{%- endmacro %}
 {% block content %}
 <h1>Audit log</h1>
-<p class="muted">Who did what and when. Every action (POST), every denied page (403) and every ban (429)
-  is written to the table <code>AUDIT_LOG</code>. Only the Admin can open this page.</p>
+<p class="muted">Who did what, when, in which part of the CRM, and what happened. Every action (POST) and every error page
+  (403, 404, 429, 500) is written to <code>AUDIT_LOG</code>. The <strong>detail</strong> column shows the message the user saw,
+  so you can see <strong>where</strong> and <strong>why</strong> it went wrong. Only the Admin can open this page.</p>
+
+{# Sections: one tab per part of the CRM #}
+<nav class="tabs" aria-label="Sections">
+  <a href="{{ link(category=None) }}" class="{{ 'active' if not chosen.category }}">All <span class="count">{{ total }}</span></a>
+  {% for c in categories %}
+    <a href="{{ link(category=c) }}" class="{{ 'active' if chosen.category == c }}">{{ c }} <span class="count">{{ by_category.get(c, 0) }}</span></a>
+  {% endfor %}
+</nav>
+
+<section class="card">
+  <div class="filters">
+    <div class="chips">
+      <span class="muted small">Result:</span>
+      <a href="{{ link(result=None) }}" class="chip {{ 'active' if not chosen.result }}">any</a>
+      {% for r in results %}
+        <a href="{{ link(result=r) }}" class="chip status status-{{ r|replace(' ', '-') }} {{ 'active' if chosen.result == r }}">{{ r }} · {{ by_result.get(r, 0) }}</a>
+      {% endfor %}
+    </div>
+    <div class="chips">
+      <a href="{{ link(problems=not chosen.problems) }}" class="chip {{ 'active' if chosen.problems }}">⚠ Problems only</a>
+      <span class="muted small">Sort:</span>
+      {% for key, label in [('new', 'Newest'), ('old', 'Oldest'), ('result', 'By result'), ('who', 'By who')] %}
+        <a href="{{ link(sort=key) }}" class="chip {{ 'active' if chosen.sort == key }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if rows %}
+  <div class="scroll">
+  <table>
+    <tr><th>ID</th><th>When</th><th>Section</th><th>Who</th><th>Action</th><th>HTTP</th><th>Result</th><th>Detail</th></tr>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.log_id }}</td><td class="nowrap">{{ r.created_at }}</td><td>{{ r.category }}</td>
+        <td class="nowrap">{{ r.who or 'Guest' }}<div class="muted small">{{ r.actor_role }}{% if r.actor_id %} #{{ r.actor_id }}{% endif %}</div></td>
+        <td><code>{{ r.action }}</code></td>
+        <td class="{{ 'error-code' if r.http_status and r.http_status >= 400 }}">{{ r.http_status or '–' }}</td>
+        <td class="nowrap"><span class="status status-{{ r.result|replace(' ', '-') }}">{{ r.result }}</span></td>
+        <td class="detail">{{ r.detail or '' }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">🔍</div><strong>Nothing found</strong>
+      <p class="muted">No rows for this filter yet. Do something (create an order, log in) and come back.</p></div>
+  {% endif %}
+  <p class="label-small">SQL used</p>
+  <pre class="sql">{{ sql }}</pre>
+</section>
 
 <div class="two-cols">
   <section class="card">
-    <h2>Totals</h2>
+    <h2>What the results mean</h2>
     <table>
-      <tr><th>Result</th><th class="num-col">Rows</th></tr>
-      {% for t in totals %}<tr><td><span class="status status-{{ t.result }}">{{ t.result }}</span></td><td class="num-col">{{ t.n }}</td></tr>
-      {% else %}<tr><td colspan="2" class="muted">No rows yet. Do something (create an order, log in) and come back.</td></tr>{% endfor %}
+      <tr><td><span class="status status-OK">OK</span></td><td>the action worked</td></tr>
+      <tr><td><span class="status status-DB-rejected">DB rejected</span></td><td>a database rule said no (CHECK, UNIQUE, FOREIGN KEY, NOT NULL, trigger)</td></tr>
+      <tr><td><span class="status status-Login-failed">Login failed</span></td><td>wrong email, phone or password</td></tr>
+      <tr><td><span class="status status-Error">Error</span></td><td>another problem, e.g. a form field is wrong</td></tr>
+      <tr><td><span class="status status-Not-found">Not found</span></td><td>the page or the row does not exist (404)</td></tr>
+      <tr><td><span class="status status-Denied">Denied</span></td><td>no rights for this page (403)</td></tr>
+      <tr><td><span class="status status-Banned">Banned</span></td><td>too many requests (429)</td></tr>
+      <tr><td><span class="status status-Server-error">Server error</span></td><td>a bug in our code (500)</td></tr>
     </table>
   </section>
   <section class="card">
@@ -22,20 +82,4 @@
     <p class="muted small">Try it: log in as a client and press F5 very fast.</p>
   </section>
 </div>
-
-<section class="card">
-  <h2>Last 50 rows</h2>
-  <div class="scroll">
-  <table>
-    <tr><th>ID</th><th>When</th><th>Who (role)</th><th>ID of who</th><th>Action</th><th>Result</th></tr>
-    {% for r in rows %}
-      <tr><td>{{ r.log_id }}</td><td class="nowrap">{{ r.created_at }}</td><td>{{ r.actor_role }}</td>
-          <td>{{ 'NULL' if r.actor_id is none else r.actor_id }}</td><td><code>{{ r.action }}</code></td>
-          <td><span class="status status-{{ r.result }}">{{ r.result }}</span></td></tr>
-    {% endfor %}
-  </table>
-  </div>
-  <p class="label-small">SQL used</p>
-  <pre class="sql">SELECT * FROM audit_log ORDER BY log_id DESC LIMIT 50;</pre>
-</section>
 {% endblock %}
