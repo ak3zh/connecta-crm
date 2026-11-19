@@ -7,6 +7,7 @@
 -- Version 2.1: ORDER_STATUS_HISTORY (who changed the status of an order, when, from what to what).
 -- Version 2.2: soft delete of clients (deleted_at + triggers) and a more detailed AUDIT_LOG
 --              (category, http_status, detail and more result values).
+-- Version 2.3: every product has a unique EAN-13 barcode (warehouse scan and search).
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -34,7 +35,11 @@ CREATE TABLE products (
     product_id      INTEGER PRIMARY KEY,
     product_name    VARCHAR(100)  NOT NULL,
     price           DECIMAL(10,2) NOT NULL CHECK (price > 0),
-    stock_quantity  INTEGER       NOT NULL CHECK (stock_quantity >= 0)
+    stock_quantity  INTEGER       NOT NULL CHECK (stock_quantity >= 0),
+    -- EAN-13 barcode: every product has one, no two products share it, exactly 13 digits.
+    -- 487... = Kazakhstan (supplier codes); 200... = our own shop codes for new products.
+    barcode         VARCHAR(13)   NOT NULL UNIQUE
+                    CHECK (length(barcode) = 13 AND barcode NOT GLOB '*[^0-9]*')
 );
 
 CREATE TABLE orders (
@@ -135,11 +140,11 @@ INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id
  (104, 'Green Market',      '+77010000004', NULL,               3, '2026-09-20',
   NULL);   -- Green Market has no online account
 
-INSERT INTO products VALUES
- (1, 'Roses (pack of 25)',   12500, 40),
- (2, 'Gift box',              3000, 8),
- (3, 'Car oil 5L',           18000, 15),
- (4, 'Coffee beans 1kg',      9500, 25);
+INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) VALUES
+ (1, 'Roses (pack of 25)',   12500, 40, '4870123000012'),
+ (2, 'Gift box',              3000, 8,  '4870123000029'),
+ (3, 'Car oil 5L',           18000, 15, '4870123000036'),
+ (4, 'Coffee beans 1kg',      9500, 25, '4870123000043');
 
 INSERT INTO orders VALUES
  (5001, 101, 2, '2026-10-12', '2026-10-14', 'Delivered', 28000),

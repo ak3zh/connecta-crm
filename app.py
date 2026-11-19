@@ -71,6 +71,8 @@ RULES = [
     ("phone GLOB", "CHECK rule: phone must look like +7XXXXXXXXXX (+7 and 10 digits)."),
     ("email LIKE", "CHECK rule: email must look like name@domain.kz."),
     ("UNIQUE constraint failed: clients.phone", "UNIQUE rule: a client with this phone already exists."),
+    ("UNIQUE constraint failed: products.barcode", "UNIQUE rule: this barcode already belongs to another product."),
+    ("length(barcode) = 13", "CHECK rule: a barcode must be exactly 13 digits."),
     ("client is deleted", "Soft delete rule: this client is deleted. Restore the client first (DB check page)."),
     ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
     ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
@@ -312,8 +314,9 @@ PLAN = [
      "phone VARCHAR(12) required, UNIQUE, CHECK format +7XXXXXXXXXX; company_name may be NULL; "
      "password_hash NULL = no online account; deleted_at NULL = active, a date = soft deleted (can be restored); "
      "a hard DELETE is blocked while it has orders or tasks (ON DELETE RESTRICT)"),
-    ("products", "What the business sells", "product_name, price, stock_quantity",
-     "price DECIMAL(10,2) > 0; stock_quantity INTEGER ≥ 0"),
+    ("products", "What the business sells", "product_name, price, stock_quantity, barcode",
+     "price DECIMAL(10,2) > 0; stock_quantity INTEGER ≥ 0; "
+     "barcode VARCHAR(13) required, UNIQUE, exactly 13 digits (EAN-13)"),
     ("orders", "Every order of a client", "order_date, delivery_date, status, total_amount",
      "delivery_date ≥ order_date; status only New / Paid / Delivered / Cancelled; total_amount DECIMAL(10,2) > 0"),
     ("order_items", "Bridge table: products inside each order (M:N)", "quantity, unit_price",
@@ -401,7 +404,8 @@ RULE_TESTS = [
      "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-20', 'New', 12500);"]},
     {"key": "price", "ready": False, "title": "Product with price 0", "rule": "CHECK (price > 0)",
      "idea": "A product cannot cost 0 or less.",
-     "sql": ["INSERT INTO products VALUES ({product_id}, 'Free sample', 0, 10);"]},
+     "sql": ["INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) "
+             "VALUES ({product_id}, 'Free sample', 0, 10, '2000000001005');"]},
     {"key": "phone", "ready": False, "title": "Duplicate client phone", "rule": "UNIQUE (phone)",
      "idea": "Phone +77010000001 already belongs to Aru Flowers.",
      "sql": ["INSERT INTO clients (client_id, full_name, phone, assigned_user_id, created_at) "

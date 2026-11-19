@@ -92,9 +92,10 @@ def create_product():
     product_id = conn.execute("SELECT COALESCE(MAX(product_id), 0) + 1 FROM products").fetchone()[0]
     try:
         # No price check in Python: CHECK (price > 0) in the database rejects 0 or less
-        conn.execute("INSERT INTO products VALUES (?, ?, ?, ?)",
+        conn.execute("INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) "
+                     "VALUES (?, ?, ?, ?, ?)",
                      (product_id, f.get("product_name", "").strip() or None,
-                      f.get("price") or None, f.get("stock_quantity") or None))
+                      f.get("price") or None, f.get("stock_quantity") or None, db.new_barcode(product_id)))
         flash(f"Product {product_id} '{f['product_name'].strip()}' created.", "ok")
     except sqlite3.IntegrityError as e:
         if "price > 0" in str(e):

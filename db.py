@@ -4,6 +4,7 @@ connect()          - normal connection (foreign keys ON)
 connect_readonly() - read-only connection for the live SQL box
 reset_db()         - delete connecta.db and rebuild it from connecta_crm.sql
 add_history(), change_order_status() - order status rules used by app.py and by features
+ean13_ok(), new_barcode()           - EAN-13 barcodes of products
 """
 import os
 import sqlite3
@@ -45,11 +46,12 @@ def reset_db():
 
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (the newest part is the soft delete trigger, version 2.2)."""
+    (the newest part is the barcode of products, version 2.3)."""
     if os.path.exists(DB_PATH):
         conn = connect()
-        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'no_new_order_for_deleted_client'").fetchone()[0] == 1
+        columns = [row["name"] for row in conn.execute("PRAGMA table_info(products)")]
         conn.close()
+        is_new = "barcode" in columns
         if is_new:
             return
     reset_db()
@@ -78,3 +80,21 @@ def change_order_status(conn, order_id, old_status, new_status, changed_by):
     except sqlite3.IntegrityError:
         conn.execute("ROLLBACK")
         raise
+
+
+def check_digit(first12):
+    """The 13th digit of an EAN-13 barcode: digits are weighted 1, 3, 1, 3, ... and the total is rounded up to 10."""
+    total = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(first12))
+    return str((10 - total % 10) % 10)
+
+
+def ean13_ok(code):
+    """True if code is 13 digits and its last digit is right (a typo in one digit is almost always caught)."""
+    return len(code) == 13 and code.isdigit() and code[-1] == check_digit(code[:12])
+
+
+def new_barcode(product_id):
+    """Our own shop barcode for a new product: 200 + product id in 9 digits + check digit (product 5 -> 2000000000053).
+    EAN codes starting with 2 are reserved for use inside one shop, so they never clash with a supplier code."""
+    first12 = f"200{product_id:09d}"
+    return first12 + check_digit(first12)

@@ -514,3 +514,20 @@ td.detail { min-width: 240px; color: var(--text-2); }
 .my-order-head .gold { margin-left: auto; }
 .my-order form { justify-self: start; }
 @media (max-width: 700px) { .account-counters { grid-template-columns: 1fr; } }
+
+/* Warehouse: scan a barcode, found product, search toolbar, stock tags */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.toolbar input[type="search"] { flex: 1; min-width: 200px; margin: 0; }
+.toolbar select { width: auto; margin: 0; }
+.found { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin: 16px 0 6px; padding: 14px;
+         border: 1px solid var(--green-bd); background: var(--green-bg); border-radius: var(--r-lg); }
+.found h3 { margin: 0 0 6px; }
+.barcode-img { width: 210px; max-width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); }
+.facts { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.stock-tag { font-size: 0.85em; padding: 1px 8px; border-radius: 999px; border: 1px solid; margin-left: 4px; }
+.stock-tag.low { color: var(--amber-tx); border-color: var(--amber-bd); background: var(--amber-bg); }
+.stock-tag.out { color: var(--red-tx); border-color: var(--red-bd); background: var(--red-bg); }
+tr.picked td { background: var(--green-bg); }
+.camera { width: 100%; max-height: 260px; margin-top: 10px; border-radius: var(--r-md); background: #000; object-fit: cover; }

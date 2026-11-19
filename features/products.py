@@ -25,9 +25,11 @@ def add_product():
         product_id = conn.execute("SELECT COALESCE(MAX(product_id), 0) + 1 FROM products").fetchone()[0]
         try:
             # An empty field becomes NULL, so the NOT NULL rule can reject it
-            conn.execute("INSERT INTO products VALUES (?, ?, ?, ?)",
+            # The barcode is made automatically: 200 + product id + check digit (db.new_barcode)
+            conn.execute("INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) "
+                         "VALUES (?, ?, ?, ?, ?)",
                          (product_id, form.get("product_name", "").strip() or None,
-                          form.get("price") or None, form.get("stock_quantity") or None))
+                          form.get("price") or None, form.get("stock_quantity") or None, db.new_barcode(product_id)))
             flash(f"Product {product_id} saved: 1 row in PRODUCTS.", "ok")
             return redirect(url_for("tables") + "#products")
         except sqlite3.IntegrityError as e:
