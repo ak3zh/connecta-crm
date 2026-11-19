@@ -1,4 +1,4 @@
-"""Checks for Tasks (Assylbek): new task and complete task."""
+"""Checks for Tasks (Assylbek): new task, complete / reopen, search and filters by manager and status."""
 from conftest import count
 
 NEW_TASK = {"title": "Call Green Market", "client_id": "104", "user_id": "3",
@@ -38,6 +38,62 @@ def test_reopen_needs_a_manager(client):
     assert count("SELECT COUNT(*) FROM tasks WHERE task_id = 2 AND status = 'Open' AND user_id = 2") == 1
     page = client.post("/tasks/1/reopen", data={"user_id": "2"}, follow_redirects=True).get_data(as_text=True)
     assert "is not Done" in page                                           # task 1 is Open
+
+
+# Sample tasks: 1 Aru Flowers / Dana / Open, 2 Sunny Cafe / Timur / Done, 3 Green Market / Timur / Overdue
+def shown(client, url):
+    """Task ids in the table of the page."""
+    import re
+    page = client.get(url).get_data(as_text=True)
+    return sorted(int(n) for n in re.findall(r"/tasks/(\d+)/(?:done|reopen)", page))
+
+
+def test_filter_by_status(client):
+    assert shown(client, "/tasks") == [1, 2, 3]
+    assert shown(client, "/tasks?status=Open") == [1]
+    assert shown(client, "/tasks?status=Done") == [2]
+    assert shown(client, "/tasks?status=Overdue") == [3]
+
+
+def test_filter_by_manager_and_both(client):
+    assert shown(client, "/tasks?manager=3") == [2, 3]                   # Timur
+    assert shown(client, "/tasks?manager=2") == [1]                      # Dana
+    assert shown(client, "/tasks?manager=3&status=Done") == [2]          # Timur AND Done
+    assert shown(client, "/tasks?manager=2&status=Done") == []
+    assert "No tasks match this filter" in client.get("/tasks?manager=2&status=Done").get_data(as_text=True)
+
+
+def test_numbers_on_the_filter_buttons(client):
+    page = " ".join(client.get("/tasks?manager=3").get_data(as_text=True).split())
+    assert 'Overdue <span class="count">1</span>' in page                # inside Timur: 1 overdue
+    assert 'Open <span class="count">0</span>' in page                   # Timur has no Open task
+    assert "Timur Manager · 2" in page and "Dana Manager · 1" in page
+    assert "Showing 2 of 3 tasks" in page
+
+
+def test_search_task_client_or_phone(client):
+    assert shown(client, "/tasks?q=green") == [3]                        # client name
+    assert shown(client, "/tasks?q=price list") == [3]                   # task text
+    assert shown(client, "/tasks?q=%2B7701 000 0003") == [2]             # phone with spaces: Sunny Cafe
+    assert shown(client, "/tasks?q=call&status=Open") == [1]
+
+
+def test_bad_filter_values_are_ignored(client):
+    assert shown(client, "/tasks?status=Lost&manager=abc&sort=x;DROP TABLE tasks") == [1, 2, 3]
+    assert count("SELECT COUNT(*) FROM tasks") == 3
+
+
+def test_sql_on_the_page_shows_the_filter(client):
+    page = client.get("/tasks?manager=3&status=Done").get_data(as_text=True)
+    assert "WHERE t.user_id = ? AND t.status = ?" in page and "3, Done" in page
+
+
+def test_filter_stays_after_an_action(client):
+    answer = client.post("/tasks/1/done", data={"manager": "2", "status": "Open"})
+    assert answer.location.endswith("/tasks?manager=2&status=Open")
+    assert shown(client, "/tasks?manager=2&status=Open") == []             # task 1 is Done now
+    answer = client.post("/tasks/new", data=dict(NEW_TASK, q="green"))
+    assert answer.location.endswith("/tasks?q=green")
 
 
 NEW_CLIENT = {"full_name": "Blue Bakery", "phone": "+77010000005", "company_name": "", "assigned_user_id": "3"}
