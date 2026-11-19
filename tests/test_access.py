@@ -73,3 +73,41 @@ def test_client_with_too_many_requests_is_banned(client, monkeypatch):
     assert codes == [200, 200, 200, 429, 429]                        # 4th request: banned
     assert count("SELECT COUNT(*) FROM audit_log WHERE result = 'Banned' AND actor_id = 103") == 2
     assert client.post("/logout").status_code == 302                 # logging out still works during a ban
+
+
+def row(sql, *params):
+    import db
+    conn = db.connect()
+    found = conn.execute(sql, params).fetchone()
+    conn.close()
+    return found
+
+
+def test_audit_sections_results_and_detail(client):
+    client.post("/login/staff", data={"email": "dana@example.kz", "password": "wrong"})          # wrong password
+    client.post("/orders/new", data={"client_id": "104", "user_id": "3", "order_date": "2026-11-17",
+                                     "delivery_date": "2026-11-18", "product_id": "2", "quantity": "10"})  # stock 8
+    client.get("/orders/9999")                                                                  # does not exist
+
+    login = row("SELECT * FROM audit_log WHERE action = 'POST /login/staff'")
+    assert login["category"] == "Login" and login["result"] == "Login failed" and login["http_status"] == 302
+    assert login["detail"] == "Wrong login or password."
+    order = row("SELECT * FROM audit_log WHERE action = 'POST /orders/new'")
+    assert order["category"] == "Orders" and order["result"] == "DB rejected" and "not enough products" in order["detail"]
+    missing = row("SELECT * FROM audit_log WHERE action = 'GET /orders/9999'")
+    assert missing["result"] == "Not found" and missing["http_status"] == 404
+
+
+def test_audit_page_filters_and_sort(client):
+    client.post("/login/staff", data={"email": "dana@example.kz", "password": "wrong"})
+    client.post("/tasks/1/done")
+    log_in(client, "user", 1, "Aida Owner", "Admin")
+    page = client.get("/audit?category=Login").get_data(as_text=True)
+    assert "POST /login/staff" in page and "POST /tasks/1/done" not in page and "a.category = &#39;Login&#39;" in page
+    page = client.get("/audit?result=OK").get_data(as_text=True)
+    assert "POST /tasks/1/done" in page and "POST /login/staff" not in page
+    page = client.get("/audit?problems=1&sort=old").get_data(as_text=True)
+    assert "POST /login/staff" in page and "a.log_id ASC" in page and "POST /tasks/1/done" not in page
+    # a value that is not in our lists is ignored (no SQL from the address)
+    page = client.get("/audit?category=x';DROP TABLE users;--&sort=bad").get_data(as_text=True)
+    assert "DROP" not in page.split("SQL used")[1] and count("SELECT COUNT(*) FROM users") == 4
