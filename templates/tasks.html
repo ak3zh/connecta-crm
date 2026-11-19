@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Tasks{% endblock %}
 {% block presenter %}Student 4 – Zhumash Assylbek{% endblock %}
+{# A link to this page that keeps the search / manager / status / sort unless one of them is changed #}
+{% macro link(q=args.q, manager=args.manager, status=args.status, sort=args.sort) -%}
+  {{ url_for('tasks.tasks_page', q=q or None, manager=manager or None, status=status or None,
+             sort=sort if sort != 'due' else None) }}
+{%- endmacro %}
+{% macro keep_view() -%}
+  {% for key in ['q', 'manager', 'status'] %}{% if args[key] %}<input type="hidden" name="{{ key }}" value="{{ args[key] }}">{% endif %}{% endfor %}
+  {% if args.sort != 'due' %}<input type="hidden" name="sort" value="{{ args.sort }}">{% endif %}
+{%- endmacro %}
 {% block content %}
 <h1>Tasks</h1>
 <p class="muted">Follow-up calls and reminders for managers. A new task starts as <strong>Open</strong>;
@@ -10,6 +19,7 @@
 <section class="card">
   <h2>New task</h2>
   <form method="post" action="{{ url_for('tasks.new_task') }}">
+    {{ keep_view() }}
     <label>What to do <input name="title" placeholder="Call the client about the next order"></label>
     <div class="row">
       <label>Client
@@ -33,6 +43,41 @@
 
 <section class="card">
   <h2>All tasks</h2>
+  <form method="get" action="{{ url_for('tasks.tasks_page') }}" class="toolbar">
+    <input type="search" name="q" value="{{ args.q }}" placeholder="Search: task, client or phone…" aria-label="Search">
+    {% if args.manager %}<input type="hidden" name="manager" value="{{ args.manager }}">{% endif %}
+    {% if args.status %}<input type="hidden" name="status" value="{{ args.status }}">{% endif %}
+    <select name="sort" aria-label="Sort" onchange="this.form.submit()">
+      {% for key, (label, sql) in sorts.items() %}
+        <option value="{{ key }}" {{ 'selected' if args.sort == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn">Search</button>
+    {% if args.q or args.manager or args.status %}<a href="{{ url_for('tasks.tasks_page') }}" class="btn btn-outline">Clear all</a>{% endif %}
+  </form>
+
+  <div class="filters">
+    <nav class="tabs" aria-label="Status">
+      <a href="{{ link(status=None) }}" class="{{ 'active' if not args.status }}">All <span class="count">{{ by_status.values()|sum }}</span></a>
+      {% for st in statuses %}
+        <a href="{{ link(status=st) }}" class="{{ 'active' if args.status == st }}">{{ 'Done (completed)' if st == 'Done' else st }}
+          <span class="count">{{ by_status.get(st, 0) }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="chips">
+      <span class="muted small">Manager:</span>
+      <a href="{{ link(manager=None) }}" class="chip {{ 'active' if not args.manager }}">everyone · {{ by_manager.values()|sum }}</a>
+      {% for m in people %}
+        <a href="{{ link(manager=m.user_id|string) }}" class="chip {{ 'active' if args.manager == m.user_id|string }}">
+          {{ m.full_name }}{% if m.user_id == me %} (me){% endif %} · {{ by_manager.get(m.user_id, 0) }}</a>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="muted small">Showing {{ tasks|length }} of {{ total }} tasks{% if args.q %} matching “{{ args.q }}”{% endif %}.</p>
+
+  {% if tasks %}
+  {# On a phone the 7 columns are wider than the screen: the table scrolls sideways, not the page #}
+  <div style="overflow-x: auto;">
   <table>
     <tr><th>Task</th><th>Client</th><th>Phone</th><th>Manager</th><th>Due time</th><th>Status</th><th></th></tr>
     {% for t in tasks %}
@@ -42,12 +87,14 @@
         <td>
           {% if t.status != 'Done' %}
             <form method="post" action="{{ url_for('tasks.complete_task', task_id=t.task_id) }}">
+              {{ keep_view() }}
               <button class="btn btn-small">✓ Complete</button>
             </form>
           {% else %}
             {# confirm() = the browser window "Are you sure?"; Cancel = nothing is sent #}
             <form method="post" action="{{ url_for('tasks.reopen_task', task_id=t.task_id) }}" class="reopen"
                   onsubmit="return confirm('Reopen task {{ t.task_id }}? It was marked Done. The chosen manager must follow it up.');">
+              {{ keep_view() }}
               <select name="user_id" aria-label="Who will follow up">
                 <option value="">– who follows up –</option>
                 {% for m in managers %}<option value="{{ m.user_id }}">{{ m.full_name }}</option>{% endfor %}
@@ -59,7 +106,15 @@
       </tr>
     {% endfor %}
   </table>
-  <p class="label-small">SQL used (TASKS joined with CLIENTS and USERS)</p>
+  </div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">🗂️</div>
+      <p><strong>No tasks match this filter.</strong></p>
+      <p class="muted"><a href="{{ url_for('tasks.tasks_page') }}">Show all tasks</a></p></div>
+  {% endif %}
+  <p class="label-small">SQL used now (TASKS joined with CLIENTS and USERS; the filter is the WHERE part)</p>
   <pre class="sql">{{ tasks_sql }}</pre>
+  {% if sql_params %}<p class="muted small">Values for the <code>?</code> marks: {{ sql_params|join(', ') }}
+    – sent separately, so typed text can never change the SQL.</p>{% endif %}
 </section>
 {% endblock %}
