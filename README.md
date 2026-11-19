@@ -12,7 +12,7 @@ Demo accounts (password for all: `demo1234`):
 ## Demo order for the presentation
 Home → New order (create an order live) → Orders (open it) → Tables → Database (ERD) →
 SQL → Rule tests (run all) → Log in (roles) → Tasks / Add client → Warehouse → DB check →
-Audit → Next steps → Reset demo data.
+Log in as `owner@example.kz` → Audit and Bans (only the Admin) → Next steps → Reset demo data.
 
 ## Who made what
 | Part | File | Student |
@@ -22,6 +22,6 @@ Audit → Next steps → Reset demo data.
 | DB check: rules of every column, bad data tests, soft delete + restore; detailed audit log | `features/check.py`, `features/access.py` (audit) | Bekberdiuly Almas |
 | Tasks (new / complete / reopen; search and filters by manager and status), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
 | Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed) | `features/warehouse.py`, `features/products.py` | Kozlov Danil |
-| Access by role, ban, client account (`/me`) | `features/access.py`, `features/client.py` | Jamalov Dias |
+| Access by role, ban, client account (`/me`); audit only for the Admin, ban report, lock after 5 wrong passwords | `features/access.py`, `features/client.py`, `features/security.py` | Jamalov Dias |
 
 Every file in `features/` is added to the app automatically (see `features/__init__.py`).

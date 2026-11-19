@@ -25,8 +25,9 @@
   {% set TEAM_ICONS = {'tasks.tasks_page': 'check', 'tasks.new_client': 'user-plus', 'check.check_page': 'search',
                        'warehouse.dashboard': 'box', 'access.audit': 'eye'} %}
   {% set TEAM_NAMES = {'tasks.tasks_page': 'Assylbek', 'tasks.new_client': 'Assylbek', 'check.check_page': 'Almas',
-                       'warehouse.dashboard': 'Danil', 'access.audit': 'Dias', 'client.dashboard': 'Dias'} %}
-  {% set TEAM_ICONS = dict(TEAM_ICONS, **{'client.dashboard': 'home'}) %}
+                       'warehouse.dashboard': 'Danil', 'access.audit': 'Dias', 'client.dashboard': 'Dias',
+                       'security.bans': 'Dias'} %}
+  {% set TEAM_ICONS = dict(TEAM_ICONS, **{'client.dashboard': 'home', 'security.bans': 'shield'}) %}
   {# Show only the pages this person may open (can_open comes from features/access.py; without it: all pages) #}
   {% set allowed = can_open if can_open is defined else none %}
   {% set team_links = [] %}
