@@ -1,5 +1,7 @@
 """Tasks and clients – Assylbek (Application & Development, Frontend).
 
+Task list: search (task, client or phone) and filters by MANAGER and by STATUS (Open / Overdue / Done),
+  with the number of tasks on every filter button, and sorting. The filter stays after every action.
 New task: the manager adds a follow-up task for a client (status Open).
 Complete task: one click sets the status to Done.
 Reopen task: if Done was clicked by mistake, the task can be opened again, but only after
@@ -10,7 +12,7 @@ New client: before saving we look for the same phone or the same name and show a
 import sqlite3
 from datetime import date
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 import db
 
@@ -21,8 +23,14 @@ TASKS_SQL = """SELECT t.task_id, t.title, t.due_time, t.status, c.full_name AS c
        u.full_name AS manager
 FROM tasks t
 JOIN clients c ON t.client_id = c.client_id
-JOIN users u   ON t.user_id = u.user_id
-ORDER BY t.status = 'Done', t.due_time;"""
+JOIN users u   ON t.user_id = u.user_id"""
+
+STATUSES = ["Open", "Overdue", "Done"]           # the same values as CHECK (status IN (...)) in the database
+# Sorting: only these keys are accepted, so no text from the URL goes into the SQL itself
+SORTS = {"due": ("Due: soonest first", "t.status = 'Done', t.due_time"),
+         "late": ("Due: latest first", "t.due_time DESC"),
+         "client": ("Client A–Z", "c.full_name, t.due_time"),
+         "manager": ("Manager A–Z", "u.full_name, t.due_time")}
 
 DUPLICATES_SQL = """SELECT c.client_id, c.full_name, c.phone, u.full_name AS manager
 FROM clients c JOIN users u ON c.assigned_user_id = u.user_id
@@ -33,15 +41,70 @@ def managers(conn):
     return conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
 
 
+def view_args():
+    """Search, manager, status and sort from the link (?q=...&manager=3&status=Open). Unknown values are ignored."""
+    args = {"q": request.values.get("q", "").strip(),
+            "manager": request.values.get("manager", ""),
+            "status": request.values.get("status", ""),
+            "sort": request.values.get("sort", "due")}
+    if not args["manager"].isdigit():
+        args["manager"] = ""
+    if args["status"] not in STATUSES:
+        args["status"] = ""
+    if args["sort"] not in SORTS:
+        args["sort"] = "due"
+    return args
+
+
+def keep():
+    """The same as view_args() without empty / default values: for short links after an action."""
+    return {key: value for key, value in view_args().items() if value not in ("", "due")}
+
+
+def where(args, skip=None):
+    """WHERE part + its ? values. skip='status' / 'manager' leaves one filter out: used to count the buttons."""
+    parts, params = [], []
+    if args["q"]:
+        # Part of the task, the client name or the phone (spaces in a typed phone are ignored)
+        parts.append("(t.title LIKE '%' || ? || '%' OR c.full_name LIKE '%' || ? || '%' "
+                     "OR c.phone LIKE '%' || ? || '%')")
+        params += [args["q"], args["q"], args["q"].replace(" ", "")]
+    if args["manager"] and skip != "manager":
+        parts.append("t.user_id = ?")
+        params.append(int(args["manager"]))
+    if args["status"] and skip != "status":
+        parts.append("t.status = ?")
+        params.append(args["status"])
+    return ("WHERE " + " AND ".join(parts) if parts else ""), params
+
+
 @bp.route("/tasks")
 def tasks_page():
+    args = view_args()
     conn = db.connect()
-    tasks = conn.execute(TASKS_SQL).fetchall()
+    sql_where, params = where(args)
+    sql = f"{TASKS_SQL}\n{sql_where}\nORDER BY {SORTS[args['sort']][1]};".replace("\n\n", "\n")
+    tasks = conn.execute(sql, params).fetchall()
+
+    # Numbers on the buttons: status buttons count inside the chosen manager, manager buttons inside the chosen status
+    base = "FROM tasks t JOIN clients c ON t.client_id = c.client_id JOIN users u ON t.user_id = u.user_id"
+    w, p = where(args, skip="status")
+    by_status = dict(conn.execute(f"SELECT t.status, COUNT(*) {base} {w} GROUP BY t.status", p).fetchall())
+    w, p = where(args, skip="manager")
+    by_manager = dict(conn.execute(f"SELECT t.user_id, COUNT(*) {base} {w} GROUP BY t.user_id", p).fetchall())
+    # Every manager, plus anyone else who has tasks (e.g. the Admin)
+    people = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager' "
+                          "OR user_id IN (SELECT user_id FROM tasks) ORDER BY full_name").fetchall()
+    total = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
     clients = conn.execute("SELECT client_id, full_name FROM clients WHERE deleted_at IS NULL "
                            "ORDER BY client_id").fetchall()       # deleted clients are not offered
     staff = managers(conn)
     conn.close()
-    return render_template("tasks.html", tasks=tasks, clients=clients, managers=staff, tasks_sql=TASKS_SQL)
+    login = session.get("login") or {}
+    me = login.get("id") if login.get("kind") == "user" else None
+    return render_template("tasks.html", tasks=tasks, clients=clients, managers=staff, people=people,
+                           args=args, statuses=STATUSES, sorts=SORTS, by_status=by_status, by_manager=by_manager,
+                           total=total, me=me, tasks_sql=sql, sql_params=params)
 
 
 @bp.route("/tasks/new", methods=["POST"])
@@ -61,7 +124,7 @@ def new_task():
         flash(f"Task not saved: {e} (a required field is empty or the client/manager does not exist).", "error")
     finally:
         conn.close()
-    return redirect(url_for("tasks.tasks_page"))
+    return redirect(url_for("tasks.tasks_page", **keep()))
 
 
 @bp.route("/tasks/<int:task_id>/done", methods=["POST"])
@@ -74,7 +137,7 @@ def complete_task(task_id):
         flash(f"Task {task_id} completed (UPDATE tasks SET status = 'Done').", "ok")
     else:
         flash(f"Task {task_id} does not exist or is already Done.", "error")
-    return redirect(url_for("tasks.tasks_page"))
+    return redirect(url_for("tasks.tasks_page", **keep()))
 
 
 @bp.route("/tasks/<int:task_id>/reopen", methods=["POST"])
@@ -82,7 +145,7 @@ def reopen_task(task_id):
     user_id = request.form.get("user_id") or None      # who will follow up and confirm
     if user_id is None:
         flash("Choose who will follow up this task. Nothing was changed.", "error")
-        return redirect(url_for("tasks.tasks_page"))
+        return redirect(url_for("tasks.tasks_page", **keep()))
     conn = db.connect()
     try:
         # The FOREIGN KEY rule checks that this manager exists
@@ -96,7 +159,7 @@ def reopen_task(task_id):
         flash(f"Not reopened: {e}. Nothing was changed.", "error")
     finally:
         conn.close()
-    return redirect(url_for("tasks.tasks_page"))
+    return redirect(url_for("tasks.tasks_page", **keep()))
 
 
 @bp.route("/clients/new", methods=["GET", "POST"])
