@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Bans{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>Ban report</h1>
+<p class="muted">Who was banned, when and <strong>why</strong>. Two automatic bans protect the CRM:</p>
+<div class="two-cols">
+  <section class="card">
+    <h2>Too many requests</h2>
+    <p>A client who opens more than <strong>{{ rules.limit }} pages in {{ rules.window }} seconds</strong>
+      (a script, a robot, or someone copying all data) is banned for <strong>{{ rules.ban }}</strong>.
+      Answer: <code>429 Too many requests</code>.</p>
+  </section>
+  <section class="card">
+    <h2>Password guessing (brute force)</h2>
+    <p><strong>{{ rules.fails }} wrong passwords</strong> for the same account within {{ rules.fail_window }} →
+      the login of this account is locked for <strong>{{ rules.lock }}</strong>. During the lock even the right
+      password is not checked, so guessing is useless. From the 3rd mistake the page warns how many tries are left.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>All bans</h2>
+  <nav class="tabs" aria-label="Reason">
+    <a href="{{ url_for('security.bans') }}" class="{{ 'active' if not kind }}">All <span class="count">{{ counts.values()|sum }}</span></a>
+    {% for key, (label, sql) in kinds.items() %}
+      <a href="{{ url_for('security.bans', kind=key) }}" class="{{ 'active' if kind == key }}">{{ label }} <span class="count">{{ counts.get(key, 0) }}</span></a>
+    {% endfor %}
+  </nav>
+
+  {% if events %}
+  <div style="overflow-x: auto;">
+  <table>
+    <tr><th>Banned at</th><th>Who</th><th>Reason</th><th>What happened</th><th>Banned until</th>
+        <th class="num-col">Blocked tries</th><th>Status</th></tr>
+    {% for e in events %}
+      <tr>
+        <td class="nowrap">{{ e.row.created_at }}</td>
+        <td>{% if e.row.who and e.reason == 'Too many requests' %}{{ e.row.who }}<br>{% endif %}<code>{{ e.target }}</code></td>
+        <td><span class="status status-{{ 'Banned' }}">{{ e.reason }}</span></td>
+        <td>{{ e.row.detail.split(' -> ')[0] }}</td>
+        <td class="nowrap">{{ e.until }}</td>
+        <td class="num-col">{{ e.tries }}</td>
+        <td>
+          {% if e.active %}
+            <form method="post" action="{{ url_for('security.unlock') }}">
+              {% for key, value in e.unlock.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+              <span class="muted small">active, {{ e.left }} left</span>
+              <button class="btn btn-small btn-outline">Unlock now</button>
+            </form>
+          {% else %}<span class="muted">ended</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">🛡️</div>
+      <p><strong>No bans yet.</strong></p>
+      <p class="muted">Try it: type a wrong password {{ rules.fails }} times on the Log in page.</p></div>
+  {% endif %}
+  <p class="muted small"><strong>Blocked tries</strong> = how many more times this person tried while the ban was on
+    (every try is a 429 row in the audit log).</p>
+</section>
+
+{% if per_person %}
+<section class="card">
+  <h2>Bans per person / account</h2>
+  <table>
+    <tr><th>Who / account</th><th class="num-col">Bans</th><th>Last ban</th></tr>
+    {% for p in per_person %}
+      <tr><td><code>{{ p.target }}</code></td><td class="num-col">{{ p.bans }}</td><td>{{ p.last }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <p class="label-small">SQL used (AUDIT_LOG joined with USERS and CLIENTS for the name)</p>
+  <pre class="sql">{{ sql }}</pre>
+  <p class="muted small">Every ban is one row in <code>AUDIT_LOG</code> (action <code>BAN …</code> or <code>LOCK …</code>,
+    result <code>Banned</code>), so this report is still here after the server restarts.
+    The full log: <a href="{{ url_for('access.audit') }}">Audit</a>. Only the Admin can open both pages.</p>
+</section>
+{% endblock %}

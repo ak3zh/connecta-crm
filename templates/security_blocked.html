@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Login locked' if code == 429 else 'Access denied' }}{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<div class="msg msg-error">{{ reason }}</div>
+<p class="muted">This was written to the audit log.
+  {% if session.login %}You are logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}).{% endif %}</p>
+<p><a class="btn" href="{{ url_for('login.login_page') }}">Log in page</a></p>
+{% endblock %}

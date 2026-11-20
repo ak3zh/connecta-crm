@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, avatar, steps %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<h1>Hello, {{ me.full_name }}</h1>
+<p class="lead">Your orders and your manager in one place.{% if me.company_name %} Company: <strong>{{ me.company_name }}</strong>.{% endif %}
+  Client since {{ me.created_at }}.</p>
+
+<div class="counters account-counters">
+  <div class="counter"><div class="num" data-count="{{ totals.orders }}">{{ totals.orders }}</div><div class="label">Orders</div></div>
+  <div class="counter"><div class="num">{{ totals.spent|money }}</div><div class="label">Bought (without cancelled)</div></div>
+  <div class="counter vip">
+    {% if totals.spent >= vip_from %}
+      <div class="num">VIP ★</div><div class="label">You get a personal manager and discounts</div>
+    {% else %}
+      <div class="label">To VIP status: <strong>{{ (vip_from - totals.spent)|money }}</strong> left</div>
+      <div class="bar"><div class="bar-fill" style="--w: {{ vip_percent }}%"></div></div>
+      <div class="label small">{{ vip_percent }}% of {{ vip_from|money }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="two-cols home-grid">
+  <section class="card">
+    <h2>{{ icon('team') }} Your manager</h2>
+    <p class="manager-card">{{ avatar(me.manager) }} <strong>{{ me.manager }}</strong><br>
+      <a href="mailto:{{ me.manager_email }}">{{ me.manager_email }}</a></p>
+    {% if call_waiting %}
+      <div class="msg msg-ok">You asked for a call. {{ me.manager }} will call you on {{ me.phone|phone }}.</div>
+    {% else %}
+      <form method="post" action="{{ url_for('client.ask_for_call') }}">
+        <label>What is it about? (not required)
+          <input name="note" maxlength="100" placeholder="e.g. a new order for next week"></label>
+        <div class="buttons"><button class="btn">{{ icon('chat', 16) }} Ask for a call</button></div>
+      </form>
+      <p class="muted small">This creates a task for your manager (TASKS, status Open).</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>{{ icon('list') }} Your orders</h2>
+    {% if orders %}
+      {% for o in orders %}
+        <div class="my-order">
+          <div class="my-order-head">
+            <a href="{{ url_for('order_page', order_id=o.order_id) }}"><strong>Order {{ o.order_id }}</strong></a>
+            <span class="muted small">{{ o.order_date }} · delivery {{ o.delivery_date }}</span>
+            <strong class="gold">{{ o.total_amount|money }}</strong>
+          </div>
+          {{ steps(o.status, small=True) }}
+          {% if o.status == 'New' %}
+            <form method="post" action="{{ url_for('client.cancel_order', order_id=o.order_id) }}"
+                  onsubmit="return confirm('Cancel order {{ o.order_id }}? The products go back to stock.');">
+              <button class="btn btn-small btn-danger">Cancel this order</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty"><div class="empty-icon">🛒</div><strong>No orders yet</strong>
+        <p class="muted">Ask for a call and your manager will help you.</p></div>
+    {% endif %}
+    <p class="label-small">SQL used (SUM without cancelled orders)</p>
+    <pre class="sql">{{ totals_sql }}</pre>
+  </section>
+</div>
+{% endblock %}
