@@ -1,59 +1,182 @@
 {% extends "base.html" %}
 {% block title %}Warehouse{% endblock %}
 {% block presenter %}Student 5 – Kozlov Danil{% endblock %}
+{# A link to this page that keeps the search / filter / sort unless one of them is changed #}
+{% macro link(q=args.q, stock=args.stock, sort=args.sort, barcode=None) -%}
+  {{ url_for('warehouse.dashboard', q=q or None, stock=stock if stock != 'all' else None,
+             sort=sort if sort != 'id' else None, barcode=barcode) }}
+{%- endmacro %}
+{% macro keep_view() -%}
+  {% if args.q %}<input type="hidden" name="q" value="{{ args.q }}">{% endif %}
+  {% if args.stock != 'all' %}<input type="hidden" name="stock" value="{{ args.stock }}">{% endif %}
+  {% if args.sort != 'id' %}<input type="hidden" name="sort" value="{{ args.sort }}">{% endif %}
+{%- endmacro %}
 {% block content %}
 <h1>Warehouse</h1>
-<p class="muted">Logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}).</p>
+<p class="muted">Logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}).
+  Scan a barcode → the product appears → type how many arrived → stock goes up.</p>
 
 <div class="two-cols">
-  <form class="card" method="post" action="{{ url_for('warehouse.receive_stock') }}">
-    <h2>Receive a delivery</h2>
-    <label>Product
-      <select name="product_id" id="product">
-        <option value="">– choose product –</option>
-        {% for p in products %}
-          <option value="{{ p.product_id }}" data-price="{{ p.price|money }}" data-stock="{{ p.stock_quantity }}">{{ p.product_name }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <div class="row">
-      <label>Price (automatic) <input id="price" readonly></label>
-      <label>In stock now (automatic) <input id="stock" readonly></label>
-      <label>Arrived now <input type="number" name="arrived" placeholder="10"></label>
-    </div>
-    <div class="buttons"><button class="btn">+ Add to stock</button></div>
-  </form>
+  <section class="card scan-card">
+    <h2>Scan a barcode</h2>
+    <form method="get" action="{{ url_for('warehouse.dashboard') }}" id="scan-form">
+      {{ keep_view() }}
+      <label>Barcode (13 digits)
+        <input name="barcode" id="barcode" value="{{ code }}" inputmode="numeric" autocomplete="off"
+               placeholder="e.g. 4870123000029" {% if not found %}autofocus{% endif %}>
+      </label>
+      <div class="buttons">
+        <button class="btn">Find product</button>
+        <button type="button" class="btn btn-outline" id="camera-btn" hidden>📷 Use camera</button>
+      </div>
+      <video id="camera" class="camera" hidden playsinline muted></video>
+      <p class="muted small" id="camera-msg" aria-live="polite"></p>
+    </form>
 
-  <form class="card" method="post" action="{{ url_for('warehouse.create_product') }}">
+    {% if found %}
+      <div class="found" id="found">
+        {{ barcode_svg(found.barcode) }}
+        <div>
+          <h3>{{ found.product_name }}</h3>
+          <dl class="facts">
+            <dt>Price</dt><dd>{{ found.price|money }}</dd>
+            <dt>In stock now</dt>
+            <dd><strong>{{ found.stock_quantity }}</strong>
+              {% if found.stock_quantity == 0 %}<span class="stock-tag out">out of stock</span>
+              {% elif found.stock_quantity < low_stock %}<span class="stock-tag low">low</span>{% endif %}</dd>
+            <dt>Product ID</dt><dd>{{ found.product_id }}</dd>
+          </dl>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('warehouse.receive_stock') }}">
+        {{ keep_view() }}
+        <input type="hidden" name="barcode" value="{{ found.barcode }}">
+        <div class="row">
+          <label>Arrived now
+            <input type="number" name="arrived" id="arrived" placeholder="10" autofocus
+                   data-stock="{{ found.stock_quantity }}">
+          </label>
+          <label>Stock after the delivery <input id="after" value="{{ found.stock_quantity }}" readonly></label>
+        </div>
+        <div class="buttons"><button class="btn">+ Add to stock</button>
+          <a class="btn btn-outline" href="{{ link() }}">Next scan</a></div>
+      </form>
+    {% elif scan_error %}
+      <div class="msg msg-error">Barcode <code>{{ code }}</code>: {{ scan_error }}</div>
+    {% else %}
+      <p class="muted small">A USB barcode scanner works like a keyboard: it types the 13 digits and presses Enter.
+        No scanner? Type the digits, press <strong>Use camera</strong> (Chrome), or click <strong>Receive</strong> in the list below.</p>
+    {% endif %}
+  </section>
+
+  <form class="card" id="create" method="post" action="{{ url_for('warehouse.create_product') }}">
     <h2>Create a new product</h2>
+    {{ keep_view() }}
     <label>Product name <input name="product_name"></label>
     <div class="row">
       {# No min="1" on purpose: the DATABASE must reject price 0, not the browser #}
       <label>Price (₸) <input type="number" name="price"></label>
       <label>Stock at start <input type="number" name="stock_quantity" value="0"></label>
     </div>
+    <label>Barcode <span class="muted small">(empty = automatic shop code 200…)</span>
+      <input name="barcode" value="{{ new_code }}" inputmode="numeric" autocomplete="off" placeholder="13 digits or empty">
+    </label>
     <div class="buttons"><button class="btn">Create product</button></div>
-    <p class="muted small">Rule in the database: <code>CHECK (price &gt; 0)</code></p>
+    <p class="muted small">Rules in the database: <code>CHECK (price &gt; 0)</code>,
+      <code>barcode NOT NULL UNIQUE</code>, <code>CHECK (length(barcode) = 13)</code></p>
   </form>
 </div>
 
 <section class="card">
   <h2>Existing products</h2>
+  <form method="get" action="{{ url_for('warehouse.dashboard') }}" class="toolbar" id="search-form">
+    <input type="search" name="q" value="{{ args.q }}" placeholder="Search by name or barcode…" aria-label="Search">
+    {% if args.stock != 'all' %}<input type="hidden" name="stock" value="{{ args.stock }}">{% endif %}
+    <select name="sort" id="sort" aria-label="Sort">
+      {% for key, (label, sql) in sorts.items() %}
+        <option value="{{ key }}" {{ 'selected' if args.sort == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn">Search</button>
+    {% if args.q %}<a href="{{ link(q=None) }}" class="btn btn-outline">Clear</a>{% endif %}
+  </form>
+
+  <nav class="tabs" aria-label="Stock filter">
+    {% for key, (label, sql) in filters.items() %}
+      <a href="{{ link(stock=key) }}" class="{{ 'active' if args.stock == key }}">{{ label }} <span class="count">{{ counts[key] }}</span></a>
+    {% endfor %}
+  </nav>
+  <p class="muted small">Showing {{ products|length }} of {{ counts.all }} products{% if args.q %} matching “{{ args.q }}”{% endif %}.</p>
+
+  {% if products %}
   <table>
-    <tr><th>ID</th><th>Product</th><th class="num-col">Price</th><th class="num-col">In stock</th></tr>
+    <tr><th>ID</th><th>Product</th><th>Barcode</th><th class="num-col">Price</th><th class="num-col">In stock</th><th></th></tr>
     {% for p in products %}
-      <tr><td>{{ p.product_id }}</td><td>{{ p.product_name }}</td>
-          <td class="num-col">{{ p.price|money }}</td><td class="num-col">{{ p.stock_quantity }}</td></tr>
+      <tr class="{{ 'picked' if found and found.product_id == p.product_id }}">
+        <td>{{ p.product_id }}</td><td>{{ p.product_name }}</td>
+        <td><code>{{ p.barcode }}</code></td>
+        <td class="num-col">{{ p.price|money }}</td>
+        <td class="num-col">{{ p.stock_quantity }}
+          {% if p.stock_quantity == 0 %}<span class="stock-tag out">out</span>
+          {% elif p.stock_quantity < low_stock %}<span class="stock-tag low">low</span>{% endif %}</td>
+        <td><a class="btn btn-small btn-outline" href="{{ link(barcode=p.barcode) }}#found">Receive</a></td>
+      </tr>
     {% endfor %}
   </table>
+  {% else %}
+    <div class="empty"><div class="empty-icon">📦</div>
+      <p><strong>No products found.</strong></p>
+      <p class="muted"><a href="{{ link(q=None, stock='all') }}">Show all products</a></p></div>
+  {% endif %}
 </section>
 
 <script>
-  // When a product is chosen, show its price and current stock (read from data-* of the option)
-  document.getElementById("product").addEventListener("change", function () {
-    const option = this.options[this.selectedIndex];
-    document.getElementById("price").value = option.dataset.price || "";
-    document.getElementById("stock").value = option.dataset.stock || "";
-  });
+  // Sort: the list changes as soon as another order is chosen
+  document.getElementById("sort").addEventListener("change", function () { this.form.submit(); });
+
+  // "Stock after the delivery" = stock now + arrived (only a preview; the database does the real UPDATE)
+  const arrived = document.getElementById("arrived");
+  if (arrived) {
+    arrived.addEventListener("input", function () {
+      const n = parseInt(this.value, 10);
+      document.getElementById("after").value = Number(this.dataset.stock) + (n > 0 ? n : 0);
+    });
+  }
+
+  // Camera scan: Chrome on Mac / Android has a built-in BarcodeDetector. Other browsers do not show the button.
+  const cameraBtn = document.getElementById("camera-btn");
+  if ("BarcodeDetector" in window && navigator.mediaDevices) {
+    cameraBtn.hidden = false;
+    let stream = null, timer = null;
+    const video = document.getElementById("camera"), msg = document.getElementById("camera-msg");
+    const stop = function () {
+      clearInterval(timer);
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      stream = null; video.hidden = true; cameraBtn.textContent = "📷 Use camera";
+    };
+    cameraBtn.addEventListener("click", async function () {
+      if (stream) { stop(); msg.textContent = ""; return; }
+      try {
+        if (!(await BarcodeDetector.getSupportedFormats()).includes("ean_13")) {
+          msg.textContent = "This browser cannot read EAN-13 barcodes. Type the digits instead."; return;
+        }
+        const detector = new BarcodeDetector({ formats: ["ean_13"] });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = stream; video.hidden = false; await video.play();
+        cameraBtn.textContent = "Stop camera";
+        msg.textContent = "Hold the barcode in front of the camera…";
+        timer = setInterval(async function () {
+          const codes = await detector.detect(video);
+          if (codes.length) {
+            stop();
+            document.getElementById("barcode").value = codes[0].rawValue;
+            document.getElementById("scan-form").submit();
+          }
+        }, 250);
+      } catch (e) {
+        stop(); msg.textContent = "The camera is not available: " + e.message;
+      }
+    });
+  }
 </script>
 {% endblock %}
