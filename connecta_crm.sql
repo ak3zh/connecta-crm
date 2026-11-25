@@ -8,6 +8,7 @@
 -- Version 2.2: soft delete of clients (deleted_at + triggers) and a more detailed AUDIT_LOG
 --              (category, http_status, detail and more result values).
 -- Version 2.3: every product has a unique EAN-13 barcode (warehouse scan and search).
+-- Version 2.4: TASK_DEPENDENCIES – the order of tasks: a task can be done only after the tasks it waits for.
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -76,6 +77,18 @@ CREATE TABLE tasks (
     FOREIGN KEY (user_id)   REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
+-- Order of tasks (Assylbek): "task_id can be done only after depends_on_task_id is Done".
+-- A separate table (not a column in TASKS): a task may wait for several tasks (M:N of TASKS with itself),
+-- and a task without an order needs no row here (no NULLs).
+CREATE TABLE task_dependencies (
+    task_id             INTEGER NOT NULL,        -- this task ...
+    depends_on_task_id  INTEGER NOT NULL,        -- ... waits for this task
+    PRIMARY KEY (task_id, depends_on_task_id),   -- the same link only once
+    CHECK (task_id <> depends_on_task_id),       -- a task cannot wait for itself
+    FOREIGN KEY (task_id)            REFERENCES tasks(task_id) ON DELETE RESTRICT,
+    FOREIGN KEY (depends_on_task_id) REFERENCES tasks(task_id) ON DELETE RESTRICT
+);
+
 -- History of order statuses (Akezhan): one row when the order is created and one row per status change.
 CREATE TABLE order_status_history (
     history_id  INTEGER PRIMARY KEY,
@@ -117,6 +130,45 @@ CREATE TRIGGER no_new_task_for_deleted_client BEFORE INSERT ON tasks
 WHEN (SELECT deleted_at FROM clients WHERE client_id = NEW.client_id) IS NOT NULL
 BEGIN
     SELECT RAISE(ABORT, 'client is deleted (soft delete): restore the client first');
+END;
+
+-- Order of tasks (Assylbek). The DATABASE keeps the order, so no page and no script can skip a step.
+-- 1) A task cannot become Done while a task it waits for is not Done.
+CREATE TRIGGER task_waits_for_previous BEFORE UPDATE OF status ON tasks
+WHEN NEW.status = 'Done' AND OLD.status <> 'Done'
+ AND EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id
+             WHERE d.task_id = NEW.task_id AND p.status <> 'Done')
+BEGIN
+    SELECT RAISE(ABORT, 'task order: a task it waits for is not done yet');
+END;
+
+-- 2) A Done task cannot be reopened while a LATER task (that waits for it) is already Done.
+CREATE TRIGGER task_keeps_order_on_reopen BEFORE UPDATE OF status ON tasks
+WHEN OLD.status = 'Done' AND NEW.status <> 'Done'
+ AND EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks n ON n.task_id = d.task_id
+             WHERE d.depends_on_task_id = NEW.task_id AND n.status = 'Done')
+BEGIN
+    SELECT RAISE(ABORT, 'task order: a later task is already done, reopen it first');
+END;
+
+-- 3) No circle: A waits for B, B waits for C, so C cannot wait for A (it would wait forever).
+--    WITH RECURSIVE follows the chain of tasks that the new "depends on" task waits for.
+CREATE TRIGGER task_order_no_circle BEFORE INSERT ON task_dependencies
+WHEN EXISTS (WITH RECURSIVE chain(id) AS (
+                 SELECT NEW.depends_on_task_id
+                 UNION
+                 SELECT d.depends_on_task_id FROM task_dependencies d JOIN chain ON d.task_id = chain.id)
+             SELECT 1 FROM chain WHERE id = NEW.task_id)
+BEGIN
+    SELECT RAISE(ABORT, 'task order: this link makes a circle, the tasks would wait for each other forever');
+END;
+
+-- 4) A task that is already Done cannot get a new "waits for" a task that is not Done.
+CREATE TRIGGER task_order_not_after_done BEFORE INSERT ON task_dependencies
+WHEN (SELECT status FROM tasks WHERE task_id = NEW.task_id) = 'Done'
+ AND (SELECT status FROM tasks WHERE task_id = NEW.depends_on_task_id) <> 'Done'
+BEGIN
+    SELECT RAISE(ABORT, 'task order: this task is already done, it cannot wait for an open task');
 END;
 
 -- Sample data

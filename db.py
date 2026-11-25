@@ -46,12 +46,11 @@ def reset_db():
 
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (the newest part is the barcode of products, version 2.3)."""
+    (the newest part is the order of tasks, version 2.4)."""
     if os.path.exists(DB_PATH):
         conn = connect()
-        columns = [row["name"] for row in conn.execute("PRAGMA table_info(products)")]
+        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'task_order_no_circle'").fetchone()[0] == 1
         conn.close()
-        is_new = "barcode" in columns
         if is_new:
             return
     reset_db()

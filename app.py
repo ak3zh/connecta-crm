@@ -19,7 +19,8 @@ app = Flask(__name__)
 # so nobody can fake a login cookie by knowing the key. Restart = everybody is logged out.
 app.secret_key = secrets.token_hex(32)
 
-TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks", "audit_log"]
+TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
+          "task_dependencies", "audit_log"]
 
 # ---------- small helpers ----------
 
@@ -74,6 +75,7 @@ RULES = [
     ("UNIQUE constraint failed: products.barcode", "UNIQUE rule: this barcode already belongs to another product."),
     ("length(barcode) = 13", "CHECK rule: a barcode must be exactly 13 digits."),
     ("client is deleted", "Soft delete rule: this client is deleted. Restore the client first (DB check page)."),
+    ("task order", "Task order rule (TRIGGER): the tasks must be done one after another."),
     ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
     ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
 ]
@@ -327,6 +329,10 @@ PLAN = [
      "old_status <> new_status; changed_by NULL = demo mode"),
     ("tasks", "Follow-up calls and reminders", "title, due_time, status",
      "title VARCHAR(150) required; due_time TIMESTAMP; status only Open / Done / Overdue"),
+    ("task_dependencies", "Order of tasks: which task waits for which (M:N of TASKS with itself)",
+     "task_id, depends_on_task_id",
+     "both FK to TASKS; PRIMARY KEY (task_id, depends_on_task_id) = a link only once; task_id <> depends_on_task_id; "
+     "TRIGGERS: a task can be Done only after the tasks it waits for; no circles; reopen keeps the order"),
     ("audit_log", "History: who did what and when (actions, errors, denied pages, bans)",
      "created_at, actor_role, actor_id, action, result, category, http_status, detail",
      "result: OK / Error / DB rejected / Login failed / Not found / Denied / Banned / Server error; "
@@ -343,6 +349,7 @@ RELATIONSHIPS = [
     ("USERS", "1 : M", "TASKS", "one manager can have many tasks (tasks.user_id)"),
     ("ORDERS", "1 : M", "ORDER_STATUS_HISTORY", "one order has many status changes (order_status_history.order_id)"),
     ("USERS", "1 : M", "ORDER_STATUS_HISTORY", "one user can change many statuses (order_status_history.changed_by)"),
+    ("TASKS", "M : N", "TASKS", "via TASK_DEPENDENCIES: a task can wait for several tasks and be waited for by several"),
 ]
 
 
