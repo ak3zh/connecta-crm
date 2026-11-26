@@ -9,6 +9,10 @@ Demo accounts (password for all: `demo1234`):
 `owner@example.kz` (Admin), `dana@example.kz` / `timur@example.kz` (Manager),
 `store@example.kz` (Warehouse), clients by phone `+77010000001` … `+77010000003`.
 
+Forgot password: Log in → "Forgot password?". Without a mail server the e-mail is saved in the folder
+`outbox/` (double-click the `.eml` file). For real e-mails set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASSWORD`, `SMTP_FROM` before `bash run.sh`.
+
 ## Demo order for the presentation
 Home → New order (create an order live) → Orders (open it) → Tables → Database (ERD) →
 SQL → Rule tests (run all) → Log in (roles) → Tasks / Add client → Warehouse → DB check →
@@ -21,7 +25,7 @@ Log in as `owner@example.kz` → Audit and Bans (only the Admin) → Next steps 
 | Login with passwords (hash) | `features/login.py` | Zhengilmes Aslanbek |
 | DB check: rules of every column, bad data tests, soft delete + restore; detailed audit log | `features/check.py`, `features/access.py` (audit) | Bekberdiuly Almas |
 | Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
-| Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed) | `features/warehouse.py`, `features/products.py` | Kozlov Danil |
+| Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed); password reset by e-mail | `features/warehouse.py`, `features/products.py`, `features/password_reset.py` | Kozlov Danil |
 | Access by role, ban, client account (`/me`); audit only for the Admin, ban report, lock after 5 wrong passwords | `features/access.py`, `features/client.py`, `features/security.py` | Jamalov Dias |
 
 Every file in `features/` is added to the app automatically (see `features/__init__.py`).

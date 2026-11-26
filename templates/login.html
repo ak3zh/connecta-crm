@@ -15,7 +15,9 @@
       </select>
     </label>
     <label>Password <input type="password" name="password" autocomplete="current-password"></label>
-    <div class="buttons"><button class="btn">Log in as staff</button></div>
+    <div class="buttons"><button class="btn">Log in as staff</button>
+      {# The link is there only when the password reset file (features/password_reset.py) is there #}
+      {% if password_reset_link is defined %}<a href="{{ password_reset_link }}">Forgot password?</a>{% endif %}</div>
   </form>
 
   <form method="post" action="{{ url_for('login.client_login') }}" class="card">

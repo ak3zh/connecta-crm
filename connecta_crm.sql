@@ -9,6 +9,7 @@
 --              (category, http_status, detail and more result values).
 -- Version 2.3: every product has a unique EAN-13 barcode (warehouse scan and search).
 -- Version 2.4: TASK_DEPENDENCIES – the order of tasks: a task can be done only after the tasks it waits for.
+-- Version 2.5: PASSWORD_RESETS – reset a forgotten password with a one-time link sent by e-mail.
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -87,6 +88,21 @@ CREATE TABLE task_dependencies (
     CHECK (task_id <> depends_on_task_id),       -- a task cannot wait for itself
     FOREIGN KEY (task_id)            REFERENCES tasks(task_id) ON DELETE RESTRICT,
     FOREIGN KEY (depends_on_task_id) REFERENCES tasks(task_id) ON DELETE RESTRICT
+);
+
+-- Password reset (Danil): "Forgot password?" sends a one-time secret link by e-mail.
+-- Like the password itself, the link is NOT saved: only its SHA-256 hash (64 hex characters).
+-- The link works 30 minutes and only once; a newer link makes the older ones unusable.
+CREATE TABLE password_resets (
+    reset_id    INTEGER PRIMARY KEY,
+    user_id     INTEGER      NOT NULL,
+    token_hash  VARCHAR(64)  NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    created_at  TIMESTAMP    NOT NULL,
+    expires_at  TIMESTAMP    NOT NULL,
+    used_at     TIMESTAMP,                       -- NULL = can still be used; a date = used, or replaced by a newer link
+    CHECK (expires_at > created_at),
+    CHECK (used_at IS NULL OR used_at >= created_at),
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
 -- History of order statuses (Akezhan): one row when the order is created and one row per status change.

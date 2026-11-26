@@ -8,8 +8,8 @@
   <section class="card">
     <h2 class="ok-text">Done and working</h2>
     <ul class="checks">
-      <li class="ok">✓ 9 tables with primary keys, foreign keys, CHECK and UNIQUE rules, 6 triggers (<code>connecta_crm.sql</code>, version 2.4)</li>
-      <li class="ok">✓ ERD that matches the tables and keys (updated: password_hash, AUDIT_LOG, ORDER_STATUS_HISTORY, PRODUCTS.barcode, TASK_DEPENDENCIES)</li>
+      <li class="ok">✓ 10 tables with primary keys, foreign keys, CHECK and UNIQUE rules, 6 triggers (<code>connecta_crm.sql</code>, version 2.5)</li>
+      <li class="ok">✓ ERD that matches the tables and keys (updated: password_hash, AUDIT_LOG, ORDER_STATUS_HISTORY, PRODUCTS.barcode, TASK_DEPENDENCIES, PASSWORD_RESETS)</li>
       <li class="ok">✓ Main action: create an order in one transaction (BEGIN / COMMIT / ROLLBACK)</li>
       <li class="ok">✓ The database rejects bad data (rule tests 1–3, DB check page)</li>
       <li class="ok">✓ SQL query for VIP orders and a business decision</li>
@@ -35,6 +35,8 @@
       <li class="ok">✓ Warehouse: registration with a password hash, new products, receive a delivery – <em>Danil</em></li>
       <li class="ok">✓ Warehouse: search and filter products (name, barcode, low / out of stock, sort); every product has a
         unique 13-digit barcode – scan it, and the name, price and stock appear; type how many arrived – <em>Danil</em></li>
+      <li class="ok">✓ "Forgot password?": a one-time link by e-mail (30 minutes, only once, only its hash in the database);
+        without a mail server the e-mail is saved in <code>outbox/</code> – <em>Danil</em></li>
       <li class="ok">✓ New design: light and dark theme, phone menu, tooltips on keys, search in tables,
         WhatsApp button, chart of orders by status – <em>Akezhan</em></li>
       <li class="ok">✓ Automatic checks: <code>pytest</code> for every part</li>

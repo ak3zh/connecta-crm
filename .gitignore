@@ -7,3 +7,6 @@ __pycache__/
 connecta.db
 
 .DS_Store
+
+# Demo e-mails (password reset links) – written here when no mail server is set
+outbox/

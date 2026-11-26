@@ -20,7 +20,7 @@ app = Flask(__name__)
 app.secret_key = secrets.token_hex(32)
 
 TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
-          "task_dependencies", "audit_log"]
+          "task_dependencies", "password_resets", "audit_log"]
 
 # ---------- small helpers ----------
 
@@ -333,6 +333,10 @@ PLAN = [
      "task_id, depends_on_task_id",
      "both FK to TASKS; PRIMARY KEY (task_id, depends_on_task_id) = a link only once; task_id <> depends_on_task_id; "
      "TRIGGERS: a task can be Done only after the tasks it waits for; no circles; reopen keeps the order"),
+    ("password_resets", "One-time links to reset a forgotten password (sent by e-mail)",
+     "token_hash, created_at, expires_at, used_at",
+     "user_id FK to USERS; token_hash = SHA-256 of the link, required, UNIQUE, exactly 64 characters "
+     "(the link itself is never saved); expires_at > created_at (30 minutes); used_at NULL = still usable"),
     ("audit_log", "History: who did what and when (actions, errors, denied pages, bans)",
      "created_at, actor_role, actor_id, action, result, category, http_status, detail",
      "result: OK / Error / DB rejected / Login failed / Not found / Denied / Banned / Server error; "
@@ -350,6 +354,7 @@ RELATIONSHIPS = [
     ("ORDERS", "1 : M", "ORDER_STATUS_HISTORY", "one order has many status changes (order_status_history.order_id)"),
     ("USERS", "1 : M", "ORDER_STATUS_HISTORY", "one user can change many statuses (order_status_history.changed_by)"),
     ("TASKS", "M : N", "TASKS", "via TASK_DEPENDENCIES: a task can wait for several tasks and be waited for by several"),
+    ("USERS", "1 : M", "PASSWORD_RESETS", "one user can ask for many reset links (password_resets.user_id)"),
 ]
 
 

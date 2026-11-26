@@ -46,10 +46,10 @@ def reset_db():
 
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (the newest part is the order of tasks, version 2.4)."""
+    (the newest part is the password reset table, version 2.5)."""
     if os.path.exists(DB_PATH):
         conn = connect()
-        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'task_order_no_circle'").fetchone()[0] == 1
+        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'password_resets'").fetchone()[0] == 1
         conn.close()
         if is_new:
             return
