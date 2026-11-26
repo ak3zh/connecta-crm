@@ -24,7 +24,7 @@ Log in as `owner@example.kz` → Audit, Bans and Reports (only the Admin) → Ne
 ## Who made what
 | Part | File | Student |
 |---|---|---|
-| App, orders, status buttons, database file; sales report, views and indexes | `app.py`, `db.py`, `connecta_crm.sql`, `features/reports.py` | Akezhan Bekov |
+| App, orders, status buttons, database file; sales report, views and indexes; design (light / dark theme, cursor spotlight) | `app.py`, `db.py`, `connecta_crm.sql`, `features/reports.py`, `static/` | Akezhan Bekov |
 | Login with passwords (hash); order history, repeat an order / the last order | `features/login.py`, `features/reorder.py` | Zhengilmes Aslanbek |
 | DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log | `features/check.py`, `features/access.py` | Bekberdiuly Almas |
 | Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
