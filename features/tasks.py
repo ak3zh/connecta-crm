@@ -1,7 +1,11 @@
 """Tasks and clients – Assylbek (Application & Development, Frontend).
 
-Task list: search (task, client or phone) and filters by MANAGER and by STATUS (Open / Overdue / Done),
+Task list: search (task, client or phone) and filters by MANAGER and by STATUS (Open / Overdue / Done / Locked),
   with the number of tasks on every filter button, and sorting. The filter stays after every action.
+Order of tasks: a task can wait for other tasks ("do #4 only after #3"). While #3 is not Done, #4 is LOCKED:
+  it cannot be completed. The DATABASE keeps this order (TRIGGERS on TASK_DEPENDENCIES in connecta_crm.sql),
+  so even a request sent around the page is rejected. No circles (#3 after #4 after #3), and a Done task
+  cannot be reopened while a later task is already Done.
 New task: the manager adds a follow-up task for a client (status Open).
 Complete task: one click sets the status to Done.
 Reopen task: if Done was clicked by mistake, the task can be opened again, but only after
@@ -20,12 +24,34 @@ bp = Blueprint("tasks", __name__)
 NAV = [("tasks.tasks_page", "Tasks"), ("tasks.new_client", "Add client")]
 
 TASKS_SQL = """SELECT t.task_id, t.title, t.due_time, t.status, c.full_name AS client, c.phone,
-       u.full_name AS manager
+       u.full_name AS manager,
+       (SELECT COUNT(*) FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id
+        WHERE d.task_id = t.task_id AND p.status <> 'Done') AS waits_open
 FROM tasks t
 JOIN clients c ON t.client_id = c.client_id
 JOIN users u   ON t.user_id = u.user_id"""
 
 STATUSES = ["Open", "Overdue", "Done"]           # the same values as CHECK (status IN (...)) in the database
+LOCKED = "Locked"                                # not a status in the table: a task that waits for an unfinished task
+LOCKED_SQL = ("EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id "
+              "WHERE d.task_id = t.task_id AND p.status <> 'Done')")
+# Every link: which task waits for which, with the title and status of the task it waits for
+DEPENDENCIES_SQL = """SELECT d.task_id, d.depends_on_task_id AS before_id, p.title, p.status
+FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id
+ORDER BY d.task_id, d.depends_on_task_id"""
+# Database message -> clear sentence (the rules are TRIGGERS and keys of TASK_DEPENDENCIES)
+ORDER_RULES = [("waits for is not done", "it waits for a task that is not Done yet"),
+               ("later task is already done", "a task that waits for it is already Done – reopen that one first"),
+               ("makes a circle", "this link makes a circle – the tasks would wait for each other forever"),
+               ("already done, it cannot wait", "this task is already Done, it cannot wait for an open task"),
+               ("UNIQUE", "this link already exists"), ("CHECK", "a task cannot wait for itself"),
+               ("FOREIGN KEY", "this task does not exist")]
+
+
+def order_rule(error):
+    """sqlite3.IntegrityError -> "Task order rule: ..." (which rule of the database said no)."""
+    text = next((sentence for key, sentence in ORDER_RULES if key in str(error)), str(error))
+    return f"Task order rule: {text}. Nothing was changed."
 # Sorting: only these keys are accepted, so no text from the URL goes into the SQL itself
 SORTS = {"due": ("Due: soonest first", "t.status = 'Done', t.due_time"),
          "late": ("Due: latest first", "t.due_time DESC"),
@@ -49,7 +75,7 @@ def view_args():
             "sort": request.values.get("sort", "due")}
     if not args["manager"].isdigit():
         args["manager"] = ""
-    if args["status"] not in STATUSES:
+    if args["status"] not in STATUSES + [LOCKED]:
         args["status"] = ""
     if args["sort"] not in SORTS:
         args["sort"] = "due"
@@ -72,7 +98,9 @@ def where(args, skip=None):
     if args["manager"] and skip != "manager":
         parts.append("t.user_id = ?")
         params.append(int(args["manager"]))
-    if args["status"] and skip != "status":
+    if args["status"] == LOCKED and skip != "status":
+        parts.append(LOCKED_SQL)
+    elif args["status"] and skip != "status":
         parts.append("t.status = ?")
         params.append(args["status"])
     return ("WHERE " + " AND ".join(parts) if parts else ""), params
@@ -90,12 +118,19 @@ def tasks_page():
     base = "FROM tasks t JOIN clients c ON t.client_id = c.client_id JOIN users u ON t.user_id = u.user_id"
     w, p = where(args, skip="status")
     by_status = dict(conn.execute(f"SELECT t.status, COUNT(*) {base} {w} GROUP BY t.status", p).fetchall())
+    all_count = sum(by_status.values())             # "All" = Open + Overdue + Done (Locked tasks are inside them)
+    by_status[LOCKED] = conn.execute(f"SELECT COUNT(*) {base} {w} {'AND' if w else 'WHERE'} {LOCKED_SQL}", p).fetchone()[0]
     w, p = where(args, skip="manager")
     by_manager = dict(conn.execute(f"SELECT t.user_id, COUNT(*) {base} {w} GROUP BY t.user_id", p).fetchall())
     # Every manager, plus anyone else who has tasks (e.g. the Admin)
     people = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager' "
                           "OR user_id IN (SELECT user_id FROM tasks) ORDER BY full_name").fetchall()
     total = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    waits_for, next_tasks = {}, {}
+    for link in conn.execute(DEPENDENCIES_SQL).fetchall():
+        waits_for.setdefault(link["task_id"], []).append(link)
+        next_tasks.setdefault(link["before_id"], []).append(link["task_id"])
+    every_task = conn.execute("SELECT task_id, title, status FROM tasks ORDER BY task_id").fetchall()
     clients = conn.execute("SELECT client_id, full_name FROM clients WHERE deleted_at IS NULL "
                            "ORDER BY client_id").fetchall()       # deleted clients are not offered
     staff = managers(conn)
@@ -103,7 +138,8 @@ def tasks_page():
     login = session.get("login") or {}
     me = login.get("id") if login.get("kind") == "user" else None
     return render_template("tasks.html", tasks=tasks, clients=clients, managers=staff, people=people,
-                           args=args, statuses=STATUSES, sorts=SORTS, by_status=by_status, by_manager=by_manager,
+                           args=args, statuses=STATUSES + [LOCKED], sorts=SORTS, by_status=by_status, by_manager=by_manager,
+                           waits_for=waits_for, next_tasks=next_tasks, every_task=every_task, all_count=all_count,
                            total=total, me=me, tasks_sql=sql, sql_params=params)
 
 
@@ -112,16 +148,23 @@ def new_task():
     f = request.form
     # "2026-11-05" + "10:00" -> "2026-11-05 10:00"; no date -> NULL (the NOT NULL rule rejects it)
     due_time = f"{f['due_date']} {f.get('due_hour', '')}".strip() if f.get("due_date") else None
+    after = f.get("after_task_id") or None            # optional: this task waits for another task
     conn = db.connect()
     task_id = conn.execute("SELECT COALESCE(MAX(task_id), 0) + 1 FROM tasks").fetchone()[0]
+    conn.execute("BEGIN")                             # the task and its link are saved together or not at all
     try:
         # Empty fields become NULL, so the NOT NULL and FOREIGN KEY rules in the database check them
         conn.execute("INSERT INTO tasks VALUES (?, ?, ?, ?, ?, 'Open')",
                      (task_id, f.get("client_id") or None, f.get("user_id") or None,
                       f.get("title", "").strip() or None, due_time))
-        flash(f"Task {task_id} created: 1 row in TASKS with status Open.", "ok")
+        if after:
+            conn.execute("INSERT INTO task_dependencies VALUES (?, ?)", (task_id, after))
+        conn.execute("COMMIT")
+        flash(f"Task {task_id} created: 1 row in TASKS with status Open"
+              + (f" + 1 row in TASK_DEPENDENCIES: it waits for task {after}." if after else "."), "ok")
     except sqlite3.IntegrityError as e:
-        flash(f"Task not saved: {e} (a required field is empty or the client/manager does not exist).", "error")
+        conn.execute("ROLLBACK")
+        flash(f"Task not saved: {e} (a required field is empty or the client/manager/task does not exist).", "error")
     finally:
         conn.close()
     return redirect(url_for("tasks.tasks_page", **keep()))
@@ -130,8 +173,17 @@ def new_task():
 @bp.route("/tasks/<int:task_id>/done", methods=["POST"])
 def complete_task(task_id):
     conn = db.connect()
-    changed = conn.execute("UPDATE tasks SET status = 'Done' WHERE task_id = ? AND status <> 'Done'",
-                           (task_id,)).rowcount
+    try:
+        changed = conn.execute("UPDATE tasks SET status = 'Done' WHERE task_id = ? AND status <> 'Done'",
+                               (task_id,)).rowcount
+    except sqlite3.IntegrityError as e:
+        # The TRIGGER task_waits_for_previous said no: name the tasks it still waits for
+        before = conn.execute("SELECT p.task_id FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id "
+                              "WHERE d.task_id = ? AND p.status <> 'Done'", (task_id,)).fetchall()
+        conn.close()
+        flash(f"Task {task_id} is locked. {order_rule(e)} First complete task "
+              + ", ".join(f"#{row[0]}" for row in before) + ".", "error")
+        return redirect(url_for("tasks.tasks_page", **keep()))
     conn.close()
     if changed:
         flash(f"Task {task_id} completed (UPDATE tasks SET status = 'Done').", "ok")
@@ -156,9 +208,42 @@ def reopen_task(task_id):
         else:
             flash(f"Task {task_id} does not exist or is not Done.", "error")
     except sqlite3.IntegrityError as e:
-        flash(f"Not reopened: {e}. Nothing was changed.", "error")
+        flash(f"Task {task_id} not reopened. " + (order_rule(e) if "task order" in str(e) else f"{e}. Nothing was changed."),
+              "error")
     finally:
         conn.close()
+    return redirect(url_for("tasks.tasks_page", **keep()))
+
+
+@bp.route("/tasks/link", methods=["POST"])
+def link_tasks():
+    """Task A can be done only after task B: one row in TASK_DEPENDENCIES. The database checks every rule."""
+    task_id, before_id = request.form.get("task_id") or None, request.form.get("depends_on_task_id") or None
+    if task_id is None or before_id is None:
+        flash("Choose both tasks. Nothing was changed.", "error")
+        return redirect(url_for("tasks.tasks_page", **keep()))
+    conn = db.connect()
+    try:
+        conn.execute("INSERT INTO task_dependencies VALUES (?, ?)", (task_id, before_id))
+        flash(f"Linked: task {task_id} can be done only after task {before_id} "
+              f"(INSERT INTO task_dependencies VALUES ({task_id}, {before_id})).", "ok")
+    except sqlite3.IntegrityError as e:
+        flash(f"Not linked. {order_rule(e)} SQLite error: {e}.", "error")
+    finally:
+        conn.close()
+    return redirect(url_for("tasks.tasks_page", **keep()))
+
+
+@bp.route("/tasks/<int:task_id>/unlink/<int:before_id>", methods=["POST"])
+def unlink_tasks(task_id, before_id):
+    conn = db.connect()
+    removed = conn.execute("DELETE FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?",
+                           (task_id, before_id)).rowcount
+    conn.close()
+    if removed:
+        flash(f"Link removed: task {task_id} no longer waits for task {before_id}.", "ok")
+    else:
+        flash("This link does not exist. Nothing was changed.", "error")
     return redirect(url_for("tasks.tasks_page", **keep()))
 
 
