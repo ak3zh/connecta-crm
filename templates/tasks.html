@@ -11,10 +11,16 @@
   {% if args.sort != 'due' %}<input type="hidden" name="sort" value="{{ args.sort }}">{% endif %}
 {%- endmacro %}
 {% block content %}
+<style>
+  /* The small × that removes a link between two tasks */
+  .link-button { background: none; border: 0; padding: 0 4px; color: var(--bad); cursor: pointer; font-size: 1.1em; line-height: 1; }
+  .link-button:hover { text-decoration: underline; }
+</style>
 <h1>Tasks</h1>
 <p class="muted">Follow-up calls and reminders for managers. A new task starts as <strong>Open</strong>;
   "Complete" sets it to <strong>Done</strong>. A Done task can be <strong>reopened</strong> after a confirm window,
-  and you choose who will follow it up.</p>
+  and you choose who will follow it up. Tasks can be <strong>linked in an order</strong>: a task that waits for
+  an unfinished task is 🔒 <strong>locked</strong> – the database does not let it be completed.</p>
 
 <section class="card">
   <h2>New task</h2>
@@ -37,7 +43,37 @@
       <label>Due date <input type="date" name="due_date"></label>
       <label>Time <input type="time" name="due_hour" value="10:00"></label>
     </div>
+    <label>Do after task <span class="muted small">(optional: the new task stays locked until this one is Done)</span>
+      <select name="after_task_id">
+        <option value="">– no order –</option>
+        {% for t in every_task %}<option value="{{ t.task_id }}">#{{ t.task_id }} {{ t.title }} ({{ t.status }})</option>{% endfor %}
+      </select>
+    </label>
     <div class="buttons"><button class="btn">+ Add task</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Order of tasks</h2>
+  <p class="muted">Link two tasks that must be done one after another. Rules of the database (TRIGGERS):
+    a task can be Done only after the tasks it waits for; no circles; a task cannot wait for itself.</p>
+  <form method="post" action="{{ url_for('tasks.link_tasks') }}">
+    {{ keep_view() }}
+    <div class="row">
+      <label>Task
+        <select name="task_id">
+          <option value="">– choose task –</option>
+          {% for t in every_task %}<option value="{{ t.task_id }}">#{{ t.task_id }} {{ t.title }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>can be done only after
+        <select name="depends_on_task_id">
+          <option value="">– choose task –</option>
+          {% for t in every_task %}<option value="{{ t.task_id }}">#{{ t.task_id }} {{ t.title }} ({{ t.status }})</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="buttons"><button class="btn btn-outline">🔗 Link tasks</button></div>
   </form>
 </section>
 
@@ -58,9 +94,9 @@
 
   <div class="filters">
     <nav class="tabs" aria-label="Status">
-      <a href="{{ link(status=None) }}" class="{{ 'active' if not args.status }}">All <span class="count">{{ by_status.values()|sum }}</span></a>
+      <a href="{{ link(status=None) }}" class="{{ 'active' if not args.status }}">All <span class="count">{{ all_count }}</span></a>
       {% for st in statuses %}
-        <a href="{{ link(status=st) }}" class="{{ 'active' if args.status == st }}">{{ 'Done (completed)' if st == 'Done' else st }}
+        <a href="{{ link(status=st) }}" class="{{ 'active' if args.status == st }}">{{ {'Done': 'Done (completed)', 'Locked': '🔒 Locked'}.get(st, st) }}
           <span class="count">{{ by_status.get(st, 0) }}</span></a>
       {% endfor %}
     </nav>
@@ -79,13 +115,28 @@
   {# On a phone the 7 columns are wider than the screen: the table scrolls sideways, not the page #}
   <div style="overflow-x: auto;">
   <table>
-    <tr><th>Task</th><th>Client</th><th>Phone</th><th>Manager</th><th>Due time</th><th>Status</th><th></th></tr>
+    <tr><th>#</th><th>Task</th><th>Order</th><th>Client</th><th>Phone</th><th>Manager</th><th>Due time</th><th>Status</th><th></th></tr>
     {% for t in tasks %}
-      <tr>
-        <td>{{ t.title }}</td><td>{{ t.client }}</td><td>{{ t.phone }}</td><td>{{ t.manager }}</td>
+      <tr data-task="{{ t.task_id }}">
+        <td>{{ t.task_id }}</td>
+        <td>{{ t.title }}</td>
+        <td class="small">
+          {% for w in waits_for.get(t.task_id, []) %}
+            <form method="post" action="{{ url_for('tasks.unlink_tasks', task_id=t.task_id, before_id=w.before_id) }}" class="nowrap">
+              {{ keep_view() }}
+              after #{{ w.before_id }} {{ '✓' if w.status == 'Done' else '⏳' }}
+              <button class="link-button" title="Remove this link" aria-label="Remove the link to task {{ w.before_id }}">×</button>
+            </form>
+          {% endfor %}
+          {% if next_tasks.get(t.task_id) %}<div class="muted nowrap">then #{{ next_tasks[t.task_id]|join(', #') }}</div>{% endif %}
+        </td>
+        <td>{{ t.client }}</td><td>{{ t.phone }}</td><td>{{ t.manager }}</td>
         <td>{{ t.due_time }}</td><td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
         <td>
-          {% if t.status != 'Done' %}
+          {% if t.status != 'Done' and t.waits_open %}
+            {# Locked: the button is off, and even a request sent around it is rejected by the database #}
+            <button class="btn btn-small btn-outline" disabled title="Waits for an unfinished task">🔒 Locked</button>
+          {% elif t.status != 'Done' %}
             <form method="post" action="{{ url_for('tasks.complete_task', task_id=t.task_id) }}">
               {{ keep_view() }}
               <button class="btn btn-small">✓ Complete</button>
