@@ -83,3 +83,43 @@ if (search) {
     document.getElementById("search-count").textContent = text ? `${shown} row(s) found` : "";
   });
 }
+
+// 8. Cursor spotlight: a soft glow on the background follows the mouse (the look is in style.css).
+//    Only with a real mouse / touchpad, and not when the person asked the system for less motion.
+(() => {
+  const mouse = window.matchMedia("(pointer: fine)");
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!mouse.matches || calm.matches) return;
+  const root = document.documentElement;
+
+  // The position goes to a constructed style sheet, not to a style="" attribute,
+  // so it works even with a strict Content-Security-Policy. Old browsers: setProperty.
+  let sheet = null;
+  try {
+    sheet = new CSSStyleSheet();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  } catch (error) {
+    sheet = null;
+  }
+
+  let x = 0, y = 0, waiting = false;
+  const paint = () => {                     // at most once per frame (requestAnimationFrame)
+    waiting = false;
+    if (sheet) sheet.replaceSync(`:root{--mx:${x}px;--my:${y}px}`);
+    else { root.style.setProperty("--mx", `${x}px`); root.style.setProperty("--my", `${y}px`); }
+  };
+  const hide = () => root.classList.remove("spotlight-on");
+
+  window.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch" || calm.matches) return;   // a finger has no cursor; "reduce motion" = off
+    x = event.clientX;
+    y = event.clientY;
+    if (!waiting) {
+      waiting = true;
+      requestAnimationFrame(() => { paint(); root.classList.add("spotlight-on"); });
+    }
+  }, { passive: true });
+  root.addEventListener("mouseleave", hide);        // the mouse left the page: fade out (0.4 s)
+  window.addEventListener("blur", hide);
+  calm.addEventListener("change", (event) => { if (event.matches) hide(); });
+})();

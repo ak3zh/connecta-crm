@@ -88,6 +88,20 @@ code { color: var(--blue-tx); background: var(--blue-bg); padding: 1px 6px; bord
 .ok-text { color: var(--ok); }
 .nowrap { white-space: nowrap; }
 
+/* ===== Cursor spotlight (static/app.js, step 8): a soft glow on the BACKGROUND that follows the mouse =====
+   A fixed layer under the content (z-index: -1, like the background decoration), so text and cards stay clean
+   and clicks go through it (pointer-events: none). It is invisible until app.js adds .spotlight-on to <html>:
+   no JavaScript, a touch screen or "reduce motion" = the page looks exactly as before.
+   20rem radius with transparent from 70% = a visible spot of about 450 px. */
+:root { --spot: rgba(59, 130, 246, 0.15); --mx: 50vw; --my: 50vh; }
+:root[data-theme="dark"] { --spot: rgba(96, 165, 250, 0.2); }      /* brighter, or it is lost on dark */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(20rem circle at var(--mx) var(--my), var(--spot), transparent 70%);
+  opacity: 0; transition: opacity 0.4s ease;
+}
+html.spotlight-on body::before { opacity: 1; }
+
 /* ===== Background decoration (base.html): soft stripes and blue glow ===== */
 .page-illustration { position: absolute; inset: 0 0 auto 0; height: 900px; pointer-events: none; z-index: -1; overflow: hidden; }
 .stripes {
