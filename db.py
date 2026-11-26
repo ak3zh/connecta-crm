@@ -4,6 +4,7 @@ connect()          - normal connection (foreign keys ON)
 connect_readonly() - read-only connection for the live SQL box
 reset_db()         - delete connecta.db and rebuild it from connecta_crm.sql
 add_history(), change_order_status() - order status rules used by app.py and by features
+create_order()                     - save a new order in ONE transaction (New order page, Repeat order)
 ean13_ok(), new_barcode()           - EAN-13 barcodes of products
 """
 import os
@@ -80,6 +81,42 @@ def change_order_status(conn, order_id, old_status, new_status, changed_by):
     except sqlite3.IntegrityError:
         conn.execute("ROLLBACK")
         raise
+
+
+def create_order(conn, client_id, user_id, order_date, delivery_date, lines, changed_by):
+    """Save one order in ONE transaction: ORDERS + ORDER_ITEMS + stock in PRODUCTS + ORDER_STATUS_HISTORY.
+    lines = [(product_id, quantity), ...]; the price is the CURRENT price of the product.
+    Returns (order_id, None), or (None, {"step": ..., "error": sqlite3.IntegrityError}) after a ROLLBACK.
+    Stock and dates are NOT checked in Python: the database CHECK rules and triggers do it."""
+    prices = {str(p["product_id"]): p["price"] for p in conn.execute("SELECT product_id, price FROM products")}
+    lines = [(str(pid), qty) for pid, qty in lines]
+    total = sum(prices.get(pid, 0) * qty for pid, qty in lines)
+    step = "BEGIN"
+    try:
+        conn.execute("BEGIN")
+        order_id = conn.execute("SELECT COALESCE(MAX(order_id), 0) + 1 FROM orders").fetchone()[0]
+
+        step = "Step 1: INSERT INTO orders"
+        conn.execute("INSERT INTO orders (order_id, client_id, user_id, order_date, delivery_date, status, total_amount) "
+                     "VALUES (?, ?, ?, ?, ?, 'New', ?)", (order_id, client_id, user_id, order_date, delivery_date, total))
+
+        for pid, qty in lines:
+            step = f"Step 2: INSERT INTO order_items (product_id = {pid})"
+            item_id = conn.execute("SELECT COALESCE(MAX(order_item_id), 0) + 1 FROM order_items").fetchone()[0]
+            conn.execute("INSERT INTO order_items VALUES (?, ?, ?, ?, ?)", (item_id, order_id, pid, qty, prices.get(pid)))
+
+        for pid, qty in lines:
+            step = f"Step 3: UPDATE products SET stock_quantity = stock_quantity - {qty} WHERE product_id = {pid}"
+            conn.execute("UPDATE products SET stock_quantity = stock_quantity - ? WHERE product_id = ?", (qty, pid))
+
+        step = "Step 4: INSERT INTO order_status_history (order created, status New)"
+        add_history(conn, order_id, None, "New", changed_by)
+
+        conn.execute("COMMIT")                       # all steps worked -> save everything
+        return order_id, None
+    except sqlite3.IntegrityError as error:
+        conn.execute("ROLLBACK")                     # one step failed -> undo everything
+        return None, {"step": step, "error": error}
 
 
 def check_digit(first12):

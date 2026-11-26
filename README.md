@@ -25,7 +25,7 @@ Log in as `owner@example.kz` → Audit and Bans (only the Admin) → Next steps 
 | Part | File | Student |
 |---|---|---|
 | App, orders, status buttons, database file | `app.py`, `db.py`, `connecta_crm.sql` | Akezhan Bekov |
-| Login with passwords (hash) | `features/login.py` | Zhengilmes Aslanbek |
+| Login with passwords (hash); order history, repeat an order / the last order | `features/login.py`, `features/reorder.py` | Zhengilmes Aslanbek |
 | DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log | `features/check.py`, `features/access.py` | Bekberdiuly Almas |
 | Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
 | Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed); password reset by e-mail | `features/warehouse.py`, `features/products.py`, `features/password_reset.py` | Kozlov Danil |

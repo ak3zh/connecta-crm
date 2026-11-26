@@ -38,6 +38,11 @@
       <p class="muted">{{ order.status }} is a final status: it cannot be changed.</p>
     {% endif %}
     {% endif %}
+
+    {# "Repeat this order" comes from features/reorder.py (Aslanbek); without that file there is no button #}
+    {% if repeat_order_url is defined and (can_open is not defined or can_open('reorder.preview')) %}
+      <p><a class="btn btn-outline" href="{{ repeat_order_url(order.order_id) }}">↻ Repeat this order</a></p>
+    {% endif %}
   </section>
 
   <section class="card connected">

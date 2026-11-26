@@ -133,42 +133,17 @@ def save_order(conn, form, lines):
 
     We do NOT check stock or dates in Python: the database CHECK rules do it.
     """
-    prices = {str(p["product_id"]): p["price"] for p in conn.execute("SELECT product_id, price FROM products")}
     try:
         lines = [(pid, int(qty)) for pid, qty in lines]   # quantity must be a whole number
     except ValueError:
         return None, {"step": "Reading the form", "rule": "Quantity must be a whole number.", "sqlite": None}
-    total = sum(prices.get(pid, 0) * qty for pid, qty in lines)
-
-    step = "BEGIN"
-    try:
-        conn.execute("BEGIN")
-        order_id = next_id(conn, "orders", "order_id")
-
-        step = "Step 1: INSERT INTO orders"
-        conn.execute(
-            "INSERT INTO orders (order_id, client_id, user_id, order_date, delivery_date, status, total_amount) "
-            "VALUES (?, ?, ?, ?, ?, 'New', ?)",
-            (order_id, empty_to_null(form.get("client_id")), empty_to_null(form.get("user_id")),
-             empty_to_null(form.get("order_date")), empty_to_null(form.get("delivery_date")), total))
-
-        for pid, qty in lines:
-            step = f"Step 2: INSERT INTO order_items (product_id = {pid})"
-            conn.execute("INSERT INTO order_items VALUES (?, ?, ?, ?, ?)",
-                         (next_id(conn, "order_items", "order_item_id"), order_id, pid, qty, prices.get(pid)))
-
-        for pid, qty in lines:
-            step = f"Step 3: UPDATE products SET stock_quantity = stock_quantity - {qty} WHERE product_id = {pid}"
-            conn.execute("UPDATE products SET stock_quantity = stock_quantity - ? WHERE product_id = ?", (qty, pid))
-
-        step = "Step 4: INSERT INTO order_status_history (order created, status New)"
-        db.add_history(conn, order_id, None, "New", who_is_working())
-
-        conn.execute("COMMIT")   # all steps worked -> save everything
-        return order_id, None
-    except sqlite3.IntegrityError as error:
-        conn.execute("ROLLBACK")  # one step failed -> undo everything
-        return None, {"step": step, "rule": explain(error), "sqlite": str(error)}
+    # The 4 steps (ORDERS, ORDER_ITEMS, stock, history) are in db.create_order – also used by "Repeat order"
+    order_id, failed = db.create_order(conn, empty_to_null(form.get("client_id")), empty_to_null(form.get("user_id")),
+                                       empty_to_null(form.get("order_date")), empty_to_null(form.get("delivery_date")),
+                                       lines, who_is_working())
+    if failed:
+        return None, {"step": failed["step"], "rule": explain(failed["error"]), "sqlite": str(failed["error"])}
+    return order_id, None
 
 
 @app.route("/orders/new", methods=["GET", "POST"])
