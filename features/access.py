@@ -1,15 +1,14 @@
-"""Access rules, audit and ban – Dias (Architecture & Security).
+"""Role based access, activity logging, and request limits.
 
 Who may see what (works together with the login page, session["login"]):
   - Admin (owner): sees everything.
-  - Manager: sees only HIS orders; cannot open other managers' orders;
-    cannot open Tables, SQL and Audit (they show the data of ALL clients).
+  - Manager: can view and update every order, but cannot open the audit log.
   - Warehouse: only the Warehouse page.
-  - Client: sees only HIS OWN orders. Everything else (other clients, phones, tables, SQL) is closed.
-  - Not logged in: demo mode, everything is open (so the class demo still works).
+  - Client: sees only HIS OWN orders. Other clients and staff pages are closed.
+  - Not logged in: demo mode may allow public access to app pages.
 The check runs before EVERY page (before_app_request), so a hidden link is not enough to get in.
 
-Audit (Dias, improved by Almas): every POST (an action that changes something), every error page
+Audit: every POST (an action that changes something), every error page
 (403, 404, 429, 500) is written to AUDIT_LOG: when, who (role + id), what (method + page), the category
 (Orders, Clients, Login ...), the HTTP status, the result (OK, DB rejected, Login failed ...) and the
 detail = the message the user saw, so we know WHERE and WHY something went wrong.
@@ -19,20 +18,24 @@ import html
 import re
 import sqlite3
 import time
+from contextlib import closing
 from datetime import datetime
 
-from flask import Blueprint, current_app, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
 
 import db
+from features.check import account_state
 
 bp = Blueprint("access", __name__)
 NAV = [("access.audit", "Audit")]
 
-MANAGER_CLOSED = {"tables", "sql_page", "access.audit"}    # pages with the data of all clients
+MANAGER_CLOSED = {"tables", "sql_page", "access.audit"}
+SIGN_IN_ENDPOINTS = {"login.staff_login", "login.client_login", "warehouse.login"}
 CLIENT_OPEN = {"access.my_orders", "order_page", "static",
                "login.login_page", "login.staff_login", "login.client_login", "login.logout"}
-ALWAYS_OPEN = {"static", "login.login_page", "login.staff_login", "login.client_login", "login.logout"}
-OWNER_COLUMN = {"user": "user_id", "client": "client_id"}   # which column in ORDERS says "this is mine"
+ALWAYS_OPEN = {"static", "login.login_page", "login.staff_login", "login.client_login", "login.logout",
+               "warehouse.login", "warehouse.register"}
+OWNER_COLUMN = {"client": "client_id"}
 
 LIMIT, WINDOW, BAN_SECONDS = 20, 10, 60    # more than 20 requests in 10 seconds -> banned for 60 seconds
 HITS = {}       # client_id -> times of the last requests
@@ -44,7 +47,9 @@ def denied(reason, code=403):
 
 
 def owns_order(login, order_id):
-    """True if this order belongs to the logged-in manager / client."""
+    """Clients can open only their own orders; staff with order access can open all orders."""
+    if login["kind"] != "client":
+        return True
     conn = db.connect()
     row = conn.execute(f"SELECT {OWNER_COLUMN[login['kind']]} FROM orders WHERE order_id = ?",
                        (order_id,)).fetchone()
@@ -70,9 +75,24 @@ def check_access():
     # Remember how many messages wait in the session now: the audit takes only the NEW ones of this request
     g.old_flashes = len(session.get("_flashes", []))
     login = session.get("login")
-    if not login or login["role"] == "Admin":
-        return None                                  # demo mode or owner: everything is open
     endpoint = request.endpoint
+    g.login_at_start = login
+    if login and endpoint not in {"static", "login.logout"}:
+        state = login_state(login)
+        if not state or state["deleted_at"] or state["version"] != login.get("archive_version"):
+            session.pop("login", None)
+            session.pop("archive_csrf", None)
+            return redirect(url_for("login.login_page"))
+        if login["role"] != state["role"]:
+            login = {**login, "role": state["role"]}
+            session["login"] = login
+            g.login_at_start = login
+    if not login:
+        if not current_app.config.get("DEMO_MODE", False) and endpoint not in ALWAYS_OPEN:
+            return redirect(url_for("login.login_page"))
+        return None
+    if login["role"] == "Admin":
+        return None                                  # demo mode or owner: everything is open
 
     # Log in / log out still work during a ban, so the person can leave the account
     if login["kind"] == "client" and endpoint not in ALWAYS_OPEN and too_many_requests(login["id"]):
@@ -86,26 +106,55 @@ def check_access():
 
     if endpoint == "home" and login["kind"] == "client" and "client.dashboard" in current_app.view_functions:
         return redirect(url_for("client.dashboard"))    # a client starts on his own account page (features/client.py)
-    if endpoint == "orders" or (endpoint == "home" and login["kind"] == "client"):
+    if (endpoint == "orders" or endpoint == "home") and login["kind"] == "client":
         return redirect(url_for("access.my_orders"))   # instead of ALL orders -> only my orders
-    if endpoint in ("order_page", "change_status") and not owns_order(login, request.view_args["order_id"]):
-        return denied("This order belongs to another " + ("manager." if login["kind"] == "user" else "client."))
+    if login["kind"] == "client" and endpoint in ("order_page", "change_status") \
+            and not owns_order(login, request.view_args["order_id"]):
+        return denied("This order belongs to another client.")
 
     if login["kind"] == "client" and not can_open(login, endpoint):
         return denied("A client can see only his own orders.")
     if not can_open(login, endpoint):
-        return denied("A manager does not need the data of all clients. Only the Admin can open this page.")
+        return denied("You do not have permission to view this page.")
     return None
+
+
+def login_state(login):
+    kind = "employee" if login["kind"] == "user" else "client"
+    with closing(db.connect()) as conn:
+        return account_state(conn, kind, login["id"])
+
+
+def validate_new_login(response):
+    login = session.get("login")
+    if (request.endpoint not in SIGN_IN_ENDPOINTS or request.method != "POST"
+            or not login or login is getattr(g, "login_at_start", None)):
+        return response
+    state = login_state(login)
+    session.pop("archive_csrf", None)
+    if state and not state["deleted_at"]:
+        if state["version"] is not None:
+            session["login"] = {**login, "archive_version": state["version"]}
+        return response
+    session.pop("login", None)
+    session["_flashes"] = session.get("_flashes", [])[:getattr(g, "old_flashes", 0)]
+    flash("Wrong email or password", "error")
+    endpoint = "warehouse.login" if request.endpoint == "warehouse.login" else "login.login_page"
+    return redirect(url_for(endpoint))
 
 
 def can_open(login, endpoint):
     """True if this person may open the page. The SAME rules are used for the check above
     and for the top menu, so the menu never shows a page that would say "Access denied"."""
     endpoint = endpoint or ""
-    if not login or login["role"] == "Admin":
-        return True                                  # demo mode or owner: everything is open
+    if endpoint.startswith("check.") or endpoint == "access.audit":
+        return bool(login and login["kind"] == "user" and login["role"] == "Admin")
+    if not login:
+        return current_app.config.get("DEMO_MODE", False) or endpoint in ALWAYS_OPEN
+    if login["role"] == "Admin":
+        return True                                  # the owner can open every page
     if login["role"] == "Warehouse":
-        return endpoint in ALWAYS_OPEN or endpoint.startswith("warehouse.")
+        return endpoint in ALWAYS_OPEN or endpoint in {"users.change_password"} or endpoint.startswith("warehouse.")
     if login["kind"] == "client":
         return endpoint in CLIENT_OPEN or endpoint.startswith("client.")    # + his account pages
     if endpoint.startswith(("warehouse.", "client.")):
@@ -115,7 +164,7 @@ def can_open(login, endpoint):
 
 @bp.app_context_processor
 def menu_rules():
-    """base.html asks can_open('tables') to decide which links to show in the menu."""
+    """Share the role-aware navigation check with templates."""
     return {"can_open": lambda endpoint: can_open(session.get("login"), endpoint)}
 
 
@@ -125,12 +174,10 @@ def menu_rules():
 CATEGORIES = [("/warehouse/login", "Login"), ("/warehouse/register", "Login"), ("/login", "Login"),
               ("/logout", "Login"), ("/warehouse", "Warehouse"), ("/products", "Warehouse"),
               ("/orders", "Orders"), ("/my/orders", "Orders"), ("/clients", "Clients"), ("/me", "Clients"),
-              ("/tasks", "Tasks"),
-              ("/check", "Database"), ("/tests", "Database"), ("/reset", "Database"), ("/tables", "Database"),
-              ("/sql", "Database"), ("/database", "Database"), ("/audit", "Security")]
+              ("/tasks", "Tasks"), ("/users", "Security"),
+              ("/change-password", "Security"), ("/audit", "Security"), ("/check", "Database")]
 CATEGORY_NAMES = ["Orders", "Clients", "Tasks", "Warehouse", "Login", "Database", "Security", "Other"]
 RESULTS = ["OK", "Error", "DB rejected", "Login failed", "Not found", "Denied", "Banned", "Server error"]
-DB_WORDS = ("CHECK", "UNIQUE", "FOREIGN KEY", "NOT NULL", "constraint", "client is deleted")
 
 
 def category_of(path):
@@ -159,6 +206,8 @@ def error_message(response):
 def result_of(response, category, message):
     """Turn the HTTP status and the message into one clear result."""
     status = response.status_code
+    if status == 400:
+        return "Error"
     if status == 403:
         return "Denied"
     if status == 429:
@@ -171,19 +220,31 @@ def result_of(response, category, message):
         return "OK"
     if category == "Login":
         return "Login failed"
-    if any(word in message for word in DB_WORDS):
-        return "DB rejected"                         # a database rule (CHECK, UNIQUE, FOREIGN KEY ...) said no
+    if re.search(r"(?:CHECK|UNIQUE|FOREIGN KEY|NOT NULL) constraint failed", message, re.I):
+        return "DB rejected"
     return "Error"
+
+
+def insert_audit(conn, created_at, actor_role, actor_id, action, result, category, status, detail):
+    conn.execute("INSERT INTO audit_log (created_at, actor_role, actor_id, action, result, category, http_status, detail) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 (created_at, actor_role, actor_id, action, result, category, status, (detail or "")[:300] or None))
 
 
 @bp.after_app_request
 def write_audit(response):
     """Write one AUDIT_LOG row for every action (POST) and every error page (403, 404, 429, 500)."""
+    response = validate_new_login(response)
+    if getattr(g, "skip_request_audit", False):
+        return response
     if request.method != "POST" and response.status_code not in (403, 404, 429) and response.status_code < 500:
         return response
     if request.endpoint == "static" or request.path == "/favicon.ico":
         return response                              # the browser asks for these by itself: not a user action
-    login = session.get("login") or {"role": "Guest", "id": None}
+    login = session.get("login")
+    if request.endpoint == "login.logout":
+        login = getattr(g, "login_at_start", None)
+    login = login or {"role": "Guest", "id": None}
     category = category_of(request.path)
     message = error_message(response)
     if message is None and response.status_code in (403, 429):
@@ -194,14 +255,10 @@ def write_audit(response):
     else:
         detail = message
     try:
-        conn = db.connect()
-        # log_id is INTEGER PRIMARY KEY: SQLite gives the next number by itself
-        conn.execute("INSERT INTO audit_log (created_at, actor_role, actor_id, action, result, category, http_status, detail) "
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                     (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), login["role"], login["id"],
-                      f"{request.method} {request.path}", result_of(response, category, message), category,
-                      response.status_code, (detail or "")[:300] or None))
-        conn.close()
+        with closing(db.connect()) as conn:
+            stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            insert_audit(conn, stamp, login["role"], login["id"], f"{request.method} {request.path}",
+                         result_of(response, category, message), category, response.status_code, detail)
     except sqlite3.Error:
         pass                                         # the audit must never break the page itself
     return response
@@ -226,7 +283,19 @@ def audit():
     problems = request.args.get("problems") == "1"
     sort = request.args.get("sort") if request.args.get("sort") in SORTS else "new"
 
+    event = request.args.get("event")
+    event = event if event in ("archive", "restore") else None
+    kind = request.args.get("kind")
+    kind = kind if kind in ("client", "employee") else None
+    account_id = request.args.get("account_id", type=int)
+    account_id = account_id if account_id and account_id > 0 else None
+
     where, params = [], []
+    if event or kind or account_id:
+        where.append("(a.action GLOB ? OR a.action GLOB ?)")
+        target = f"{kind or '*'} #{account_id or '*'}"
+        params.extend(f"{action.title()} {target}" if not event or event == action else ""
+                      for action in ("archive", "restore"))
     if category:
         where.append("a.category = ?")
         params.append(category)
@@ -243,12 +312,10 @@ def audit():
     by_result = dict(conn.execute("SELECT result, COUNT(*) FROM audit_log GROUP BY result").fetchall())
     total = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
     conn.close()
-    shown_sql = sql
-    for value in params:                             # show the real values in the SQL box
-        shown_sql = shown_sql.replace("?", f"'{value}'", 1)
     return render_template("audit.html", rows=rows, total=total, by_category=by_category, by_result=by_result,
                            categories=CATEGORY_NAMES, results=RESULTS, chosen={"category": category, "result": result,
-                           "problems": problems, "sort": sort}, sql=shown_sql,
+                           "problems": problems, "sort": sort, "event": event,
+                           "kind": kind, "account_id": account_id},
                            limit=LIMIT, window=WINDOW, ban=BAN_SECONDS)
 
 
@@ -257,11 +324,15 @@ def my_orders():
     login = session.get("login")
     if not login:
         return redirect(url_for("orders"))
+    if login["kind"] == "user":
+        return redirect(url_for("orders"))
     column = "o.user_id" if login["kind"] == "user" else "o.client_id"
-    sql = f"""SELECT o.order_id, o.order_date, c.full_name AS client, u.full_name AS manager, o.status, o.total_amount
-FROM orders o JOIN clients c ON o.client_id = c.client_id JOIN users u ON o.user_id = u.user_id
-WHERE {column} = ? ORDER BY o.order_id DESC;"""
+    sql = f"""SELECT o.order_id, o.order_date, c.full_name AS client, o.status, o.total_amount,
+       COALESCE(SUM(oi.quantity), 0) AS quantity
+FROM orders o JOIN clients c ON o.client_id = c.client_id
+LEFT JOIN order_items oi ON oi.order_id = o.order_id
+WHERE {column} = ? GROUP BY o.order_id ORDER BY o.order_id DESC;"""
     conn = db.connect()
     rows = conn.execute(sql, (login["id"],)).fetchall()
     conn.close()
-    return render_template("my_orders.html", orders=rows, sql=sql.replace("?", str(login["id"])))
+    return render_template("my_orders.html", orders=rows)

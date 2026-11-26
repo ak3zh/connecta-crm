@@ -6,21 +6,24 @@
 4) Proof: try to save BAD data – ids that do not exist, a wrong phone or email, price 0,
    duplicates, a hard delete, a new order for a deleted client. The database must reject
    every one of them, and ROLLBACK keeps the data unchanged.
-5) Soft delete: a client is not removed, only marked (deleted_at = now). His orders and tasks
-   (the history) stay, and he can be restored later. Only the Admin may delete and restore.
+5) Account archive: administrators can archive and restore clients and employees.
+   Orders, tasks, and staff references are retained.
 """
 import re
 import sqlite3
+from contextlib import closing
 from datetime import datetime
+from importlib.util import find_spec
+from secrets import compare_digest, token_hex
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
 import db
 
 bp = Blueprint("check", __name__)
 NAV = [("check.check_page", "DB check")]
 
-TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks", "audit_log"]
+TABLES = ["users", "clients", "products", "deliveries", "orders", "order_items", "order_status_history", "tasks", "audit_log"]
 
 # Bad data: (group, what we try, which rule must stop it, SQL steps). Every test runs inside BEGIN ... ROLLBACK.
 BAD_DATA = [
@@ -49,26 +52,25 @@ BAD_DATA = [
      ["INSERT INTO users (user_id, full_name, email, role, password_hash) "
       "VALUES (100, 'Dana Copy', 'dana@example.kz', 'Manager', 'hash');"]),
     ("Duplicate", "Order 5001 again (same primary key)", "PRIMARY KEY",
-     ["INSERT INTO orders VALUES (5001, 101, 2, '2026-11-17', '2026-11-18', 'New', 12500);"]),
+     ["INSERT INTO orders (order_id, client_id, user_id, order_date, status, total_amount) "
+      "VALUES (5001, 101, 2, '2026-11-17', 'New', 12500);"]),
     ("Delete", "Hard delete of a client who has orders", "ON DELETE RESTRICT",
      ["DELETE FROM clients WHERE client_id = 101;"]),
     ("Delete", "New order for a deleted client", "TRIGGER (soft delete)",
      ["UPDATE clients SET deleted_at = '2026-11-17 10:00' WHERE client_id = 104;",
-      "INSERT INTO orders VALUES (6000, 104, 3, '2026-11-17', '2026-11-18', 'New', 9500);"]),
+      "INSERT INTO orders (order_id, client_id, user_id, order_date, status, total_amount) "
+      "VALUES (6000, 104, 3, '2026-11-17', 'New', 9500);"]),
 ]
 
-# Who may do what with the client data. Enforced by access.py (pages) and by the routes below.
-RIGHTS = [
-    ("Admin", "all clients", "yes", "yes", "soft delete + restore"),
-    ("Manager", "only his clients' orders", "yes", "status of his orders", "no"),
-    ("Warehouse", "no (only products)", "no", "stock only", "no"),
-    ("Client", "only his own orders", "no", "no", "no"),
-]
+
+def existing_tables(conn):
+    present = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    return [name for name in (*TABLES, "password_resets", "account_archive") if name in present]
 
 
 def table_structure(conn):
     rows = []
-    for name in TABLES:
+    for name in existing_tables(conn):
         pk = [c["name"] for c in conn.execute(f"PRAGMA table_info({name})") if c["pk"]]
         fks = [f'{fk["from"]} → {fk["table"]}.{fk["to"]} ({fk["on_delete"]})'
                for fk in conn.execute(f"PRAGMA foreign_key_list({name})")]
@@ -93,7 +95,7 @@ def checks_of(create_sql):
 def column_rules(conn):
     """One row per column: table, column, type, NULL allowed?, UNIQUE?, CHECK rules for this column."""
     rows = []
-    for name in TABLES:
+    for name in existing_tables(conn):
         create_sql = conn.execute("SELECT sql FROM sqlite_master WHERE name = ?", (name,)).fetchone()[0]
         checks = checks_of(create_sql)
         unique = set()
@@ -108,80 +110,232 @@ def column_rules(conn):
     return rows
 
 
+def include_delivery_date(sql):
+    if not sql.startswith("INSERT INTO orders ("):
+        return sql
+    return sql.replace("order_date, status", "order_date, delivery_date, status").replace(
+        "'2026-11-17', 'New'", "'2026-11-17', '2026-11-18', 'New'")
+
+
 def try_bad_data(conn):
     """Run every bad SQL inside a transaction, catch the error, then ROLLBACK."""
     results = []
-    for group, label, rule, steps in BAD_DATA:
+    has_delivery_date = any(column["name"] == "delivery_date" for column in conn.execute("PRAGMA table_info(orders)"))
+    for group, label, rule, statements in BAD_DATA:
+        steps = [include_delivery_date(sql) if has_delivery_date else sql for sql in statements]
         result = {"group": group, "label": label, "rule": rule, "sql": "\n".join(steps),
                   "rejected": False, "error": "saved – this is a problem!"}
         conn.execute("BEGIN")
         try:
             for sql in steps:
                 conn.execute(sql)
-        except sqlite3.IntegrityError as e:
-            result.update(rejected=True, error=f"sqlite3.IntegrityError: {e}")
+        except sqlite3.IntegrityError as error:
+            result.update(rejected=True, error=f"sqlite3.IntegrityError: {error}")
+        except sqlite3.OperationalError as error:
+            result["error"] = f"Could not run this check: {error}"
         finally:
             conn.execute("ROLLBACK")          # never change our data
         results.append(result)
     return results
 
 
+ACCOUNT_TABLES = {"client": ("clients", "client_id"), "employee": ("users", "user_id")}
+MAX_REASON_LENGTH = 300
+CLIENT_ACTIONS = {
+    "clients.delete_client": "archive",
+    "clients.restore_client": "restore",
+    "check.delete_client": "archive",
+    "check.restore_client": "restore",
+}
+
+
+def archive_exists(conn):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'account_archive'").fetchone()
+
+
+def ensure_archive(conn):
+    """Create the feature's metadata table on first use, within the caller's transaction."""
+    if archive_exists(conn):
+        return
+    conn.execute("""CREATE TABLE account_archive (
+        kind TEXT NOT NULL CHECK (kind IN ('client', 'employee')),
+        account_id INTEGER NOT NULL,
+        version TEXT NOT NULL,
+        deleted_at TEXT,
+        deleted_by INTEGER,
+        reason TEXT,
+        PRIMARY KEY (kind, account_id)
+    )""")
+    # Existing staff management counts all admins. Keep its separate role and
+    # maintenance operations from removing the last active administrator.
+    active_admin = """NOT EXISTS (
+        SELECT 1 FROM account_archive
+        WHERE kind = 'employee' AND account_id = OLD.user_id AND deleted_at IS NOT NULL
+    ) AND NOT EXISTS (
+        SELECT 1 FROM users u
+        WHERE u.user_id <> OLD.user_id AND u.role = 'Admin' AND NOT EXISTS (
+            SELECT 1 FROM account_archive
+            WHERE kind = 'employee' AND account_id = u.user_id AND deleted_at IS NOT NULL
+        )
+    )"""
+    for name, event, extra in (
+        ("archive_keep_admin_role", "UPDATE OF role", "AND NEW.role <> 'Admin'"),
+        ("archive_keep_admin_account", "DELETE", ""),
+    ):
+        conn.execute(f"""CREATE TRIGGER {name} BEFORE {event} ON users
+            WHEN OLD.role = 'Admin' {extra} AND {active_admin}
+            BEGIN SELECT RAISE(ABORT, 'The last active Admin must remain active.'); END""")
+    for kind, (table, key) in ACCOUNT_TABLES.items():
+        conn.execute(f"""CREATE TRIGGER archive_cleanup_{table} AFTER DELETE ON {table}
+            BEGIN DELETE FROM account_archive WHERE kind = '{kind}' AND account_id = OLD.{key}; END""")
+
+
+def archive_join(conn, kind, key):
+    if archive_exists(conn):
+        return f"LEFT JOIN account_archive a ON a.kind = ? AND a.account_id = t.{key}", (kind,)
+    return ("LEFT JOIN (SELECT NULL version, NULL deleted_at, NULL deleted_by, NULL reason) a ON 0", ())
+
+
+def account_state(conn, kind, account_id):
+    table, key = ACCOUNT_TABLES[kind]
+    join, params = archive_join(conn, kind, key)
+    deleted_at = "t.deleted_at" if kind == "client" else "a.deleted_at"
+    role = "t.role" if kind == "employee" else "'Client'"
+    return conn.execute(f"""SELECT t.full_name, {role} AS role, {deleted_at} AS deleted_at, a.version
+        FROM {table} t {join} WHERE t.{key} = ?""", (*params, account_id)).fetchone()
+
+
+def accounts_for_review(conn, kind, status):
+    table, key = ACCOUNT_TABLES[kind]
+    join, params = archive_join(conn, kind, key)
+    deleted_at = "t.deleted_at" if kind == "client" else "a.deleted_at"
+    label = "t.phone" if kind == "client" else "t.role"
+    compare = "IS NOT NULL" if status == "archived" else "IS NULL"
+    return conn.execute(f"""SELECT t.{key} AS id, t.full_name, {label} AS label,
+        {deleted_at} AS deleted_at, a.reason, a.deleted_by, u.full_name AS actor
+        FROM {table} t {join} LEFT JOIN users u ON u.user_id = a.deleted_by
+        WHERE {deleted_at} {compare} ORDER BY t.full_name COLLATE NOCASE, t.{key}""", params).fetchall()
+
+
+def archive_admin():
+    login = session.get("login") or {}
+    if login.get("kind") != "user" or login.get("role") != "Admin":
+        abort(403)
+    return login["id"]
+
+
 @bp.route("/check", methods=["GET", "POST"])
 def check_page():
-    conn = db.connect()
-    structure = table_structure(conn)
-    rules = column_rules(conn)
-    integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]       # "ok" = file is fine
-    orphans = conn.execute("PRAGMA foreign_key_check").fetchall()          # empty = no orphan rows
-    results = try_bad_data(conn) if request.method == "POST" else None
-    clients = conn.execute("""SELECT c.client_id, c.full_name, c.deleted_at,
-        (SELECT COUNT(*) FROM orders o WHERE o.client_id = c.client_id) AS orders,
-        (SELECT COUNT(*) FROM tasks t WHERE t.client_id = c.client_id) AS tasks
-        FROM clients c ORDER BY c.deleted_at IS NOT NULL, c.client_id""").fetchall()
-    conn.close()
+    archive_admin()
+    with closing(db.connect()) as conn:
+        structure = table_structure(conn)
+        rules = column_rules(conn)
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        orphans = conn.execute("PRAGMA foreign_key_check").fetchall()
+        results = try_bad_data(conn) if request.method == "POST" else None
     return render_template("check.html", structure=structure, rules=rules, integrity=integrity,
-                           orphans=orphans, results=results, groups=list(dict.fromkeys(b[0] for b in BAD_DATA)),
-                           clients=clients, rights=RIGHTS)
+                           orphans=orphans, results=results, groups=list(dict.fromkeys(b[0] for b in BAD_DATA)))
 
 
-def admin_only():
-    """None if the Admin (or nobody: demo mode) is logged in, otherwise a redirect with a red message."""
-    login = session.get("login")
-    if login and login["role"] != "Admin":
-        flash(f"Only the Admin can delete or restore a client. You are {login['role']}. Nothing was changed.", "error")
-        return redirect(url_for("check.check_page") + "#delete")
-    return None
+@bp.get("/check/accounts")
+def accounts():
+    archive_admin()
+    kind = request.args.get("kind", "client")
+    status = request.args.get("status", "active")
+    if kind not in ACCOUNT_TABLES or status not in ("active", "archived"):
+        abort(404)
+    with closing(db.connect()) as conn:
+        rows = accounts_for_review(conn, kind, status)
+    return render_template("check_accounts.html", kind=kind, status=status, accounts=rows)
 
 
-@bp.route("/clients/<int:client_id>/delete", methods=["POST"])
-def delete_client(client_id):
-    refused = admin_only()
-    if refused:
-        return refused
-    conn = db.connect()
-    # Soft delete: the row stays, we only write WHEN it was deleted. Orders and tasks are kept.
-    changed = conn.execute("UPDATE clients SET deleted_at = ? WHERE client_id = ? AND deleted_at IS NULL",
-                           (datetime.now().strftime("%Y-%m-%d %H:%M"), client_id)).rowcount
-    conn.close()
-    if changed:
-        flash(f"Client {client_id} deleted (soft delete: UPDATE clients SET deleted_at = now). "
-              f"Orders and tasks are kept; the client can be restored.", "ok")
-    else:
-        flash(f"Client {client_id} does not exist or is already deleted.", "error")
-    return redirect(url_for("check.check_page") + "#delete")
+@bp.before_app_request
+def redirect_client_actions():
+    action = CLIENT_ACTIONS.get(request.endpoint)
+    if action:
+        archive_admin()
+        g.skip_request_audit = True
+        return redirect(url_for("check.account_action", kind="client", account_id=request.view_args["client_id"],
+                                action=action), code=303)
 
 
-@bp.route("/clients/<int:client_id>/restore", methods=["POST"])
-def restore_client(client_id):
-    refused = admin_only()
-    if refused:
-        return refused
-    conn = db.connect()
-    changed = conn.execute("UPDATE clients SET deleted_at = NULL WHERE client_id = ? AND deleted_at IS NOT NULL",
-                           (client_id,)).rowcount
-    conn.close()
-    if changed:
-        flash(f"Client {client_id} restored (deleted_at = NULL). New orders and tasks are possible again.", "ok")
-    else:
-        flash(f"Client {client_id} does not exist or is not deleted.", "error")
-    return redirect(url_for("check.check_page") + "#delete")
+if find_spec("features.clients") is None:
+    # Older snapshots expose these actions only through DB Check.
+    @bp.post("/clients/<int:client_id>/delete")
+    def delete_client(client_id):
+        return redirect_client_actions()
+
+    @bp.post("/clients/<int:client_id>/restore")
+    def restore_client(client_id):
+        return redirect_client_actions()
+
+
+@bp.route("/check/accounts/<kind>/<int:account_id>/<action>", methods=["GET", "POST"])
+def account_action(kind, account_id, action):
+    actor_id = archive_admin()
+    if kind not in ACCOUNT_TABLES or action not in ("archive", "restore"):
+        abort(404)
+    reason = request.form.get("reason", "").strip()
+    archiving = action == "archive"
+    with closing(db.connect()) as conn:
+        if request.method == "GET":
+            target = account_state(conn, kind, account_id)
+            if target is None:
+                abort(404)
+            if "archive_csrf" not in session:
+                session["archive_csrf"] = token_hex(32)
+            return render_template("check_accounts.html", kind=kind, account_id=account_id, action=action,
+                                   target=target, token=session["archive_csrf"], reason=reason)
+
+        token = session.get("archive_csrf")
+        if not token or not compare_digest(token.encode(), request.form.get("csrf_token", "").encode()):
+            abort(403)
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            actor = account_state(conn, "employee", actor_id)
+            if not actor or actor["role"] != "Admin" or actor["deleted_at"]:
+                abort(403)
+            target = account_state(conn, kind, account_id)
+            if target is None:
+                abort(404)
+            if bool(target["deleted_at"]) == archiving:
+                error = "This account is already in the requested state."
+            elif archiving and not 1 <= len(reason) <= MAX_REASON_LENGTH:
+                error = f"Enter a reason between 1 and {MAX_REASON_LENGTH} characters."
+            elif archiving and kind == "employee" and account_id == actor_id:
+                error = "You cannot archive your own account."
+            else:
+                error = None
+            if error:
+                flash(error, "error")
+                return render_template("check_accounts.html", kind=kind, account_id=account_id, action=action,
+                                       target=target, token=token, reason=reason), 400
+
+            change_archive(conn, kind, account_id, action, reason, actor_id, target)
+            conn.commit()
+        finally:
+            if conn.in_transaction:
+                conn.rollback()
+    g.skip_request_audit = True
+    flash("Account moved to the archive." if archiving else "Account restored.", "ok")
+    return redirect(url_for("check.accounts", kind=kind, status="archived" if archiving else "active"), code=303)
+
+
+def change_archive(conn, kind, account_id, action, reason, actor_id, target):
+    from features.access import insert_audit
+
+    ensure_archive(conn)
+    archiving = action == "archive"
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if kind == "client":
+        conn.execute("UPDATE clients SET deleted_at = ? WHERE client_id = ?", (stamp if archiving else None, account_id))
+    conn.execute("""INSERT INTO account_archive (kind, account_id, version, deleted_at, deleted_by, reason)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (kind, account_id) DO UPDATE SET version = excluded.version, deleted_at = excluded.deleted_at,
+        deleted_by = excluded.deleted_by, reason = excluded.reason""",
+        (kind, account_id, token_hex(16), stamp if archiving else None,
+         actor_id if archiving else None, reason if archiving else None))
+    # Record the event in the same transaction as the account change.
+    detail = reason if archiving else target["full_name"]
+    insert_audit(conn, stamp, "Admin", actor_id, f"{action.title()} {kind} #{account_id}", "OK",
+                 "Clients" if kind == "client" else "Security", 303, detail)
