@@ -40,7 +40,8 @@ BAD_DATA = [
      ["INSERT INTO users (user_id, full_name, email, role, password_hash) "
       "VALUES (100, 'Bad Email', 'not-an-email', 'Manager', 'hash');"]),
     ("Wrong data", "Product with price 0", "CHECK price > 0",
-     ["INSERT INTO products VALUES (100, 'Free sample', 0, 10);"]),
+     ["INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) "
+      "VALUES (100, 'Free sample', 0, 10, '2000000001005');"]),
     ("Duplicate", "Same phone as Aru Flowers", "UNIQUE phone",
      ["INSERT INTO clients (client_id, full_name, phone, assigned_user_id, created_at) "
       "VALUES (200, 'Aru Flowers copy', '+77010000001', 2, '2026-11-17');"]),

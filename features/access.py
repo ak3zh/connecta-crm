@@ -79,21 +79,44 @@ def check_access():
         return denied(f"Too many requests: more than {LIMIT} in {WINDOW} seconds. "
                       f"You are banned for {BAN_SECONDS} seconds.", 429)
 
-    if login["role"] == "Warehouse" and endpoint not in ALWAYS_OPEN and not (endpoint or "").startswith("warehouse."):
+    if login["role"] == "Warehouse" and not can_open(login, endpoint):
         if endpoint == "home" and "warehouse.dashboard" in current_app.view_functions:
             return redirect(url_for("warehouse.dashboard"))
         return denied("Warehouse staff work only on the Warehouse page.")
 
+    if endpoint == "home" and login["kind"] == "client" and "client.dashboard" in current_app.view_functions:
+        return redirect(url_for("client.dashboard"))    # a client starts on his own account page (features/client.py)
     if endpoint == "orders" or (endpoint == "home" and login["kind"] == "client"):
         return redirect(url_for("access.my_orders"))   # instead of ALL orders -> only my orders
     if endpoint in ("order_page", "change_status") and not owns_order(login, request.view_args["order_id"]):
         return denied("This order belongs to another " + ("manager." if login["kind"] == "user" else "client."))
 
-    if login["role"] == "Manager" and endpoint in MANAGER_CLOSED:
-        return denied("A manager does not need the data of all clients. Only the Admin can open this page.")
-    if login["kind"] == "client" and endpoint not in CLIENT_OPEN:
+    if login["kind"] == "client" and not can_open(login, endpoint):
         return denied("A client can see only his own orders.")
+    if not can_open(login, endpoint):
+        return denied("A manager does not need the data of all clients. Only the Admin can open this page.")
     return None
+
+
+def can_open(login, endpoint):
+    """True if this person may open the page. The SAME rules are used for the check above
+    and for the top menu, so the menu never shows a page that would say "Access denied"."""
+    endpoint = endpoint or ""
+    if not login or login["role"] == "Admin":
+        return True                                  # demo mode or owner: everything is open
+    if login["role"] == "Warehouse":
+        return endpoint in ALWAYS_OPEN or endpoint.startswith("warehouse.")
+    if login["kind"] == "client":
+        return endpoint in CLIENT_OPEN or endpoint.startswith("client.")    # + his account pages
+    if endpoint.startswith(("warehouse.", "client.")):
+        return False                                 # a manager does not work on the warehouse or client pages
+    return endpoint not in MANAGER_CLOSED
+
+
+@bp.app_context_processor
+def menu_rules():
+    """base.html asks can_open('tables') to decide which links to show in the menu."""
+    return {"can_open": lambda endpoint: can_open(session.get("login"), endpoint)}
 
 
 # ----- Audit -----
@@ -101,7 +124,8 @@ def check_access():
 # Category = which part of the CRM. The first matching start of the page address wins.
 CATEGORIES = [("/warehouse/login", "Login"), ("/warehouse/register", "Login"), ("/login", "Login"),
               ("/logout", "Login"), ("/warehouse", "Warehouse"), ("/products", "Warehouse"),
-              ("/orders", "Orders"), ("/my/orders", "Orders"), ("/clients", "Clients"), ("/tasks", "Tasks"),
+              ("/orders", "Orders"), ("/my/orders", "Orders"), ("/clients", "Clients"), ("/me", "Clients"),
+              ("/tasks", "Tasks"),
               ("/check", "Database"), ("/tests", "Database"), ("/reset", "Database"), ("/tables", "Database"),
               ("/sql", "Database"), ("/database", "Database"), ("/audit", "Security")]
 CATEGORY_NAMES = ["Orders", "Clients", "Tasks", "Warehouse", "Login", "Database", "Security", "Other"]
