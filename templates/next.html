@@ -8,7 +8,7 @@
   <section class="card">
     <h2 class="ok-text">Done and working</h2>
     <ul class="checks">
-      <li class="ok">✓ 11 tables with primary keys, foreign keys, CHECK and UNIQUE rules, 10 triggers (<code>connecta_crm.sql</code>, version 2.6)</li>
+      <li class="ok">✓ 11 tables with primary keys, foreign keys, CHECK and UNIQUE rules, 10 triggers, 3 views, 11 indexes (<code>connecta_crm.sql</code>, version 2.7)</li>
       <li class="ok">✓ ERD that matches the tables and keys (updated: password_hash, AUDIT_LOG, ORDER_STATUS_HISTORY, PRODUCTS.barcode, TASK_DEPENDENCIES, PASSWORD_RESETS, ACCOUNT_ARCHIVE)</li>
       <li class="ok">✓ Main action: create an order in one transaction (BEGIN / COMMIT / ROLLBACK)</li>
       <li class="ok">✓ The database rejects bad data (rule tests 1–3, DB check page)</li>
@@ -17,6 +17,10 @@
       <li class="ok">✓ Several products in one order ("+ Add line"), all lines in one transaction – <em>Akezhan</em></li>
       <li class="ok">✓ Status history of every order: from what, to what, when, who – <em>Akezhan</em></li>
       <li class="ok">✓ Order tracking New → Paid → Delivered; a cancelled order returns its products to stock – <em>Akezhan</em></li>
+      <li class="ok">✓ Sales report: per manager per month, top products and clients, average order, period filter;
+        all numbers from 3 VIEWs in the database – <em>Akezhan</em></li>
+      <li class="ok">✓ 11 indexes on the foreign keys; the Reports page shows EXPLAIN QUERY PLAN with the index (SEARCH)
+        and without it (SCAN) – <em>Akezhan</em></li>
       <li class="ok">✓ Client account: totals, VIP progress, his manager, "Ask for a call" (a task), cancel a New order – <em>Dias</em></li>
       <li class="ok">✓ Login for staff and clients with passwords; only the hash is saved – <em>Aslanbek</em></li>
       <li class="ok">✓ Order history with "Repeat" and "Repeat last order": a check page with today's prices and stock,
@@ -50,7 +54,6 @@
   <section class="card">
     <h2 class="gold">Unfinished / planned</h2>
     <ul class="checks">
-      <li class="todo">○ Report: sales per manager per month (JOIN)</li>
       <li class="todo">○ Rule tests 4–6 in the app: price 0, duplicate phone, stock transaction</li>
       <li class="todo">○ Live SQL box to try our own SELECT queries</li>
       <li class="todo">○ Create a follow-up task from the order page</li>
@@ -82,8 +85,8 @@
         <td>AUDIT_LOG + ban for too many requests</td><td>Dias</td><td class="nowrap">2026-11-15</td>
         <td><span class="status status-Done">Done</span></td></tr>
     <tr><td>Reports across many tables</td><td>Sales per manager per month needs JOIN</td>
-        <td>Write the JOIN report</td><td>Danil</td><td class="nowrap">2026-11-22</td>
-        <td><span class="status status-Open">Planned</span></td></tr>
+        <td>Reports page: 3 VIEWs with JOIN + GROUP BY, indexes on the foreign keys</td><td>Akezhan</td><td class="nowrap">2026-11-27</td>
+        <td><span class="status status-Done">Done</span></td></tr>
   </table>
   </div>
 </section>

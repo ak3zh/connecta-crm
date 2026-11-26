@@ -11,6 +11,7 @@
 -- Version 2.4: TASK_DEPENDENCIES – the order of tasks: a task can be done only after the tasks it waits for.
 -- Version 2.5: PASSWORD_RESETS – reset a forgotten password with a one-time link sent by e-mail.
 -- Version 2.6: ACCOUNT_ARCHIVE – the Admin archives and restores clients and employees (Almas).
+-- Version 2.7: VIEWS for the sales report and INDEXES on the foreign keys (Akezhan).
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -237,6 +238,50 @@ WHEN (SELECT status FROM tasks WHERE task_id = NEW.task_id) = 'Done'
 BEGIN
     SELECT RAISE(ABORT, 'task order: this task is already done, it cannot wait for an open task');
 END;
+
+-- ---------- Indexes (Akezhan) ----------
+-- SQLite makes an index for every PRIMARY KEY and UNIQUE column, but NOT for foreign keys.
+-- Without an index "all orders of client 101" reads the WHOLE orders table (SCAN);
+-- with an index it jumps straight to the right rows (SEARCH ... USING INDEX). See the Reports page.
+CREATE INDEX idx_orders_client         ON orders(client_id);
+CREATE INDEX idx_orders_manager        ON orders(user_id);
+CREATE INDEX idx_orders_date           ON orders(order_date);          -- reports by month
+CREATE INDEX idx_order_items_order     ON order_items(order_id);
+CREATE INDEX idx_order_items_product   ON order_items(product_id);
+CREATE INDEX idx_tasks_client          ON tasks(client_id);
+CREATE INDEX idx_tasks_manager         ON tasks(user_id);
+CREATE INDEX idx_history_order         ON order_status_history(order_id);
+CREATE INDEX idx_task_waits_for        ON task_dependencies(depends_on_task_id);
+CREATE INDEX idx_password_resets_user  ON password_resets(user_id);
+CREATE INDEX idx_clients_manager       ON clients(assigned_user_id);
+
+-- ---------- Views for the sales report (Akezhan) ----------
+-- A VIEW is a saved SELECT: it keeps no copy of the data, so it is always up to date.
+-- Cancelled orders are not sales, so every view leaves them out. "month" lets the page choose a period.
+CREATE VIEW v_sales_by_manager_month AS
+SELECT u.user_id, u.full_name AS manager, strftime('%Y-%m', o.order_date) AS month,
+       COUNT(*) AS orders, SUM(o.total_amount) AS revenue
+FROM orders o
+JOIN users u ON u.user_id = o.user_id
+WHERE o.status <> 'Cancelled'
+GROUP BY u.user_id, u.full_name, month;
+
+CREATE VIEW v_product_sales AS
+SELECT p.product_id, p.product_name, strftime('%Y-%m', o.order_date) AS month,
+       SUM(oi.quantity) AS quantity, SUM(oi.quantity * oi.unit_price) AS revenue
+FROM order_items oi
+JOIN orders o   ON o.order_id = oi.order_id
+JOIN products p ON p.product_id = oi.product_id
+WHERE o.status <> 'Cancelled'
+GROUP BY p.product_id, p.product_name, month;
+
+CREATE VIEW v_client_sales AS
+SELECT c.client_id, c.full_name AS client, c.company_name, strftime('%Y-%m', o.order_date) AS month,
+       COUNT(*) AS orders, SUM(o.total_amount) AS revenue, MAX(o.order_date) AS last_order
+FROM orders o
+JOIN clients c ON c.client_id = o.client_id
+WHERE o.status <> 'Cancelled'
+GROUP BY c.client_id, c.full_name, c.company_name, month;
 
 -- Sample data
 INSERT INTO users VALUES

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar, icon %}
+{% block title %}Reports{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block content %}
+<h1>Sales report</h1>
+<p class="muted">Money from orders: per manager and month, top products and top clients. Every number comes from a
+  <strong>VIEW</strong> saved in the database. Cancelled orders are not sales and are left out.</p>
+
+<form method="get" action="{{ url_for('reports.sales') }}" class="toolbar">
+  <label class="muted small" for="from">From</label>
+  <select name="from" id="from">{% for m in months_all %}<option {{ 'selected' if m == first }}>{{ m }}</option>{% endfor %}</select>
+  <label class="muted small" for="to">to</label>
+  <select name="to" id="to">{% for m in months_all %}<option {{ 'selected' if m == last }}>{{ m }}</option>{% endfor %}</select>
+  <button class="btn">Show</button>
+</form>
+
+<div class="counters">
+  <div class="counter"><div class="num">{{ revenue|money }}</div><div class="label">Revenue</div></div>
+  <div class="counter"><div class="num" data-count="{{ orders }}">{{ orders }}</div><div class="label">Orders</div></div>
+  <div class="counter"><div class="num">{{ average|money }}</div><div class="label">Average order</div></div>
+  <div class="counter"><div class="num" data-count="{{ cancelled }}">{{ cancelled }}</div><div class="label">Cancelled (not counted)</div></div>
+</div>
+
+<section class="card">
+  <h2>{{ icon('chart') }} Sales per manager per month</h2>
+  {% if managers %}
+  <div style="overflow-x: auto;">
+  <table>
+    <tr><th>Manager</th>{% for m in months %}<th class="num-col">{{ m }}</th>{% endfor %}<th class="num-col">Total</th><th>Share</th></tr>
+    {% for name, line in managers.items() %}
+      <tr>
+        <td class="nowrap">{{ avatar(name) }} {{ name }}</td>
+        {% for m in months %}
+          <td class="num-col">{% if line.cells.get(m) %}{{ line.cells[m].revenue|money }}
+            <div class="muted small">{{ line.cells[m].orders }} order{{ 's' if line.cells[m].orders != 1 }}</div>{% else %}–{% endif %}</td>
+        {% endfor %}
+        <td class="num-col"><strong>{{ line.revenue|money }}</strong></td>
+        <td style="min-width: 140px;"><div class="bar"><div class="bar-fill" style="--w: {{ (line.revenue / top_manager * 100)|round(1) }}%"></div></div>
+          <span class="muted small">{{ (line.revenue / revenue * 100)|round|int }}%</span></td>
+      </tr>
+    {% endfor %}
+    <tr><td><strong>All managers</strong></td>{% for m in months %}<td class="num-col"><strong>{{ month_totals[m]|money }}</strong></td>{% endfor %}
+        <td class="num-col"><strong>{{ revenue|money }}</strong></td><td></td></tr>
+  </table>
+  </div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">📊</div><strong>No sales in this period</strong></div>
+  {% endif %}
+  <p class="label-small">SQL used (from the VIEW v_sales_by_manager_month)</p>
+  <pre class="sql">{{ manager_sql }}</pre>
+</section>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Top products</h2>
+    {% if products %}
+    <div class="bars">
+      {% for p in products %}
+        <div class="bar-row report-bar">
+          <span>{{ p.product_name }}</span>
+          <div class="bar"><div class="bar-fill bar-Paid" style="--w: {{ (p.revenue / top_product * 100)|round(1) }}%"></div></div>
+          <span class="bar-value">{{ p.revenue|money }} <span class="muted small">· {{ p.quantity }} sold</span></span>
+        </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted">No products sold in this period.</p>{% endif %}
+    <p class="label-small">SQL used (from the VIEW v_product_sales)</p>
+    <pre class="sql">{{ products_sql }}</pre>
+  </section>
+
+  <section class="card">
+    <h2>Top clients</h2>
+    {% if clients %}
+    <div style="overflow-x: auto;">
+    <table>
+      <tr><th>Client</th><th class="num-col">Orders</th><th class="num-col">Revenue</th><th class="num-col">Average</th><th>Last order</th></tr>
+      {% for c in clients %}
+        <tr>
+          <td class="nowrap">{{ avatar(c.client) }} {{ c.client }}{% if c.revenue >= vip_from %} <span class="stock-tag low">VIP</span>{% endif %}</td>
+          <td class="num-col">{{ c.orders }}</td>
+          <td class="num-col">{{ c.revenue|money }}</td>
+          <td class="num-col">{{ (c.revenue / c.orders)|round|int|money }}</td>
+          <td class="nowrap">{{ c.last_order }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% else %}<p class="muted">No clients bought in this period.</p>{% endif %}
+    <p class="label-small">SQL used (from the VIEW v_client_sales)</p>
+    <pre class="sql">{{ clients_sql }}</pre>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Views in the database</h2>
+  <p class="muted">A VIEW is a saved SELECT. It keeps no copy of the data, so the report is always up to date,
+    and the long JOIN + GROUP BY is written only once – in <code>connecta_crm.sql</code>.</p>
+  {% for v in views %}
+    <p class="label-small">{{ v.name }}</p>
+    <pre class="sql">{{ v.sql }}</pre>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Indexes on the foreign keys</h2>
+  <p class="muted">SQLite makes an index for every PRIMARY KEY and UNIQUE column by itself, but <strong>not</strong>
+    for foreign keys. Without an index the database reads the whole table (<code>SCAN</code>); with an index it jumps
+    straight to the right rows (<code>SEARCH … USING INDEX</code>) – like the index at the back of a book.</p>
+  <div style="overflow-x: auto;">
+  <table>
+    <tr><th>What we ask</th><th>With the index</th><th>Without it (NOT INDEXED)</th></tr>
+    {% for p in plans %}
+      <tr>
+        <td><strong>{{ p.title }}</strong><div class="muted small"><code>{{ p.sql }}</code></div></td>
+        <td><span class="stock-tag ok-tag">{{ p.with }}</span></td>
+        <td><span class="stock-tag out">{{ p.without }}</span></td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="muted small">The plans come live from <code>EXPLAIN QUERY PLAN</code>. With 4 sample orders both are fast;
+    with 100,000 orders SCAN reads 100,000 rows and SEARCH only a few.</p>
+  <details>
+    <summary>All {{ indexes|length }} indexes</summary>
+    <div style="overflow-x: auto;">
+    <table>
+      <tr><th>Table</th><th>Index</th><th>SQL</th></tr>
+      {% for i in indexes %}<tr><td>{{ i.tbl_name }}</td><td><code>{{ i.name }}</code></td><td><code>{{ i.sql }}</code></td></tr>{% endfor %}
+    </table>
+    </div>
+  </details>
+</section>
+<style>
+  .report-bar { grid-template-columns: 150px 1fr; }
+  .stock-tag.ok-tag { color: var(--green-tx); border-color: var(--green-bd); background: var(--green-bg); }
+  .counter .num { font-size: clamp(1.3em, 3vw, 2em); }
+</style>
+{% endblock %}

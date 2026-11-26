@@ -19,12 +19,12 @@ Forgot password: Log in → "Forgot password?". Without a mail server the e-mail
 ## Demo order for the presentation
 Home → New order (create an order live) → Orders (open it) → Tables → Database (ERD) →
 SQL → Rule tests (run all) → Log in (roles) → Tasks / Add client → Warehouse → DB check →
-Log in as `owner@example.kz` → Audit and Bans (only the Admin) → Next steps → Reset demo data.
+Log in as `owner@example.kz` → Audit, Bans and Reports (only the Admin) → Next steps → Reset demo data.
 
 ## Who made what
 | Part | File | Student |
 |---|---|---|
-| App, orders, status buttons, database file | `app.py`, `db.py`, `connecta_crm.sql` | Akezhan Bekov |
+| App, orders, status buttons, database file; sales report, views and indexes | `app.py`, `db.py`, `connecta_crm.sql`, `features/reports.py` | Akezhan Bekov |
 | Login with passwords (hash); order history, repeat an order / the last order | `features/login.py`, `features/reorder.py` | Zhengilmes Aslanbek |
 | DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log | `features/check.py`, `features/access.py` | Bekberdiuly Almas |
 | Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
