@@ -3,7 +3,8 @@
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
 <h1>Database check</h1>
-<p class="muted">Is the structure right, are the rules clear, and does the database protect the important data?</p>
+<p class="muted">Review the database structure, constraints, and integrity.</p>
+<p><a class="btn btn-outline" href="{{ url_for('check.accounts') }}">Account archive</a></p>
 
 <section class="card">
   <h2>1. Structure of every table</h2>
@@ -77,53 +78,4 @@
   {% endif %}
 </section>
 
-<div class="two-cols" id="delete">
-  <section class="card">
-    <h2>5. Soft delete of a client</h2>
-    <p class="muted">The row is <strong>not</strong> removed. We only write when it was deleted, so all orders and tasks
-      (the history) stay, and the client can be restored. A deleted client is hidden from new orders and tasks,
-      cannot log in, and the database rejects new orders for him (trigger).</p>
-    <table>
-      <tr><th>Client</th><th>Status</th><th class="num-col">Orders</th><th class="num-col">Tasks</th><th></th></tr>
-      {% for c in clients %}
-        <tr>
-          <td>{{ c.client_id }} – {{ c.full_name }}</td>
-          <td>{% if c.deleted_at %}<span class="status status-Cancelled">Deleted</span>
-                <div class="muted small">{{ c.deleted_at }}</div>
-              {% else %}<span class="status status-Done">Active</span>{% endif %}</td>
-          <td class="num-col">{{ c.orders }}</td><td class="num-col">{{ c.tasks }}</td>
-          <td>
-            {% if c.deleted_at %}
-              <form method="post" action="{{ url_for('check.restore_client', client_id=c.client_id) }}">
-                <button class="btn btn-small btn-outline">↺ Restore</button>
-              </form>
-            {% else %}
-              <form method="post" action="{{ url_for('check.delete_client', client_id=c.client_id) }}"
-                    onsubmit="return confirm('Delete client {{ c.client_id }}? Orders and tasks are kept, the client can be restored.');">
-                <button class="btn btn-small btn-danger">Delete</button>
-              </form>
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-    </table>
-    <pre class="sql">-- delete (soft)
-UPDATE clients SET deleted_at = '2026-11-17 10:00' WHERE client_id = 104;
--- restore
-UPDATE clients SET deleted_at = NULL WHERE client_id = 104;
--- a real DELETE is still blocked while the client has orders:
-FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE RESTRICT</pre>
-  </section>
-
-  <section class="card">
-    <h2>Who may do what with client data</h2>
-    <table>
-      <tr><th>Role</th><th>See</th><th>Add</th><th>Change</th><th>Delete</th></tr>
-      {% for role, see, add, change, delete in rights %}
-        <tr><td><strong>{{ role }}</strong></td><td>{{ see }}</td><td>{{ add }}</td><td>{{ change }}</td><td>{{ delete }}</td></tr>
-      {% endfor %}
-    </table>
-    <p class="muted small">A client has the most limited rights: he sees only his own orders and changes nothing.</p>
-  </section>
-</div>
 {% endblock %}
