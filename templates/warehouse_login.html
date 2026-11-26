@@ -9,6 +9,7 @@
   <div class="buttons">
     <button class="btn">Log in</button>
     <a href="{{ url_for('warehouse.register') }}">New employee? Register</a>
+    {% if password_reset_link is defined %}<a href="{{ password_reset_link }}">Forgot password?</a>{% endif %}
   </div>
   <p class="muted small">Sample account: <code>store@example.kz</code> / <code>demo1234</code></p>
 </form>
