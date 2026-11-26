@@ -31,7 +31,9 @@
   {# Show only the pages this person may open (can_open comes from features/access.py; without it: all pages) #}
   {% set allowed = can_open if can_open is defined else none %}
   {% set team_links = [] %}
-  {% for endpoint, label in extra_nav if allowed is none or allowed(endpoint) %}{% set _ = team_links.append((endpoint, label)) %}{% endfor %}
+  {# "My account" (/me) is a page of a logged-in client only: staff and guests do not get the link #}
+  {% set is_client_login = session.login and session.login.kind == 'client' %}
+  {% for endpoint, label in extra_nav if (allowed is none or allowed(endpoint)) and (endpoint != 'client.dashboard' or is_client_login) %}{% set _ = team_links.append((endpoint, label)) %}{% endfor %}
   {% set team_open = request.endpoint in team_links|map('first')|list %}
 
   <!-- Top navigation: a floating white bar -->

@@ -4,6 +4,7 @@ Run with ./run.sh and open http://127.0.0.1:5000
 All routes (pages) are in this file. Database helpers are in db.py.
 """
 import importlib
+import os
 import pkgutil
 import secrets
 import sqlite3
@@ -18,9 +19,11 @@ app = Flask(__name__)
 # Signs the session cookie (login + flash messages). A new random key at every start,
 # so nobody can fake a login cookie by knowing the key. Restart = everybody is logged out.
 app.secret_key = secrets.token_hex(32)
+# Real site: every page needs a login (features/access.py). For a class demo without login: DEMO_MODE=1 bash run.sh
+app.config["DEMO_MODE"] = os.environ.get("DEMO_MODE") == "1"
 
 TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
-          "task_dependencies", "password_resets", "audit_log"]
+          "task_dependencies", "password_resets", "account_archive", "audit_log"]
 
 # ---------- small helpers ----------
 
@@ -337,6 +340,10 @@ PLAN = [
      "token_hash, created_at, expires_at, used_at",
      "user_id FK to USERS; token_hash = SHA-256 of the link, required, UNIQUE, exactly 64 characters "
      "(the link itself is never saved); expires_at > created_at (30 minutes); used_at NULL = still usable"),
+    ("account_archive", "Archived clients and employees (the Admin can restore them)",
+     "kind, account_id, version, deleted_at, deleted_by, reason",
+     "PRIMARY KEY (kind, account_id); kind only client / employee; no FOREIGN KEY on purpose "
+     "(kind + account_id point to CLIENTS or USERS); TRIGGERS: the last active Admin always stays"),
     ("audit_log", "History: who did what and when (actions, errors, denied pages, bans)",
      "created_at, actor_role, actor_id, action, result, category, http_status, detail",
      "result: OK / Error / DB rejected / Login failed / Not found / Denied / Banned / Server error; "

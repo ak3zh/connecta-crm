@@ -8,8 +8,8 @@
   <section class="card">
     <h2 class="ok-text">Done and working</h2>
     <ul class="checks">
-      <li class="ok">✓ 10 tables with primary keys, foreign keys, CHECK and UNIQUE rules, 6 triggers (<code>connecta_crm.sql</code>, version 2.5)</li>
-      <li class="ok">✓ ERD that matches the tables and keys (updated: password_hash, AUDIT_LOG, ORDER_STATUS_HISTORY, PRODUCTS.barcode, TASK_DEPENDENCIES, PASSWORD_RESETS)</li>
+      <li class="ok">✓ 11 tables with primary keys, foreign keys, CHECK and UNIQUE rules, 10 triggers (<code>connecta_crm.sql</code>, version 2.6)</li>
+      <li class="ok">✓ ERD that matches the tables and keys (updated: password_hash, AUDIT_LOG, ORDER_STATUS_HISTORY, PRODUCTS.barcode, TASK_DEPENDENCIES, PASSWORD_RESETS, ACCOUNT_ARCHIVE)</li>
       <li class="ok">✓ Main action: create an order in one transaction (BEGIN / COMMIT / ROLLBACK)</li>
       <li class="ok">✓ The database rejects bad data (rule tests 1–3, DB check page)</li>
       <li class="ok">✓ SQL query for VIP orders and a business decision</li>
@@ -30,6 +30,8 @@
         (TRIGGERS: no skipping, no circles, reopen keeps the order) – <em>Assylbek</em></li>
       <li class="ok">✓ Clear rules for every column (NULL, UNIQUE, CHECK); a client with orders cannot be deleted – <em>Almas</em></li>
       <li class="ok">✓ Soft delete of clients with restore: the history stays, a trigger blocks new orders for a deleted client – <em>Almas</em></li>
+      <li class="ok">✓ Account archive for clients AND employees with a reason; an archived account is logged out at once;
+        the last active Admin is protected by a trigger; every page needs a login (demo mode only on request) – <em>Almas</em></li>
       <li class="ok">✓ DB check: 12 kinds of bad data (wrong phone, email, price 0, duplicates, hard delete …) are all rejected – <em>Almas</em></li>
       <li class="ok">✓ Audit log with sections, filters, sorting and a detail of every error (DB rejected, Login failed, 404 …) – <em>Almas, Dias</em></li>
       <li class="ok">✓ Warehouse: registration with a password hash, new products, receive a delivery – <em>Danil</em></li>

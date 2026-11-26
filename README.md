@@ -5,6 +5,9 @@
 2. Open http://127.0.0.1:5000 in the browser (not `localhost:5000` – on a Mac that is AirPlay).
 3. Stop with `Ctrl+C`. Checks: `.venv/bin/pip install pytest && .venv/bin/python -m pytest -q`
 
+Every page needs a login. For a class demo without login start it with `DEMO_MODE=1 bash run.sh`
+(Windows: `set DEMO_MODE=1` and then `run.bat`).
+
 Demo accounts (password for all: `demo1234`):
 `owner@example.kz` (Admin), `dana@example.kz` / `timur@example.kz` (Manager),
 `store@example.kz` (Warehouse), clients by phone `+77010000001` … `+77010000003`.
@@ -23,7 +26,7 @@ Log in as `owner@example.kz` → Audit and Bans (only the Admin) → Next steps 
 |---|---|---|
 | App, orders, status buttons, database file | `app.py`, `db.py`, `connecta_crm.sql` | Akezhan Bekov |
 | Login with passwords (hash) | `features/login.py` | Zhengilmes Aslanbek |
-| DB check: rules of every column, bad data tests, soft delete + restore; detailed audit log | `features/check.py`, `features/access.py` (audit) | Bekberdiuly Almas |
+| DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log | `features/check.py`, `features/access.py` | Bekberdiuly Almas |
 | Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
 | Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed); password reset by e-mail | `features/warehouse.py`, `features/products.py`, `features/password_reset.py` | Kozlov Danil |
 | Access by role, ban, client account (`/me`); audit only for the Admin, ban report, lock after 5 wrong passwords | `features/access.py`, `features/client.py`, `features/security.py` | Jamalov Dias |

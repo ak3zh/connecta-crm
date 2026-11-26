@@ -46,10 +46,11 @@ def reset_db():
 
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (the newest part is the password reset table, version 2.5)."""
+    (the newest parts: the password reset table 2.5 and the account archive 2.6)."""
     if os.path.exists(DB_PATH):
         conn = connect()
-        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'password_resets'").fetchone()[0] == 1
+        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name IN "
+                              "('password_resets', 'archive_cleanup_users')").fetchone()[0] == 2
         conn.close()
         if is_new:
             return

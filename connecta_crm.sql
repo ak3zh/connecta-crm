@@ -10,6 +10,7 @@
 -- Version 2.3: every product has a unique EAN-13 barcode (warehouse scan and search).
 -- Version 2.4: TASK_DEPENDENCIES – the order of tasks: a task can be done only after the tasks it waits for.
 -- Version 2.5: PASSWORD_RESETS – reset a forgotten password with a one-time link sent by e-mail.
+-- Version 2.6: ACCOUNT_ARCHIVE – the Admin archives and restores clients and employees (Almas).
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -105,6 +106,20 @@ CREATE TABLE password_resets (
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
+-- Account archive (Almas): the Admin archives a client or an employee and can restore him.
+-- The account cannot log in while archived; his orders, tasks and history stay.
+-- No FOREIGN KEY on purpose: kind + account_id point to CLIENTS (kind 'client') or USERS (kind 'employee').
+-- version changes on every archive / restore, so a session opened before is closed at once.
+CREATE TABLE account_archive (
+    kind        TEXT    NOT NULL CHECK (kind IN ('client', 'employee')),
+    account_id  INTEGER NOT NULL,
+    version     TEXT    NOT NULL,
+    deleted_at  TEXT,                            -- NULL = active again (restored); a date = archived
+    deleted_by  INTEGER,                         -- the Admin who archived it
+    reason      TEXT,
+    PRIMARY KEY (kind, account_id)
+);
+
 -- History of order statuses (Akezhan): one row when the order is created and one row per status change.
 CREATE TABLE order_status_history (
     history_id  INTEGER PRIMARY KEY,
@@ -146,6 +161,42 @@ CREATE TRIGGER no_new_task_for_deleted_client BEFORE INSERT ON tasks
 WHEN (SELECT deleted_at FROM clients WHERE client_id = NEW.client_id) IS NOT NULL
 BEGIN
     SELECT RAISE(ABORT, 'client is deleted (soft delete): restore the client first');
+END;
+
+-- Account archive (Almas): the last active Admin can never lose the Admin role or be deleted,
+-- and when a client or user row is deleted its archive row goes too.
+CREATE TRIGGER archive_keep_admin_role BEFORE UPDATE OF role ON users
+WHEN OLD.role = 'Admin' AND NEW.role <> 'Admin'
+ AND NOT EXISTS (SELECT 1 FROM account_archive
+                 WHERE kind = 'employee' AND account_id = OLD.user_id AND deleted_at IS NOT NULL)
+ AND NOT EXISTS (SELECT 1 FROM users u
+                 WHERE u.user_id <> OLD.user_id AND u.role = 'Admin' AND NOT EXISTS (
+                     SELECT 1 FROM account_archive
+                     WHERE kind = 'employee' AND account_id = u.user_id AND deleted_at IS NOT NULL))
+BEGIN
+    SELECT RAISE(ABORT, 'The last active Admin must remain active.');
+END;
+
+CREATE TRIGGER archive_keep_admin_account BEFORE DELETE ON users
+WHEN OLD.role = 'Admin'
+ AND NOT EXISTS (SELECT 1 FROM account_archive
+                 WHERE kind = 'employee' AND account_id = OLD.user_id AND deleted_at IS NOT NULL)
+ AND NOT EXISTS (SELECT 1 FROM users u
+                 WHERE u.user_id <> OLD.user_id AND u.role = 'Admin' AND NOT EXISTS (
+                     SELECT 1 FROM account_archive
+                     WHERE kind = 'employee' AND account_id = u.user_id AND deleted_at IS NOT NULL))
+BEGIN
+    SELECT RAISE(ABORT, 'The last active Admin must remain active.');
+END;
+
+CREATE TRIGGER archive_cleanup_clients AFTER DELETE ON clients
+BEGIN
+    DELETE FROM account_archive WHERE kind = 'client' AND account_id = OLD.client_id;
+END;
+
+CREATE TRIGGER archive_cleanup_users AFTER DELETE ON users
+BEGIN
+    DELETE FROM account_archive WHERE kind = 'employee' AND account_id = OLD.user_id;
 END;
 
 -- Order of tasks (Assylbek). The DATABASE keeps the order, so no page and no script can skip a step.
