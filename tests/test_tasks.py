@@ -1,4 +1,7 @@
-"""Checks for Tasks (Assylbek): new task, complete / reopen, search and filters by manager and status."""
+"""Checks for Tasks (Assylbek): new task, complete / reopen, search and filters by manager and status,
+the order of tasks (a task waits for another task; the database keeps the order)."""
+import pytest
+
 from conftest import count
 
 NEW_TASK = {"title": "Call Green Market", "client_id": "104", "user_id": "3",
@@ -45,7 +48,7 @@ def shown(client, url):
     """Task ids in the table of the page."""
     import re
     page = client.get(url).get_data(as_text=True)
-    return sorted(int(n) for n in re.findall(r"/tasks/(\d+)/(?:done|reopen)", page))
+    return sorted(int(n) for n in re.findall(r'<tr data-task="(\d+)"', page))
 
 
 def test_filter_by_status(client):
@@ -94,6 +97,93 @@ def test_filter_stays_after_an_action(client):
     assert shown(client, "/tasks?manager=2&status=Open") == []             # task 1 is Done now
     answer = client.post("/tasks/new", data=dict(NEW_TASK, q="green"))
     assert answer.location.endswith("/tasks?q=green")
+
+
+# ----- Order of tasks -----
+# Sample: task 1 Open, task 2 Done, task 3 Overdue. New tasks get the numbers 4, 5 ...
+
+def new_task_after(client, after, title="Next step"):
+    return client.post("/tasks/new", data=dict(NEW_TASK, title=title, after_task_id=str(after)), follow_redirects=True)
+
+
+def status(task_id):
+    return count("SELECT status FROM tasks WHERE task_id = ?", task_id)
+
+
+def test_task_waits_for_the_previous_one(client):
+    page = new_task_after(client, 1).get_data(as_text=True)                 # task 4 after task 1 (Open)
+    assert "Task 4 created" in page and "it waits for task 1" in page
+    assert "🔒 Locked" in page and "after #1 ⏳" in page and "then #4" in page
+    page = client.post("/tasks/4/done", follow_redirects=True).get_data(as_text=True)
+    assert "Task 4 is locked" in page and "First complete task #1" in page and status(4) == "Open"
+    client.post("/tasks/1/done")                                              # first the previous task ...
+    client.post("/tasks/4/done")                                              # ... then this one works
+    assert status(1) == "Done" and status(4) == "Done"
+
+
+def test_the_database_itself_keeps_the_order(client):
+    import sqlite3
+    import db
+    new_task_after(client, 3)                                                 # task 4 after task 3 (Overdue)
+    conn = db.connect()
+    with pytest.raises(sqlite3.IntegrityError, match="task order"):
+        conn.execute("UPDATE tasks SET status = 'Done' WHERE task_id = 4")    # around the page: still rejected
+    conn.close()
+
+
+def test_locked_tab_and_counts(client):
+    new_task_after(client, 3)
+    assert shown(client, "/tasks?status=Locked") == [4]
+    page = " ".join(client.get("/tasks").get_data(as_text=True).split())
+    assert 'Locked <span class="count">1</span>' in page
+    assert 'All <span class="count">4</span>' in page                       # a locked task is not counted twice
+
+
+@pytest.mark.parametrize("task_id, before_id, text", [
+    ("1", "4", "makes a circle"),                 # 4 waits for 1, so 1 cannot wait for 4
+    ("1", "1", "cannot wait for itself"),
+    ("4", "1", "already exists"),
+    ("4", "777", "does not exist"),
+    ("2", "3", "already Done, it cannot wait"),   # task 2 is Done, task 3 is not
+])
+def test_bad_links_are_rejected(client, task_id, before_id, text):
+    new_task_after(client, 1)
+    page = client.post("/tasks/link", data={"task_id": task_id, "depends_on_task_id": before_id},
+                       follow_redirects=True).get_data(as_text=True)
+    assert "Not linked" in page and text in page
+    assert count("SELECT COUNT(*) FROM task_dependencies") == 1
+
+
+def test_longer_circle_is_rejected(client):
+    new_task_after(client, 1)                                                 # 4 after 1
+    new_task_after(client, 4)                                                 # 5 after 4
+    page = client.post("/tasks/link", data={"task_id": "1", "depends_on_task_id": "5"},
+                       follow_redirects=True).get_data(as_text=True)          # 1 after 5: 1 -> 5 -> 4 -> 1
+    assert "makes a circle" in page and count("SELECT COUNT(*) FROM task_dependencies") == 2
+
+
+def test_link_and_unlink_existing_tasks(client):
+    page = client.post("/tasks/link", data={"task_id": "1", "depends_on_task_id": "3"},
+                       follow_redirects=True).get_data(as_text=True)
+    assert "Linked: task 1 can be done only after task 3" in page and shown(client, "/tasks?status=Locked") == [1]
+    client.post("/tasks/1/unlink/3")
+    assert count("SELECT COUNT(*) FROM task_dependencies") == 0 and shown(client, "/tasks?status=Locked") == []
+
+
+def test_reopen_keeps_the_order(client):
+    new_task_after(client, 2)                                                 # 4 after 2 (2 is Done)
+    client.post("/tasks/4/done")
+    page = client.post("/tasks/2/reopen", data={"user_id": "2"}, follow_redirects=True).get_data(as_text=True)
+    assert "not reopened" in page and "reopen that one first" in page and status(2) == "Done"
+    client.post("/tasks/4/reopen", data={"user_id": "2"})                    # the later task first ...
+    client.post("/tasks/2/reopen", data={"user_id": "2"})                    # ... then the earlier one
+    assert status(4) == "Open" and status(2) == "Open"
+
+
+def test_task_and_link_are_saved_together(client):
+    page = new_task_after(client, 777).get_data(as_text=True)                 # the task it waits for does not exist
+    assert "Task not saved" in page
+    assert count("SELECT COUNT(*) FROM tasks") == 3                           # ROLLBACK: no task without its link
 
 
 NEW_CLIENT = {"full_name": "Blue Bakery", "phone": "+77010000005", "company_name": "", "assigned_user_id": "3"}
