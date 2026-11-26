@@ -29,7 +29,7 @@ def test_client_sees_only_own_orders(client):
     assert ">5001<" in page and ">5004<" in page and ">5003<" not in page
     assert client.get("/orders/5004").status_code == 200
     assert client.get("/orders/5003").status_code == 403         # Sunny Cafe's order
-    assert client.get("/").location.endswith("/my/orders")       # home page -> my orders
+    assert client.get("/").location.endswith(("/me", "/my/orders"))   # home page -> his account (or my orders)
     for url in ["/tables", "/database", "/sql", "/orders/new"]:
         assert client.get(url).status_code == 403, url
 
@@ -111,3 +111,39 @@ def test_audit_page_filters_and_sort(client):
     # a value that is not in our lists is ignored (no SQL from the address)
     page = client.get("/audit?category=x';DROP TABLE users;--&sort=bad").get_data(as_text=True)
     assert "DROP" not in page.split("SQL used")[1] and count("SELECT COUNT(*) FROM users") == 4
+
+
+def menu(page):
+    """The links of the top menu only."""
+    return page.split('id="nav-links"')[1].split("nav-right")[0]
+
+
+def test_menu_shows_only_pages_you_may_open(client):
+    log_in(client, "client", 101, "Aru Flowers", "Client")
+    links = menu(client.get("/my/orders").get_data(as_text=True))
+    assert "My orders" in links
+    assert "Reset demo data" not in client.get("/my/orders").get_data(as_text=True)   # closed for a client too
+    for hidden in ["/tables", "/sql", "/orders/new", "/database", "/tests", "/next", "/audit", "/check", "/tasks"]:
+        assert f'href="{hidden}"' not in links, hidden
+
+    log_in(client, "user", 2, "Dana Manager", "Manager")
+    links = menu(client.get("/").get_data(as_text=True))
+    assert 'href="/orders/new"' in links and 'href="/tasks"' in links
+    for hidden in ['href="/tables"', 'href="/sql"', 'href="/audit"', 'href="/warehouse/"']:
+        assert hidden not in links, hidden
+    assert client.get("/warehouse/").status_code == 403              # the rule, not only the menu
+
+    log_in(client, "user", 4, "Erlan Storekeeper", "Warehouse")
+    links = menu(client.get("/warehouse/").get_data(as_text=True))
+    assert 'href="/warehouse/"' in links and 'href="/orders"' not in links and 'href="/"' not in links
+
+    log_in(client, "user", 1, "Aida Owner", "Admin")
+    links = menu(client.get("/").get_data(as_text=True))
+    for shown in ['href="/tables"', 'href="/sql"', 'href="/audit"', 'href="/warehouse/"']:
+        assert shown in links, shown
+
+
+def test_client_sees_tracking_but_no_status_buttons(client):
+    log_in(client, "client", 101, "Aru Flowers", "Client")
+    page = client.get("/orders/5001").get_data(as_text=True)
+    assert 'class="steps' in page and 'name="status"' not in page and "Change status" not in page
