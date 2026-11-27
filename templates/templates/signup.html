@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Create an account{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>Create a client account</h1>
+<p class="muted">After you sign up we send a link to your e-mail. Open it to confirm the e-mail – then you can log in.</p>
+<div class="two-cols">
+  <form class="card" method="post" action="{{ url_for('accounts.signup') }}">
+    {% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
+    <label>Your name <input name="full_name" value="{{ form.full_name }}" required></label>
+    <label>E-mail <input type="email" name="email" value="{{ form.email }}" placeholder="name@company.kz" autocomplete="email" required></label>
+    <label>Phone <input name="phone" value="{{ form.phone }}" placeholder="+77010000001" autocomplete="tel" required></label>
+    <label>Company (optional) <input name="company_name" value="{{ form.company_name }}"></label>
+    <label>Password <input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+    <label>The same password again <input type="password" name="password2" autocomplete="new-password" required></label>
+    <div class="buttons"><button class="btn">Create my account</button>
+      <a href="{{ url_for('login.login_page') }}">I already have an account</a></div>
+  </form>
+  <section class="card">
+    <h2>What happens</h2>
+    <ul class="checks">
+      <li>One row in <code>CLIENTS</code>: the e-mail and the phone are <strong>UNIQUE</strong>, the password is saved only as a hash.</li>
+      <li>A one-time link goes to your e-mail; <code>ACCOUNT_TOKENS</code> keeps only its <strong>SHA-256 hash</strong>.</li>
+      <li>Until you open the link, <code>email_confirmed_at</code> is NULL and the login says “confirm your e-mail first”.</li>
+      <li>A manager is chosen for you automatically (the one with the fewest clients).</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}
