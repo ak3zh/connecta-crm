@@ -3,7 +3,7 @@ Sample (all October 2026): Dana Manager 3 orders = 191,500; Timur Manager 1 orde
 from datetime import date
 
 import db
-from conftest import count
+from conftest import count, sqlite_only
 
 
 def log_in(client, kind, id_, name, role):
@@ -68,8 +68,9 @@ def test_top_products_and_vip_client(client):
     assert "Nurlan Auto" in clients and "VIP" in clients                  # 126,000 >= 100,000
 
 
+@sqlite_only
 def test_indexes_and_query_plans(client):
-    assert count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'") == 11
+    assert count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'") == 12
     conn = db.connect()
     with_index = " ".join(r["detail"] for r in conn.execute(
         "EXPLAIN QUERY PLAN SELECT * FROM orders WHERE client_id = 101"))

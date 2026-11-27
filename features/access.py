@@ -331,7 +331,7 @@ def my_orders():
        COALESCE(SUM(oi.quantity), 0) AS quantity
 FROM orders o JOIN clients c ON o.client_id = c.client_id
 LEFT JOIN order_items oi ON oi.order_id = o.order_id
-WHERE {column} = ? GROUP BY o.order_id ORDER BY o.order_id DESC;"""
+WHERE {column} = ? GROUP BY o.order_id, c.full_name ORDER BY o.order_id DESC;"""
     conn = db.connect()
     rows = conn.execute(sql, (login["id"],)).fetchall()
     conn.close()

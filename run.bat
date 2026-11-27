@@ -14,6 +14,9 @@ if not exist .venv (
 rem 2. Install Flask only if it is missing
 .venv\Scripts\python -c "import flask" 2>nul || .venv\Scripts\pip install -r requirements.txt
 
+rem 2b. PostgreSQL driver - only when .env has DATABASE_URL (the cloud database)
+findstr /b "DATABASE_URL=" .env >nul 2>nul && (.venv\Scripts\python -c "import psycopg" 2>nul || .venv\Scripts\pip install "psycopg[binary]")
+
 rem 3. Build connecta.db from connecta_crm.sql if it does not exist
 if not exist connecta.db .venv\Scripts\python -c "import db; db.reset_db()"
 

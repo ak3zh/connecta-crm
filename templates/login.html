@@ -9,11 +9,16 @@
 <div class="two-cols">
   <form method="post" action="{{ url_for('login.staff_login') }}" class="card">
     <h2>Administration (staff)</h2>
+    {# The real site does not show the list of staff e-mails to everybody: only the class demo (DEMO_MODE=1) does #}
+    {% if config.DEMO_MODE %}
     <label>Email (from USERS)
       <select name="email">
         {% for u in users %}<option value="{{ u.email }}">{{ u.email }} – {{ u.full_name }} ({{ u.role }})</option>{% endfor %}
       </select>
     </label>
+    {% else %}
+    <label>Email (from USERS) <input type="email" name="email" placeholder="dana@example.kz" autocomplete="username" required></label>
+    {% endif %}
     <label>Password <input type="password" name="password" autocomplete="current-password"></label>
     <div class="buttons"><button class="btn">Log in as staff</button>
       {# The link is there only when the password reset file (features/password_reset.py) is there #}
@@ -22,10 +27,12 @@
 
   <form method="post" action="{{ url_for('login.client_login') }}" class="card">
     <h2>Client</h2>
-    <label>Phone (from CLIENTS) <input name="phone" placeholder="+77010000001"></label>
+    <label>Phone or e-mail (from CLIENTS) <input name="phone" placeholder="+77010000001" autocomplete="username"></label>
     <label>Password <input type="password" name="password" autocomplete="current-password"></label>
-    <div class="buttons"><button class="btn">Log in as client</button></div>
-    <p class="muted">The phone is UNIQUE, so it finds exactly one client.</p>
+    <div class="buttons"><button class="btn">Log in as client</button>
+      {% if client_forgot_link is defined %}<a href="{{ client_forgot_link }}">Forgot password?</a>{% endif %}
+      {% if signup_link is defined %}<a href="{{ signup_link }}">Create an account</a>{% endif %}</div>
+    <p class="muted">The phone and the e-mail are UNIQUE, so they find exactly one client.</p>
   </form>
 </div>
 

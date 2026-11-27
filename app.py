@@ -23,7 +23,7 @@ app.secret_key = secrets.token_hex(32)
 app.config["DEMO_MODE"] = os.environ.get("DEMO_MODE") == "1"
 
 TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
-          "task_dependencies", "password_resets", "account_archive", "audit_log"]
+          "task_dependencies", "password_resets", "account_tokens", "account_archive", "audit_log"]
 
 # ---------- small helpers ----------
 

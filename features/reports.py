@@ -40,8 +40,20 @@ PLAN_EXAMPLES = [
 
 
 def plan(conn, sql):
-    """The plan of the database in words, e.g. 'SEARCH orders USING INDEX idx_orders_client (client_id=?)'."""
-    return "; ".join(row["detail"] for row in conn.execute("EXPLAIN QUERY PLAN " + sql))
+    """The plan of the database in words, e.g. 'SEARCH orders USING INDEX idx_orders_client (client_id=?)'.
+    PostgreSQL (DATABASE_URL set): EXPLAIN gives 'Index Scan using idx_orders_client on orders' or 'Seq Scan on orders'.
+    With 4 sample rows PostgreSQL would read the table anyway, so "with the index" turns the full read off
+    (enable_seqscan) and "without" turns the indexes off – the same question as NOT INDEXED in SQLite."""
+    if not getattr(conn, "is_postgres", False):
+        return "; ".join(row["detail"] for row in conn.execute("EXPLAIN QUERY PLAN " + sql))
+    no_index = "NOT INDEXED" in sql
+    switches = ("enable_indexscan", "enable_bitmapscan", "enable_indexonlyscan") if no_index else ("enable_seqscan",)
+    conn.execute("BEGIN")
+    for switch in switches:
+        conn.execute(f"SET LOCAL {switch} = off")
+    lines = [row[0].strip() for row in conn.execute("EXPLAIN (COSTS OFF) " + sql.replace(" NOT INDEXED", ""))]
+    conn.execute("ROLLBACK")
+    return "; ".join(line.removeprefix("-> ").strip() for line in lines if not line.startswith("Filter"))
 
 
 def period():

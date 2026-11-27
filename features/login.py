@@ -49,8 +49,11 @@ def staff_login():
 def client_login():
     conn = db.connect()
     # a deleted client (soft delete, deleted_at is not NULL) cannot log in
-    client = conn.execute("SELECT client_id, full_name, password_hash FROM clients WHERE phone = ? AND deleted_at IS NULL",
-                          (request.form.get("phone", "").strip(),)).fetchone()
+    # the client types his phone or (since Database 2.8) his e-mail
+    typed = request.form.get("phone", "").strip()
+    client = conn.execute("SELECT client_id, full_name, password_hash FROM clients "
+                          "WHERE (phone = ? OR lower(email) = ?) AND deleted_at IS NULL",
+                          (typed.replace(" ", ""), typed.lower())).fetchone()
     conn.close()
     if client is not None and client["password_hash"] is None:
         flash("This client has no online account yet (password_hash is NULL).", "error")

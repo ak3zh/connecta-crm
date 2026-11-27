@@ -15,6 +15,12 @@ if ! .venv/bin/python -c "import flask" 2>/dev/null; then
   .venv/bin/pip install -r requirements.txt
 fi
 
+# 2b. PostgreSQL driver – only needed when .env has DATABASE_URL (the cloud database)
+if grep -qs "^DATABASE_URL=" .env && ! .venv/bin/python -c "import psycopg" 2>/dev/null; then
+  echo "Installing the PostgreSQL driver ..."
+  .venv/bin/pip install "psycopg[binary]"
+fi
+
 # 3. Build connecta.db from connecta_crm.sql if it does not exist
 if [ ! -f connecta.db ]; then
   echo "Creating connecta.db from connecta_crm.sql ..."

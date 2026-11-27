@@ -12,6 +12,8 @@
 -- Version 2.5: PASSWORD_RESETS – reset a forgotten password with a one-time link sent by e-mail.
 -- Version 2.6: ACCOUNT_ARCHIVE – the Admin archives and restores clients and employees (Almas).
 -- Version 2.7: VIEWS for the sales report and INDEXES on the foreign keys (Akezhan).
+-- Version 2.8: e-mail confirmation (Dias): CLIENTS.email, email_confirmed_at, ACCOUNT_TOKENS.
+--              The same database for PostgreSQL: connecta_crm_pg.sql.
 -- Demo password for every sample account: demo1234
 
 CREATE TABLE users (
@@ -19,7 +21,8 @@ CREATE TABLE users (
     full_name    VARCHAR(100) NOT NULL,
     email        VARCHAR(100) NOT NULL UNIQUE CHECK (email LIKE '_%@_%._%'),
     role         VARCHAR(20)  NOT NULL CHECK (role IN ('Admin', 'Manager', 'Warehouse', 'User')),
-    password_hash VARCHAR(200) NOT NULL         -- never the password itself
+    password_hash VARCHAR(200) NOT NULL,        -- never the password itself
+    email_confirmed_at TIMESTAMP                -- NULL = the e-mail is not confirmed yet
 );
 
 CREATE TABLE clients (
@@ -32,6 +35,8 @@ CREATE TABLE clients (
     created_at        DATE         NOT NULL,
     password_hash     VARCHAR(200),               -- NULL = the client has no online account yet
     deleted_at        TIMESTAMP,                  -- soft delete: NULL = active; a date = deleted (can be restored)
+    email             VARCHAR(100) UNIQUE CHECK (email LIKE '_%@_%._%'),   -- NULL = no e-mail (log in by phone)
+    email_confirmed_at TIMESTAMP,                 -- NULL = not confirmed: a client who signed up online cannot log in yet
     FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
@@ -105,6 +110,22 @@ CREATE TABLE password_resets (
     CHECK (expires_at > created_at),
     CHECK (used_at IS NULL OR used_at >= created_at),
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT
+);
+
+-- E-mail confirmation and client password reset (Dias): a one-time link sent by e-mail.
+-- Like password_resets, only the SHA-256 hash of the link is saved. purpose 'confirm' = confirm the e-mail
+-- of a new account (sign-up of a client, invitation of an employee); 'reset' = a client forgot the password.
+CREATE TABLE account_tokens (
+    token_id    INTEGER PRIMARY KEY,
+    purpose     VARCHAR(10)  NOT NULL CHECK (purpose IN ('confirm', 'reset')),
+    kind        VARCHAR(10)  NOT NULL CHECK (kind IN ('user', 'client')),
+    account_id  INTEGER      NOT NULL,          -- users.user_id or clients.client_id (see kind)
+    email       VARCHAR(100) NOT NULL,          -- the address the link was sent to
+    token_hash  VARCHAR(64)  NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    created_at  TIMESTAMP    NOT NULL,
+    expires_at  TIMESTAMP    NOT NULL,
+    used_at     TIMESTAMP,                       -- NULL = can still be used
+    CHECK (expires_at > created_at)
 );
 
 -- Account archive (Almas): the Admin archives a client or an employee and can restore him.
@@ -254,6 +275,7 @@ CREATE INDEX idx_history_order         ON order_status_history(order_id);
 CREATE INDEX idx_task_waits_for        ON task_dependencies(depends_on_task_id);
 CREATE INDEX idx_password_resets_user  ON password_resets(user_id);
 CREATE INDEX idx_clients_manager       ON clients(assigned_user_id);
+CREATE INDEX idx_account_tokens_account ON account_tokens(kind, account_id);
 
 -- ---------- Views for the sales report (Akezhan) ----------
 -- A VIEW is a saved SELECT: it keeps no copy of the data, so it is always up to date.
@@ -284,7 +306,7 @@ WHERE o.status <> 'Cancelled'
 GROUP BY c.client_id, c.full_name, c.company_name, month;
 
 -- Sample data
-INSERT INTO users VALUES
+INSERT INTO users (user_id, full_name, email, role, password_hash) VALUES
  (1, 'Aida Owner',     'owner@example.kz',   'Admin',
   'scrypt:32768:8:1$pDFqFMj6xRDq4SLy$4d9a61f2954c6e2b21c41a70c7152b21b2173498adb774be1fae2c9df04e1fb267c44556611e40bfbf2cd1f5302931084951beffdb452eaccc1c51118279807c'),
  (2, 'Dana Manager',   'dana@example.kz',    'Manager',
@@ -294,15 +316,19 @@ INSERT INTO users VALUES
  (4, 'Erlan Storekeeper', 'store@example.kz', 'Warehouse',
   'scrypt:32768:8:1$7URLZGOzV5AIYE2W$0cfcbbb5078f02c5b6fb66364fae290405d548b5a2d4c696aed9a9e747899a04b55e906a960ad205a55311f57cd808d5f8090ca70d99f3691d370bbfaa1cff43');
 
-INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at, password_hash) VALUES
+INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at, password_hash, email) VALUES
  (101, 'Aru Flowers',       '+77010000001', 'Aru Flowers LLP',  2, '2026-09-01',
-  'scrypt:32768:8:1$SD7rn0n3Vx9kB2rj$fd41e74ab185433f6e32369ac9aad9a7516cc1431a8a7e895be051ec6b4fb73a611742e4052a025d8b6ede399009074b22f8ac30791de3a46da6962005f7bffb'),
+  'scrypt:32768:8:1$SD7rn0n3Vx9kB2rj$fd41e74ab185433f6e32369ac9aad9a7516cc1431a8a7e895be051ec6b4fb73a611742e4052a025d8b6ede399009074b22f8ac30791de3a46da6962005f7bffb', 'aru@example.kz'),
  (102, 'Nurlan Auto',       '+77010000002', 'Nurlan Auto Service', 2, '2026-09-05',
-  'scrypt:32768:8:1$Ym9443mtOZCQC5BX$ffbc72c6f8d1fc698b2ee3e958719c945dbf76b829d30f9533d619c828a681851bddf622355e03499b799df29e4d13f69b4cd806bd8c19332fdab22d6c7e33a3'),
+  'scrypt:32768:8:1$Ym9443mtOZCQC5BX$ffbc72c6f8d1fc698b2ee3e958719c945dbf76b829d30f9533d619c828a681851bddf622355e03499b799df29e4d13f69b4cd806bd8c19332fdab22d6c7e33a3', 'nurlan@example.kz'),
  (103, 'Sunny Cafe',        '+77010000003', 'Sunny Cafe',       3, '2026-09-10',
-  'scrypt:32768:8:1$zvzKc5uOyXiuImLi$c0888d243e07046c2cee55dbe6bc7b7b054c85ef48232561804747bd9b5e4309d53760c953050d47706e43d23983dca4cd645b2665415590bff5123846361fa6'),
+  'scrypt:32768:8:1$zvzKc5uOyXiuImLi$c0888d243e07046c2cee55dbe6bc7b7b054c85ef48232561804747bd9b5e4309d53760c953050d47706e43d23983dca4cd645b2665415590bff5123846361fa6', 'sunny@example.kz'),
  (104, 'Green Market',      '+77010000004', NULL,               3, '2026-09-20',
-  NULL);   -- Green Market has no online account
+  NULL, NULL);   -- Green Market has no online account
+
+-- The sample accounts were made by the Admin, so their e-mails count as confirmed
+UPDATE users SET email_confirmed_at = '2026-09-01 09:00';
+UPDATE clients SET email_confirmed_at = created_at || ' 09:00' WHERE email IS NOT NULL;
 
 INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) VALUES
  (1, 'Roses (pack of 25)',   12500, 40, '4870123000012'),

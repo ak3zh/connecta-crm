@@ -10,3 +10,8 @@ connecta.db
 
 # Demo e-mails (password reset links) – written here when no mail server is set
 outbox/
+
+# Local settings with passwords (DATABASE_URL, SMTP_PASSWORD): never in git
+.env
+# Backups of the database (personal data of clients): not in git
+backups/

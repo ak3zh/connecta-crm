@@ -6,6 +6,11 @@ reset_db()         - delete connecta.db and rebuild it from connecta_crm.sql
 add_history(), change_order_status() - order status rules used by app.py and by features
 create_order()                     - save a new order in ONE transaction (New order page, Repeat order)
 ean13_ok(), new_barcode()           - EAN-13 barcodes of products
+
+Two databases, the same pages:
+  - no DATABASE_URL            -> SQLite, the file connecta.db (class demo, tests, no internet needed);
+  - DATABASE_URL=postgresql://... (in the file .env or in the environment) -> a real PostgreSQL server
+    (Neon / Supabase), built from connecta_crm_pg.sql. db_pg.py (Dias) makes the sqlite3 code work there.
 """
 import os
 import sqlite3
@@ -15,10 +20,44 @@ from urllib.parse import quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 SQL_FILE = os.path.join(HERE, "connecta_crm.sql")   # source of truth: schema + sample data
 DB_PATH = os.path.join(HERE, "connecta.db")         # tests change this to a temp file
+PG_SQL_FILE = os.path.join(HERE, "connecta_crm_pg.sql")
+ENV_FILE = os.path.join(HERE, ".env")              # local settings with passwords: NOT in git (.gitignore)
+
+
+def load_env(path=ENV_FILE):
+    """Read KEY=VALUE lines of .env into the environment (a value already set in the environment wins)."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+load_env()
+DATABASE_URL = os.environ.get("DATABASE_URL") or None   # tests set it to None (SQLite) or TEST_DATABASE_URL
+
+
+def using_postgres():
+    return bool(DATABASE_URL and DATABASE_URL.startswith(("postgres://", "postgresql://")))
+
+
+def database_name():
+    """For the pages: which database is used, without the password."""
+    if not using_postgres():
+        return "SQLite (connecta.db)"
+    from urllib.parse import urlsplit
+    parts = urlsplit(DATABASE_URL)
+    return f"PostgreSQL ({parts.hostname}/{parts.path.lstrip('/')})"
 
 
 def connect():
     """Open the database. isolation_level=None means WE write BEGIN / COMMIT / ROLLBACK."""
+    if using_postgres():
+        import db_pg
+        return db_pg.Connection(DATABASE_URL)
     conn = sqlite3.connect(DB_PATH, isolation_level=None)
     conn.row_factory = sqlite3.Row                   # rows can be read like dicts: row["phone"]
     conn.execute("PRAGMA foreign_keys = ON;")        # SQLite has foreign keys OFF by default
@@ -27,6 +66,9 @@ def connect():
 
 def connect_readonly():
     """Open the database in read-only mode (file:connecta.db?mode=ro). Any write fails."""
+    if using_postgres():
+        import db_pg
+        return db_pg.Connection(DATABASE_URL, readonly=True)
     uri = "file:" + quote(DB_PATH) + "?mode=ro"     # quote() makes spaces in the path safe
     conn = sqlite3.connect(uri, uri=True)
     conn.row_factory = sqlite3.Row
@@ -36,6 +78,10 @@ def connect_readonly():
 
 def reset_db():
     """Rebuild connecta.db from connecta_crm.sql (all demo changes are lost)."""
+    if using_postgres():
+        import db_pg
+        db_pg.reset(DATABASE_URL, PG_SQL_FILE)
+        return
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     with open(SQL_FILE, encoding="utf-8") as f:
@@ -45,13 +91,21 @@ def reset_db():
     conn.close()
 
 
+NEWEST = ("password_resets", "archive_cleanup_users", "v_client_sales", "account_tokens")
+
+
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (the newest parts: password resets 2.5, the account archive 2.6, the report views 2.7)."""
+    (the newest parts: password resets 2.5, the account archive 2.6, the report views 2.7, e-mail confirmation 2.8)."""
+    if using_postgres():
+        import db_pg
+        if not db_pg.is_current(DATABASE_URL, NEWEST):
+            reset_db()
+        return
     if os.path.exists(DB_PATH):
         conn = connect()
-        is_new = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE name IN "
-                              "('password_resets', 'archive_cleanup_users', 'v_client_sales')").fetchone()[0] == 3
+        is_new = conn.execute(f"SELECT COUNT(*) FROM sqlite_master WHERE name IN ({', '.join('?' * len(NEWEST))})",
+                              NEWEST).fetchone()[0] == len(NEWEST)
         conn.close()
         if is_new:
             return
