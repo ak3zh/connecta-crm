@@ -220,7 +220,7 @@ def result_of(response, category, message):
         return "OK"
     if category == "Login":
         return "Login failed"
-    if re.search(r"(?:CHECK|UNIQUE|FOREIGN KEY|NOT NULL) constraint failed", message, re.I):
+    if re.search(r"\b(?:CHECK|UNIQUE|FOREIGN KEY|NOT NULL) constraint failed\b", message, re.I):
         return "DB rejected"
     return "Error"
 
