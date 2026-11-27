@@ -8,35 +8,32 @@ def log_in(client, kind, id_, name, role):
         session["login"] = {"kind": kind, "id": id_, "name": name, "role": role}
 
 
-def test_not_logged_in_and_removed_pages(client):
-    for path in ["/orders", "/orders/5003"]:
-        assert client.get(path).status_code == 200
-    assert client.get("/clients").status_code == 403
+def test_demo_mode_guest_sees_pages_but_not_admin_ones(client):
+    # The tests run in demo mode (conftest.py): a guest may open the normal pages ...
+    for path in ["/orders", "/orders/5003", "/tables", "/database", "/sql"]:
+        assert client.get(path).status_code == 200, path
+    # ... but the database check and the account archive are only for the Admin
     assert client.get("/check").status_code == 403
-    for path in ["/tables", "/database", "/sql", "/tests", "/next", "/reset"]:
-        assert client.get(path).status_code == 404
-        assert client.post(path).status_code == 404
+    assert client.get("/check/accounts").status_code == 403
 
 
-def test_anonymous_requests_require_login_outside_demo_mode(client):
+def test_anonymous_requests_require_login_outside_demo_mode(client, monkeypatch):
     from app import app as crm_app
-    crm_app.config["DEMO_MODE"] = False
-    for path in ["/", "/orders", "/orders/new", "/clients", "/clients/new", "/tasks", "/users"]:
+    monkeypatch.setitem(crm_app.config, "DEMO_MODE", False)         # the real site: a login is needed
+    for path in ["/", "/orders", "/orders/new", "/clients/new", "/tasks", "/tables", "/sql", "/check"]:
         response = client.get(path)
         assert response.status_code == 302 and response.location.endswith("/login"), path
-    assert client.get("/login").status_code == 200
-    assert client.get("/warehouse/login").status_code == 200
-    assert client.get("/warehouse/register").status_code == 404
+    for path in ["/login", "/warehouse/login", "/warehouse/register"]:
+        assert client.get(path).status_code == 200, path            # the ways to get in stay open
 
 
-def test_manager_can_view_clients_but_cannot_manage_them(client):
+def test_manager_cannot_manage_accounts(client):
     log_in(client, "user", 3, "Timur Manager", "Manager")
-    assert client.get("/clients").status_code == 200
-    assert "Aru Flowers" in client.get("/clients?q=Aru").get_data(as_text=True)
     assert client.post("/clients/101/delete").status_code == 403
     assert client.post("/clients/101/restore").status_code == 403
+    assert client.get("/check/accounts").status_code == 403
     assert client.get("/warehouse/").status_code == 403
-    assert client.get("/orders").status_code == 200
+    assert client.get("/orders").status_code == 200                 # a manager sees and updates every order
 
 
 def test_client_and_warehouse_roles_remain_restricted(client):
@@ -50,13 +47,11 @@ def test_client_and_warehouse_roles_remain_restricted(client):
     assert client.get("/orders/new").status_code == 403
 
 
-def test_admin_menu_contains_clients_and_database_check(client):
+def test_admin_menu_contains_database_check_and_archive(client):
     log_in(client, "user", 1, "Aida Owner", "Admin")
     page = client.get("/").get_data(as_text=True)
-    assert 'href="/clients"' in page
-    assert 'href="/check"' in page
-    for path in ["/tables", "/database", "/sql", "/tests", "/next", "/reset"]:
-        assert f'href="{path}"' not in page
+    assert 'href="/check"' in page and 'href="/audit"' in page
+    assert 'href="/check/accounts"' in client.get("/check").get_data(as_text=True)   # Account archive button
 
 
 def test_client_with_too_many_requests_is_banned(client, monkeypatch):
@@ -81,14 +76,14 @@ def row(sql, *params):
 def test_audit_sections_results_and_detail(client):
     client.post("/login/staff", data={"email": "dana@example.kz", "password": "wrong"})          # wrong password
     client.post("/orders/new", data={"client_id": "104", "user_id": "3", "order_date": "2026-11-17",
-                                     "product_id": "2", "quantity": "10"})  # stock 8
+                                     "delivery_date": "2026-11-18", "product_id": "2", "quantity": "10"})  # stock 8
     client.get("/orders/9999")                                                                  # does not exist
 
     login = row("SELECT * FROM audit_log WHERE action = 'POST /login/staff'")
     assert login["category"] == "Login" and login["result"] == "Login failed" and login["http_status"] == 302
-    assert login["detail"] == "Wrong email or password"
+    assert login["detail"] == "Wrong login or password."
     order = row("SELECT * FROM audit_log WHERE action = 'POST /orders/new'")
-    assert order["category"] == "Orders" and order["result"] == "Error" and "not enough stock" in order["detail"]
+    assert order["category"] == "Orders" and order["result"] == "DB rejected" and "not enough products" in order["detail"]
     missing = row("SELECT * FROM audit_log WHERE action = 'GET /orders/9999'")
     assert missing["result"] == "Not found" and missing["http_status"] == 404
 

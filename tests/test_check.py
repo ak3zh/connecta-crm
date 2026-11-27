@@ -202,5 +202,5 @@ def test_if_audit_write_fails_the_account_change_is_rolled_back(client):
     with pytest.raises(sqlite3.IntegrityError, match="audit unavailable"):
         client.post(url, data=data)
     assert deleted(101) == 0
-    assert count("SELECT COUNT(*) FROM sqlite_master WHERE name = 'account_archive'") == 0
+    assert count("SELECT COUNT(*) FROM account_archive WHERE account_id = 101") == 0       # ROLLBACK: no archive row
     assert count("SELECT COUNT(*) FROM audit_log WHERE action = 'Archive client #101'") == 0
