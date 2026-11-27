@@ -34,6 +34,13 @@ import db
 
 bp = Blueprint("password_reset", __name__)
 
+# A person who forgot the password is NOT logged in: these pages must open without a login
+try:
+    from features import access
+    access.ALWAYS_OPEN.update({"password_reset.forgot", "password_reset.reset"})
+except ImportError:
+    pass
+
 LINK_MINUTES = 30                        # the link works 30 minutes
 MAX_LINKS, LINK_WINDOW_MINUTES = 3, 15   # at most 3 links per account in 15 minutes
 MIN_PASSWORD = 8
