@@ -16,6 +16,19 @@
   <p class="muted small">🇰🇿 Prices in tenge (₸) · phones +7 · made by 6 students of KBTU</p>
 </section>
 
+{# User flow (features/flow.py, Assylbek): the first steps of a new business #}
+{% if getting_started is defined %}{% set start_items = getting_started() %}{% if start_items %}
+<section class="card">
+  <h2>Getting started{% if session.login and session.login.business %} in {{ session.login.business }}{% endif %}</h2>
+  <ul class="checklist">
+    {% for item in start_items %}
+      <li class="{{ 'done' if item.done }}"><span class="tick">{{ '✓' if item.done else loop.index }}</span>{{ item.label }}
+        {% if item.url and (can_open is not defined or can_open(item.endpoint)) %}<a class="btn btn-small" href="{{ item.url }}">Do it</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}{% endif %}
+
 <div class="counters">
   {% for label, value in counts.items() %}
     {# data-count: the number counts up from 0 when the page opens (static/app.js) #}

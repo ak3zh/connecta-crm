@@ -1,9 +1,28 @@
 {# Shown on the right side of the top menu (included from base.html) #}
 <div class="user-box">
   {% if session.login %}
+    {# Several businesses (features/business.py, Almas): choose the business you work in now #}
+    {% if my_businesses is defined and my_businesses|length > 1 %}
+      <form method="post" action="{{ url_for('business.switch') }}" class="biz-switch" data-tip="The business you work in now">
+        <select name="business_id" aria-label="Business" onchange="this.form.submit()">
+          {% for b in my_businesses %}<option value="{{ b.business_id }}" {{ 'selected' if b.business_id == current_business_id }}>{{ b.name }}{% if b.role %} · {{ b.role }}{% endif %}</option>{% endfor %}
+        </select>
+        <noscript><button class="btn btn-small">Switch</button></noscript>
+      </form>
+    {% elif session.login.business %}
+      <span class="muted small">{{ session.login.business }}</span>
+    {% endif %}
     <span><strong>{{ session.login.name }}</strong> · {{ session.login.role }}</span>
+    {% if change_password_link is defined %}<a class="small" href="{{ change_password_link }}" data-tip="Change my password">🔑</a>{% endif %}
     <form method="post" action="{{ url_for('login.logout') }}"><button class="btn btn-small btn-outline">Log out</button></form>
   {% else %}
+    {% if my_businesses is defined and my_businesses|length > 1 %}
+      <form method="post" action="{{ url_for('business.switch') }}" class="biz-switch">
+        <select name="business_id" aria-label="Business" onchange="this.form.submit()">
+          {% for b in my_businesses %}<option value="{{ b.business_id }}" {{ 'selected' if b.business_id == current_business_id }}>{{ b.name }}</option>{% endfor %}
+        </select>
+      </form>
+    {% endif %}
     <a class="btn btn-small" href="{{ url_for('login.login_page') }}">Log in</a>
   {% endif %}
 </div>

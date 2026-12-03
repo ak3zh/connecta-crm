@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_ui.html" import avatar, whatsapp, steps %}
+{% from "_ui.html" import avatar, whatsapp, steps, icon %}
 {% block title %}Order {{ order.order_id }}{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('orders') }}">← All orders</a></p>
+<p class="crumbs"><a href="{{ url_for('orders') }}">← All orders</a>
+  {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %} · <a href="{{ client_card_url(order.client_id) }}">{{ order.client }} (client card)</a>{% endif %}</p>
 <h1>Order {{ order.order_id }} <span class="status status-{{ order.status }}">{{ order.status }}</span></h1>
 
 {# Order tracking: the date of every step comes from ORDER_STATUS_HISTORY #}
@@ -42,6 +43,25 @@
     {# "Repeat this order" comes from features/reorder.py (Aslanbek); without that file there is no button #}
     {% if repeat_order_url is defined and (can_open is not defined or can_open('reorder.preview')) %}
       <p><a class="btn btn-outline" href="{{ repeat_order_url(order.order_id) }}">↻ Repeat this order</a></p>
+    {% endif %}
+
+    {# Invoice / delivery note: features/invoice.py (Aslanbek) – a Word file or a text file, made from this order #}
+    {% if invoice_url is defined and (can_open is not defined or can_open('invoice.docx')) %}
+      <h3>Invoice (delivery note)</h3>
+      <p class="buttons">
+        <a class="btn" href="{{ invoice_url(order.order_id, 'docx') }}">{{ icon('file', 16) }} Download for Word (.docx)</a>
+        <a class="btn btn-outline" href="{{ invoice_url(order.order_id, 'txt') }}">{{ icon('file', 16) }} Text file (.txt)</a>
+      </p>
+    {% endif %}
+
+    {# What next? (features/flow.py, Assylbek) – only for staff #}
+    {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}
+      <h3>What next?</h3>
+      <div class="next-steps">
+        <a class="btn btn-small btn-outline" href="{{ client_card_url(order.client_id) }}#task">+ Follow-up task</a>
+        <a class="btn btn-small btn-outline" href="{{ url_for('new_order', client_id=order.client_id) }}">+ One more order for {{ order.client }}</a>
+        <a class="btn btn-small btn-outline" href="{{ client_card_url(order.client_id) }}">Client card</a>
+      </div>
     {% endif %}
   </section>
 
