@@ -17,7 +17,7 @@
       </select>
     </label>
     {% else %}
-    <label>Email (from USERS) <input type="email" name="email" placeholder="dana@example.kz" autocomplete="username" required></label>
+    <label>E-mail or phone (from USERS) <input name="email" placeholder="dana@example.kz or +77010000100" autocomplete="username" required></label>
     {% endif %}
     <label>Password <input type="password" name="password" autocomplete="current-password"></label>
     <div class="buttons"><button class="btn">Log in as staff</button>
@@ -39,7 +39,8 @@
 <section class="card">
   <h2>How the password is checked</h2>
   <pre class="sql">-- 1) find the account (the password is NOT in the query)
-SELECT user_id, full_name, role, password_hash FROM users WHERE email = ?;
+SELECT user_id, full_name, role, password_hash FROM users WHERE lower(email) = ? OR phone = ?;
+-- 2.9: one login for all businesses of this person; the role comes from BUSINESS_MEMBERS
 -- 2) in Python: check_password_hash(password_hash, typed_password) -> True / False</pre>
   <p class="muted">A hash is one-way: from <code>scrypt:32768:8:1$salt$…</code> you cannot get the password back.
     The random salt makes the hash different even when two people use the same password.</p>
