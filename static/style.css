@@ -545,3 +545,33 @@ td.detail { min-width: 240px; color: var(--text-2); }
 .stock-tag.out { color: var(--red-tx); border-color: var(--red-bd); background: var(--red-bg); }
 tr.picked td { background: var(--green-bg); }
 .camera { width: 100%; max-height: 260px; margin-top: 10px; border-radius: var(--r-md); background: #000; object-fit: cover; }
+
+/* ---------- Week of 2026-12-03 ---------- */
+/* Business switcher in the top bar (several businesses, Database 2.9 – Almas) */
+.biz-switch { margin: 0; min-width: 0; }
+.biz-switch select { width: auto; max-width: 230px; margin: 0; padding: 5px 10px; font-size: 0.9em;
+  border-radius: var(--r-md); border: 1px solid var(--blue-bd); background: var(--blue-bg); color: var(--blue-tx); font-weight: 600; }
+@media (max-width: 900px) { .biz-switch select { max-width: 160px; } }
+@media (max-width: 480px) {                           /* a phone: the business list gets narrow, nothing goes off screen */
+  .biz-switch select { max-width: 112px; padding: 5px 6px; }
+  .nav-right, .user-box { min-width: 0; gap: 4px; }
+}
+/* "What next?" steps (user flow – Assylbek) */
+.next-steps { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
+.next-steps .btn { margin: 0; }
+.checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.checklist li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: var(--r-md); background: var(--card); }
+.checklist li.done { color: var(--muted); }
+.checklist li.done .tick { background: var(--green-bg); color: var(--green-tx); border-color: var(--green-bd); }
+.checklist .tick { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--line-2); font-weight: 700; }
+.checklist li .btn { margin-left: auto; }
+.empty-state { text-align: center; padding: 26px 16px; color: var(--muted); }
+.empty-state .btn { margin-top: 10px; }
+.crumbs { font-size: 0.92em; color: var(--muted); margin: 0 0 6px; }
+.crumbs a { color: var(--muted); }
+.tag-mail { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.82em; border: 1px solid var(--line-2); }
+.tag-mail.smtp { color: var(--green-tx); background: var(--green-bg); border-color: var(--green-bd); }
+.tag-mail.outbox { color: var(--amber-tx); background: var(--amber-bg); border-color: var(--amber-bd); }
+.tag-mail.error { color: var(--red-tx); background: var(--red-bg); border-color: var(--red-bd); }
