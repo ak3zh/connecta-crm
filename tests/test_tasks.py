@@ -88,7 +88,7 @@ def test_bad_filter_values_are_ignored(client):
 
 def test_sql_on_the_page_shows_the_filter(client):
     page = client.get("/tasks?manager=3&status=Done").get_data(as_text=True)
-    assert "WHERE t.user_id = ? AND t.status = ?" in page and "3, Done" in page
+    assert "WHERE c.business_id = ? AND t.user_id = ? AND t.status = ?" in page and "1, 3, Done" in page
 
 
 def test_filter_stays_after_an_action(client):
