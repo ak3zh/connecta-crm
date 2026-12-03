@@ -36,6 +36,14 @@ CLIENT_OPEN = {"access.my_orders", "order_page", "static",
 ALWAYS_OPEN = {"static", "login.login_page", "login.staff_login", "login.client_login", "login.logout",
                "warehouse.login", "warehouse.register"}
 OWNER_COLUMN = {"client": "client_id"}
+# 2.9 (several businesses): pages every logged-in employee may open (his businesses, change password),
+# and SYSTEM pages that show the data of ALL businesses: only the owner of the system (USERS.role = 'Admin').
+# The Admin of one business (e.g. somebody who created his own business) does not get them.
+STAFF_OPEN = set()
+ANY_LOGIN = set()                                    # every logged-in person, clients too (change password)
+SYSTEM_PAGES = {"tables", "sql_page", "access.audit", "reset"}
+SYSTEM_PREFIXES = ("check.", "backup.", "security.", "mail.")
+SYNC_LOGIN = []                                      # functions (conn, login) -> login, e.g. features/business.py
 
 LIMIT, WINDOW, BAN_SECONDS = 20, 10, 60    # more than 20 requests in 10 seconds -> banned for 60 seconds
 HITS = {}       # client_id -> times of the last requests
@@ -83,16 +91,25 @@ def check_access():
             session.pop("login", None)
             session.pop("archive_csrf", None)
             return redirect(url_for("login.login_page"))
-        if login["role"] != state["role"]:
-            login = {**login, "role": state["role"]}
+        synced = {**login, "role": state["role"]}
+        if SYNC_LOGIN:                               # the role in the CHOSEN business (features/business.py)
+            with closing(db.connect()) as conn:
+                for sync in SYNC_LOGIN:
+                    synced = sync(conn, synced)
+        if synced != login:
+            login = synced
             session["login"] = login
             g.login_at_start = login
     if not login:
         if not current_app.config.get("DEMO_MODE", False) and endpoint not in ALWAYS_OPEN:
             return redirect(url_for("login.login_page"))
         return None
+    if is_system_page(endpoint) and not system_admin(login):
+        return denied("This page shows the data of every business: only the owner of the system may open it.")
     if login["role"] == "Admin":
         return None                                  # demo mode or owner: everything is open
+    if login["kind"] == "user" and endpoint in STAFF_OPEN or endpoint in ANY_LOGIN:
+        return None                                  # every employee: his businesses; everybody: change password
 
     # Log in / log out still work during a ban, so the person can leave the account
     if login["kind"] == "client" and endpoint not in ALWAYS_OPEN and too_many_requests(login["id"]):
@@ -143,16 +160,30 @@ def validate_new_login(response):
     return redirect(url_for(endpoint))
 
 
+def is_system_page(endpoint):
+    endpoint = endpoint or ""
+    return endpoint in SYSTEM_PAGES or endpoint.startswith(SYSTEM_PREFIXES)
+
+
+def system_admin(login):
+    """The owner of the whole system. Without the businesses feature: every Admin, as before."""
+    return bool(login and login["kind"] == "user" and login.get("system_admin", login["role"] == "Admin"))
+
+
 def can_open(login, endpoint):
     """True if this person may open the page. The SAME rules are used for the check above
     and for the top menu, so the menu never shows a page that would say "Access denied"."""
     endpoint = endpoint or ""
     if endpoint.startswith("check.") or endpoint == "access.audit":
-        return bool(login and login["kind"] == "user" and login["role"] == "Admin")
+        return bool(login and login["kind"] == "user" and login["role"] == "Admin" and system_admin(login))
     if not login:
         return current_app.config.get("DEMO_MODE", False) or endpoint in ALWAYS_OPEN
+    if is_system_page(endpoint) and not system_admin(login):
+        return False
     if login["role"] == "Admin":
         return True                                  # the owner can open every page
+    if endpoint in ANY_LOGIN or (login["kind"] == "user" and endpoint in STAFF_OPEN):
+        return True
     if login["role"] == "Warehouse":
         return endpoint in ALWAYS_OPEN or endpoint in {"users.change_password"} or endpoint.startswith("warehouse.")
     if login["kind"] == "client":

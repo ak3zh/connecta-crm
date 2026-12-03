@@ -8,6 +8,9 @@
    every one of them, and ROLLBACK keeps the data unchanged.
 5) Account archive: administrators can archive and restore clients and employees.
    Orders, tasks, and staff references are retained.
+6) Several businesses (Database 2.9): the bad-data tests also try to MIX two businesses – a product of the
+   print house in an order of the wholesale shop, a manager who does not work in the business of the client,
+   a business without an Admin. The TRIGGERS in connecta_crm.sql reject all of them.
 """
 import re
 import sqlite3
@@ -23,7 +26,7 @@ import db
 bp = Blueprint("check", __name__)
 NAV = [("check.check_page", "DB check")]
 
-TABLES = ["users", "clients", "products", "deliveries", "orders", "order_items", "order_status_history", "tasks", "audit_log"]
+TABLES = ["businesses", "users", "business_members", "clients", "products", "deliveries", "orders", "order_items", "order_status_history", "tasks", "audit_log"]
 
 # Bad data: (group, what we try, which rule must stop it, SQL steps). Every test runs inside BEGIN ... ROLLBACK.
 BAD_DATA = [
@@ -60,6 +63,17 @@ BAD_DATA = [
      ["UPDATE clients SET deleted_at = '2026-11-17 10:00' WHERE client_id = 104;",
       "INSERT INTO orders (order_id, client_id, user_id, order_date, status, total_amount) "
       "VALUES (6000, 104, 3, '2026-11-17', 'New', 9500);"]),
+    ("Business", "Print-house product in wholesale order 5001", "TRIGGER (one business)",
+     ["INSERT INTO products (product_id, product_name, price, stock_quantity, barcode, business_id) "
+      "VALUES (100, 'Astana Daily (pack of 50)', 6000, 10, '2000000001005', 2);",
+      "INSERT INTO order_items VALUES (100, 5001, 100, 1, 6000);"]),
+    ("Business", "Order of a print-house client made by Dana (works only in the wholesale shop)", "TRIGGER (one business)",
+     ["INSERT INTO clients (client_id, full_name, phone, assigned_user_id, created_at, business_id) "
+      "VALUES (200, 'Corner News Kiosk', '+77020000001', 3, '2026-11-17', 2);",
+      "INSERT INTO orders (order_id, client_id, user_id, order_date, status, total_amount) "
+      "VALUES (6001, 200, 2, '2026-11-17', 'New', 6000);"]),
+    ("Business", "Remove the only Admin of the print house", "TRIGGER (keep an Admin)",
+     ["DELETE FROM business_members WHERE business_id = 2 AND user_id = 1;"]),
 ]
 
 
