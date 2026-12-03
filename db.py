@@ -5,6 +5,9 @@ connect_readonly() - read-only connection for the live SQL box
 reset_db()         - delete connecta.db and rebuild it from connecta_crm.sql
 add_history(), change_order_status() - order status rules used by app.py and by features
 create_order()                     - save a new order in ONE transaction (New order page, Repeat order)
+business_id()                      - the business chosen by the logged-in person (2.9, several businesses)
+ORDER_LISTENERS                    - functions called after an order is saved or its status changed
+                                     (features/mail.py sends the e-mail to the client)
 ean13_ok(), new_barcode()           - EAN-13 barcodes of products
 
 Two databases, the same pages:
@@ -91,12 +94,13 @@ def reset_db():
     conn.close()
 
 
-NEWEST = ("password_resets", "archive_cleanup_users", "v_client_sales", "account_tokens")
+NEWEST = ("password_resets", "archive_cleanup_users", "v_client_sales", "account_tokens", "business_members")
 
 
 def ensure_db():
     """Create connecta.db if it does not exist yet, or rebuild it if it was made from an OLD connecta_crm.sql
-    (the newest parts: password resets 2.5, the account archive 2.6, the report views 2.7, e-mail confirmation 2.8)."""
+    (the newest parts: password resets 2.5, the account archive 2.6, the report views 2.7, e-mail confirmation 2.8,
+    several businesses 2.9)."""
     if using_postgres():
         import db_pg
         if not db_pg.is_current(DATABASE_URL, NEWEST):
@@ -110,6 +114,33 @@ def ensure_db():
         if is_new:
             return
     reset_db()
+
+
+def business_id():
+    """The business the logged-in person works in now (2.9). Every list of clients, products, orders and tasks
+    shows only this business. Staff choose it with the switcher (features/business.py); a client belongs to
+    the business of his CLIENTS row. Nobody logged in (demo mode, scripts) -> business 1."""
+    try:
+        from flask import has_request_context, session
+    except ImportError:
+        return 1
+    if not has_request_context():
+        return 1
+    login = session.get("login") or {}
+    return login.get("business_id") or session.get("business_id") or 1
+
+
+# Functions called AFTER an order is saved (COMMIT): listener(order_id, old_status, new_status).
+# features/mail.py adds one that e-mails the client. A listener must never break the order itself.
+ORDER_LISTENERS = []
+
+
+def order_saved(order_id, old_status, new_status):
+    for listener in ORDER_LISTENERS:
+        try:
+            listener(order_id, old_status, new_status)
+        except Exception:                            # noqa: BLE001 – an e-mail problem must not undo a saved order
+            pass
 
 
 def add_history(conn, order_id, old_status, new_status, changed_by):
@@ -135,6 +166,7 @@ def change_order_status(conn, order_id, old_status, new_status, changed_by):
     except sqlite3.IntegrityError:
         conn.execute("ROLLBACK")
         raise
+    order_saved(order_id, old_status, new_status)
 
 
 def create_order(conn, client_id, user_id, order_date, delivery_date, lines, changed_by):
@@ -167,6 +199,7 @@ def create_order(conn, client_id, user_id, order_date, delivery_date, lines, cha
         add_history(conn, order_id, None, "New", changed_by)
 
         conn.execute("COMMIT")                       # all steps worked -> save everything
+        order_saved(order_id, None, "New")
         return order_id, None
     except sqlite3.IntegrityError as error:
         conn.execute("ROLLBACK")                     # one step failed -> undo everything

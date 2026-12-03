@@ -16,13 +16,18 @@ import db
 import features
 
 app = Flask(__name__)
-# Signs the session cookie (login + flash messages). A new random key at every start,
-# so nobody can fake a login cookie by knowing the key. Restart = everybody is logged out.
-app.secret_key = secrets.token_hex(32)
+# Signs the session cookie (login + flash messages). On a server: SECRET_KEY in .env (a long random text,
+# never in git) – then a restart of the server does not log everybody out. Without it: a new random key
+# at every start (nobody can fake a login cookie; a restart = everybody is logged out).
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+# The login cookie: not readable by JavaScript, not sent by other sites' forms (Lax),
+# and only over https when the site runs on https (SITE_URL=https://... in .env).
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=os.environ.get("SITE_URL", "").startswith("https://"))
 # Real site: every page needs a login (features/access.py). For a class demo without login: DEMO_MODE=1 bash run.sh
 app.config["DEMO_MODE"] = os.environ.get("DEMO_MODE") == "1"
 
-TABLES = ["users", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
+TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
           "task_dependencies", "password_resets", "account_tokens", "account_archive", "audit_log"]
 
 # ---------- small helpers ----------
@@ -79,6 +84,8 @@ RULES = [
     ("length(barcode) = 13", "CHECK rule: a barcode must be exactly 13 digits."),
     ("client is deleted", "Soft delete rule: this client is deleted. Restore the client first (DB check page)."),
     ("task order", "Task order rule (TRIGGER): the tasks must be done one after another."),
+    ("product belongs to another business", "Business rule (TRIGGER): this product is sold by another business."),
+    ("does not work in the business", "Business rule (TRIGGER): this manager does not work in the business of the client."),
     ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
     ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
 ]
@@ -96,14 +103,22 @@ def explain(error):
 
 # ---------- 1. Home ----------
 
+# 2.9: only the chosen business (? = db.business_id()). Orders and tasks belong to the business of their client.
 OPEN_TASKS_SQL = """SELECT t.title, t.due_time, t.status, c.full_name, c.phone
 FROM tasks t JOIN clients c ON t.client_id = c.client_id
-WHERE t.status <> 'Done'
+WHERE t.status <> 'Done' AND c.business_id = ?
 ORDER BY t.due_time;"""
 
 # For the small chart on the home page
-STATUS_SQL = """SELECT status, COUNT(*) AS orders, SUM(total_amount) AS revenue
-FROM orders GROUP BY status ORDER BY revenue DESC;"""
+STATUS_SQL = """SELECT o.status, COUNT(*) AS orders, SUM(o.total_amount) AS revenue
+FROM orders o JOIN clients c ON c.client_id = o.client_id
+WHERE c.business_id = ?
+GROUP BY o.status ORDER BY revenue DESC;"""
+
+# Managers of the chosen business (BUSINESS_MEMBERS), for the New order form
+MANAGERS_SQL = """SELECT u.user_id, u.full_name FROM users u
+JOIN business_members m ON m.user_id = u.user_id
+WHERE m.business_id = ? AND m.role = 'Manager' ORDER BY u.user_id"""
 
 TEAM = ["Akezhan Bekov", "Zhengilmes Aslanbek", "Bekberdiuly Almas",
         "Zhumash Assylbek", "Kozlov Danil", "Jamalov Dias"]
@@ -112,18 +127,22 @@ TEAM = ["Akezhan Bekov", "Zhengilmes Aslanbek", "Bekberdiuly Almas",
 @app.route("/")
 def home():
     conn = db.connect()
+    biz = db.business_id()
     counts = {
-        "Clients": conn.execute("SELECT COUNT(*) FROM clients WHERE deleted_at IS NULL").fetchone()[0],
-        "Products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
-        "Orders": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
-        "Open tasks": conn.execute("SELECT COUNT(*) FROM tasks WHERE status <> 'Done'").fetchone()[0],
+        "Clients": conn.execute("SELECT COUNT(*) FROM clients WHERE deleted_at IS NULL AND business_id = ?",
+                                (biz,)).fetchone()[0],
+        "Products": conn.execute("SELECT COUNT(*) FROM products WHERE business_id = ?", (biz,)).fetchone()[0],
+        "Orders": conn.execute("SELECT COUNT(*) FROM orders o JOIN clients c ON c.client_id = o.client_id "
+                               "WHERE c.business_id = ?", (biz,)).fetchone()[0],
+        "Open tasks": conn.execute("SELECT COUNT(*) FROM tasks t JOIN clients c ON c.client_id = t.client_id "
+                                   "WHERE t.status <> 'Done' AND c.business_id = ?", (biz,)).fetchone()[0],
     }
-    tasks = conn.execute(OPEN_TASKS_SQL).fetchall()
-    by_status = conn.execute(STATUS_SQL).fetchall()
+    tasks = conn.execute(OPEN_TASKS_SQL, (biz,)).fetchall()
+    by_status = conn.execute(STATUS_SQL, (biz,)).fetchall()
     conn.close()
     biggest = max([row["revenue"] for row in by_status] or [1])        # the longest bar = 100%
-    return render_template("home.html", counts=counts, tasks=tasks, tasks_sql=OPEN_TASKS_SQL,
-                           by_status=by_status, biggest=biggest, status_sql=STATUS_SQL, team=TEAM)
+    return render_template("home.html", counts=counts, tasks=tasks, tasks_sql=OPEN_TASKS_SQL.replace("?", str(biz)),
+                           by_status=by_status, biggest=biggest, status_sql=STATUS_SQL.replace("?", str(biz)), team=TEAM)
 
 
 # ---------- 2. New order (THE MAIN ACTION) ----------
@@ -154,6 +173,8 @@ def new_order():
             "delivery_date": (today + timedelta(days=2)).isoformat()}
     lines = [("", "1")]
     error = None
+    if request.args.get("client_id", "").isdigit():  # "New order for this client" (client card, features/flow.py)
+        form["client_id"] = request.args["client_id"]
 
     if request.method == "POST":
         form = request.form.to_dict()
@@ -169,10 +190,12 @@ def new_order():
         lines = lines or [("", "1")]
 
     # deleted clients (soft delete) are not offered; the database would reject them anyway (trigger)
+    # 2.9: only the clients, managers and products of the chosen business
+    biz = db.business_id()
     clients = conn.execute("SELECT client_id, full_name, company_name FROM clients "
-                           "WHERE deleted_at IS NULL ORDER BY client_id").fetchall()
-    managers = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
-    products = conn.execute("SELECT * FROM products ORDER BY product_id").fetchall()
+                           "WHERE deleted_at IS NULL AND business_id = ? ORDER BY client_id", (biz,)).fetchall()
+    managers = conn.execute(MANAGERS_SQL, (biz,)).fetchall()
+    products = conn.execute("SELECT * FROM products WHERE business_id = ? ORDER BY product_id", (biz,)).fetchall()
     conn.close()
     return render_template("new_order.html", clients=clients, managers=managers, products=products,
                            form=form, lines=lines, error=error)
@@ -189,7 +212,8 @@ def orders():
         FROM orders o
         JOIN clients c ON o.client_id = c.client_id
         JOIN users u   ON o.user_id = u.user_id
-        ORDER BY o.order_id DESC""").fetchall()
+        WHERE c.business_id = ?
+        ORDER BY o.order_id DESC""", (db.business_id(),)).fetchall()
     conn.close()
     return render_template("orders.html", orders=rows)
 
@@ -208,8 +232,8 @@ def order_page(order_id):
         FROM orders o
         JOIN clients c ON o.client_id = c.client_id
         JOIN users u   ON o.user_id = u.user_id
-        WHERE o.order_id = ?""", (order_id,)).fetchone()
-    if order is None:
+        WHERE o.order_id = ? AND c.business_id = ?""", (order_id, db.business_id())).fetchone()
+    if order is None:                                # no such order, or it belongs to another business
         conn.close()
         abort(404)
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
@@ -236,7 +260,8 @@ NEXT_STATUS = {"New": ["Paid", "Cancelled"], "Paid": ["Delivered", "Cancelled"],
 def change_status(order_id):
     new_status = request.form.get("status", "")
     conn = db.connect()
-    row = conn.execute("SELECT status FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    row = conn.execute("SELECT o.status FROM orders o JOIN clients c ON c.client_id = o.client_id "
+                       "WHERE o.order_id = ? AND c.business_id = ?", (order_id, db.business_id())).fetchone()
     if row is None:
         conn.close()
         abort(404)
@@ -287,14 +312,20 @@ def tables():
 
 # Text from our Word file (section 2). PK and FK columns are read live from the database.
 PLAN = [
+    ("businesses", "The businesses in the CRM: one person can own or work in several (2.9)", "name, created_at",
+     "name required, not empty; clients and products point to it (business_id); ON DELETE RESTRICT"),
+    ("business_members", "Who works in which business and with which role (M:N of USERS and BUSINESSES)",
+     "business_id, user_id, role",
+     "PRIMARY KEY (business_id, user_id); role only Admin / Manager / Warehouse; "
+     "TRIGGERS: a business keeps at least one Admin; a person with clients cannot leave"),
     ("users", "Owner, managers and warehouse staff who work in the CRM", "full_name, email, role, password_hash",
      "INTEGER id; email VARCHAR(100) required, UNIQUE, format name@domain; "
      "role only Admin / Manager / Warehouse / User; password_hash required (never the password itself)"),
-    ("clients", "Each client stored once", "full_name, phone, company_name, created_at, password_hash",
+    ("clients", "Each client stored once", "full_name, phone, company_name, created_at, password_hash, business_id",
      "phone VARCHAR(12) required, UNIQUE, CHECK format +7XXXXXXXXXX; company_name may be NULL; "
      "password_hash NULL = no online account; deleted_at NULL = active, a date = soft deleted (can be restored); "
      "a hard DELETE is blocked while it has orders or tasks (ON DELETE RESTRICT)"),
-    ("products", "What the business sells", "product_name, price, stock_quantity, barcode",
+    ("products", "What the business sells", "product_name, price, stock_quantity, barcode, business_id",
      "price DECIMAL(10,2) > 0; stock_quantity INTEGER ≥ 0; "
      "barcode VARCHAR(13) required, UNIQUE, exactly 13 digits (EAN-13)"),
     ("orders", "Every order of a client", "order_date, delivery_date, status, total_amount",
@@ -327,6 +358,9 @@ PLAN = [
 ]
 
 RELATIONSHIPS = [
+    ("USERS", "M : N", "BUSINESSES", "via BUSINESS_MEMBERS: one login works in several businesses with a role in each"),
+    ("BUSINESSES", "1 : M", "CLIENTS", "every client belongs to one business (clients.business_id)"),
+    ("BUSINESSES", "1 : M", "PRODUCTS", "every product is sold by one business (products.business_id)"),
     ("USERS", "1 : M", "CLIENTS", "one manager manages many clients (clients.assigned_user_id)"),
     ("USERS", "1 : M", "ORDERS", "one manager creates many orders (orders.user_id)"),
     ("CLIENTS", "1 : M", "ORDERS", "one client can make many orders (orders.client_id)"),

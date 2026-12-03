@@ -9,12 +9,28 @@ Every page needs a login. For a class demo without login start it with `DEMO_MOD
 (Windows: `set DEMO_MODE=1` and then `run.bat`).
 
 Demo accounts (password for all: `demo1234`):
-`owner@example.kz` (Admin), `dana@example.kz` / `timur@example.kz` (Manager),
+`owner@example.kz` or `+77010000100` (Admin of both businesses), `dana@example.kz` / `timur@example.kz` (Manager),
 `store@example.kz` (Warehouse), clients by phone `+77010000001` … `+77010000003`.
 
 Forgot password: Log in → "Forgot password?". Without a mail server the e-mail is saved in the folder
-`outbox/` (double-click the `.eml` file). For real e-mails set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-`SMTP_PASSWORD`, `SMTP_FROM` before `bash run.sh`.
+`outbox/` (double-click the `.eml` file). Real e-mails through Gmail: put `SMTP_…` lines with a Gmail
+**app password** into `.env` – step by step in `MAIL_SETUP_RU.txt`. Check: `.venv/bin/python -m features.mail you@gmail.com`.
+
+## On the internet for free
+PythonAnywhere (free plan: Gmail works, the database file is kept): step by step in `DEPLOY_PYTHONANYWHERE_RU.txt`.
+The server starts `wsgi.py`; settings (`SECRET_KEY`, `SITE_URL`, `SMTP_…`) are in `.env` on the server, never in git.
+
+## Week of 2026-12-03 (Database 2.9)
+- **Several businesses in one account (Almas):** one e-mail or phone, one password, several businesses
+  (e.g. a newspaper kiosk and a print house). Switch the business at the top; every list shows only that business;
+  the role can be different in every business. Page "My businesses": create a business, add people, roles.
+- **Real e-mails (Dias):** one mail module (`features/mail.py`), Gmail with an app password, page Mail (owner):
+  settings without the password, a test e-mail, the last e-mails; e-mails to a client about his order.
+- **Password by e-mail (Danil):** reset by a link that really arrives, "your password was changed" e-mail,
+  page 🔑 "Change my password".
+- **Invoice (Aslanbek):** on an order: "Download for Word (.docx)" and "Text file (.txt)".
+- **User flow (Assylbek):** Clients list and client card with the next steps, "Getting started" for a new business,
+  every step leads to the next one.
 
 ## Real product: PostgreSQL in the cloud, accounts by e-mail, backups (Dias)
 - **Database:** without settings the CRM uses the SQLite file `connecta.db` (demo, tests, no internet).
@@ -38,10 +54,10 @@ Log in as `owner@example.kz` → Audit, Bans and Reports (only the Admin) → Ne
 | Part | File | Student |
 |---|---|---|
 | App, orders, status buttons, database file; sales report, views and indexes; design (light / dark theme, cursor spotlight) | `app.py`, `db.py`, `connecta_crm.sql`, `features/reports.py`, `static/` | Akezhan Bekov |
-| Login with passwords (hash); order history, repeat an order / the last order | `features/login.py`, `features/reorder.py` | Zhengilmes Aslanbek |
-| DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log | `features/check.py`, `features/access.py` | Bekberdiuly Almas |
-| Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning | `features/tasks.py` | Zhumash Assylbek |
-| Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed); password reset by e-mail | `features/warehouse.py`, `features/products.py`, `features/password_reset.py` | Kozlov Danil |
-| Access by role, ban, client account (`/me`); audit only for the Admin, ban report, lock after 5 wrong passwords; PostgreSQL (cloud), accounts by e-mail with confirmation, backups | `features/access.py`, `features/client.py`, `features/security.py`, `db_pg.py`, `connecta_crm_pg.sql`, `features/accounts.py`, `features/backup.py` | Jamalov Dias |
+| Login with passwords (hash; staff by e-mail or phone); order history, repeat an order / the last order; invoice of an order (Word / text) | `features/login.py`, `features/reorder.py`, `features/invoice.py` | Zhengilmes Aslanbek |
+| DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log; several businesses in one account | `features/check.py`, `features/access.py`, `features/business.py` | Bekberdiuly Almas |
+| Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning; user flow: Clients, client card, Getting started | `features/tasks.py`, `features/flow.py` | Zhumash Assylbek |
+| Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed); password reset and change by e-mail | `features/warehouse.py`, `features/products.py`, `features/password_reset.py` | Kozlov Danil |
+| Access by role, ban, client account (`/me`); audit only for the Admin, ban report, lock after 5 wrong passwords; PostgreSQL (cloud), accounts by e-mail with confirmation, backups; real e-mails (Gmail) | `features/access.py`, `features/client.py`, `features/security.py`, `db_pg.py`, `connecta_crm_pg.sql`, `features/accounts.py`, `features/backup.py`, `features/mail.py` | Jamalov Dias |
 
 Every file in `features/` is added to the app automatically (see `features/__init__.py`).

@@ -14,15 +14,41 @@
 -- Version 2.7: VIEWS for the sales report and INDEXES on the foreign keys (Akezhan).
 -- Version 2.8: e-mail confirmation (Dias): CLIENTS.email, email_confirmed_at, ACCOUNT_TOKENS.
 --              The same database for PostgreSQL: connecta_crm_pg.sql.
+-- Version 2.9: several businesses in one CRM (Almas). One person (one e-mail or phone) can work in
+--              several businesses with a different role in each, and switches between them.
+--              BUSINESSES + BUSINESS_MEMBERS; CLIENTS and PRODUCTS belong to one business
+--              (orders and tasks belong to the business of their client); USERS.phone for the login;
+--              TRIGGERS keep every order, order line and task inside ONE business.
 -- Demo password for every sample account: demo1234
+
+-- Businesses (Almas): e.g. a wholesale shop and a print house of the same owner.
+CREATE TABLE businesses (
+    business_id  INTEGER PRIMARY KEY,
+    name         VARCHAR(100) NOT NULL CHECK (length(trim(name)) > 0),
+    created_at   TIMESTAMP    NOT NULL
+);
 
 CREATE TABLE users (
     user_id      INTEGER PRIMARY KEY,
     full_name    VARCHAR(100) NOT NULL,
     email        VARCHAR(100) NOT NULL UNIQUE CHECK (email LIKE '_%@_%._%'),
     role         VARCHAR(20)  NOT NULL CHECK (role IN ('Admin', 'Manager', 'Warehouse', 'User')),
+                                                -- the main role; Admin here = owner of the whole system
     password_hash VARCHAR(200) NOT NULL,        -- never the password itself
-    email_confirmed_at TIMESTAMP                -- NULL = the e-mail is not confirmed yet
+    email_confirmed_at TIMESTAMP,               -- NULL = the e-mail is not confirmed yet
+    phone        VARCHAR(12)  UNIQUE            -- NULL allowed: log in with the e-mail OR this phone (2.9)
+                 CHECK (phone GLOB '+7[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]')
+);
+
+-- Who works in which business and with which role (Almas). One user – many businesses (M:N).
+-- The role on the pages is the role in the CHOSEN business: Admin in one, Manager in another.
+CREATE TABLE business_members (
+    business_id  INTEGER     NOT NULL,
+    user_id      INTEGER     NOT NULL,
+    role         VARCHAR(20) NOT NULL CHECK (role IN ('Admin', 'Manager', 'Warehouse')),
+    PRIMARY KEY (business_id, user_id),          -- a person is in a business only once
+    FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT,
+    FOREIGN KEY (user_id)     REFERENCES users(user_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE clients (
@@ -37,7 +63,9 @@ CREATE TABLE clients (
     deleted_at        TIMESTAMP,                  -- soft delete: NULL = active; a date = deleted (can be restored)
     email             VARCHAR(100) UNIQUE CHECK (email LIKE '_%@_%._%'),   -- NULL = no e-mail (log in by phone)
     email_confirmed_at TIMESTAMP,                 -- NULL = not confirmed: a client who signed up online cannot log in yet
-    FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT
+    business_id       INTEGER      NOT NULL DEFAULT 1,   -- the business this client buys from (2.9)
+    FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE products (
@@ -48,7 +76,9 @@ CREATE TABLE products (
     -- EAN-13 barcode: every product has one, no two products share it, exactly 13 digits.
     -- 487... = Kazakhstan (supplier codes); 200... = our own shop codes for new products.
     barcode         VARCHAR(13)   NOT NULL UNIQUE
-                    CHECK (length(barcode) = 13 AND barcode NOT GLOB '*[^0-9]*')
+                    CHECK (length(barcode) = 13 AND barcode NOT GLOB '*[^0-9]*'),
+    business_id     INTEGER       NOT NULL DEFAULT 1,   -- the business that sells it (2.9)
+    FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE orders (
@@ -260,6 +290,77 @@ BEGIN
     SELECT RAISE(ABORT, 'task order: this task is already done, it cannot wait for an open task');
 END;
 
+-- Several businesses (Almas, 2.9). The DATABASE keeps every record inside ONE business,
+-- so a page with a mistake (or a request sent around the page) cannot mix two businesses.
+-- A manager (or the person responsible for a task or a client) must work in the business of the client.
+-- (If the client or the user does not exist, the trigger stays silent: the FOREIGN KEY rule answers.)
+CREATE TRIGGER business_order_manager BEFORE INSERT ON orders
+WHEN EXISTS (SELECT 1 FROM clients WHERE client_id = NEW.client_id)
+ AND EXISTS (SELECT 1 FROM users WHERE user_id = NEW.user_id)
+ AND NOT EXISTS (SELECT 1 FROM business_members m JOIN clients c ON c.business_id = m.business_id
+                 WHERE c.client_id = NEW.client_id AND m.user_id = NEW.user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: the manager does not work in the business of this client');
+END;
+
+-- An order line: the product must be sold by the same business as the client of the order.
+CREATE TRIGGER business_order_item_product BEFORE INSERT ON order_items
+WHEN (SELECT p.business_id FROM products p WHERE p.product_id = NEW.product_id) <>
+     (SELECT c.business_id FROM orders o JOIN clients c ON c.client_id = o.client_id WHERE o.order_id = NEW.order_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: this product belongs to another business');
+END;
+
+CREATE TRIGGER business_task_manager BEFORE INSERT ON tasks
+WHEN EXISTS (SELECT 1 FROM clients WHERE client_id = NEW.client_id)
+ AND EXISTS (SELECT 1 FROM users WHERE user_id = NEW.user_id)
+ AND NOT EXISTS (SELECT 1 FROM business_members m JOIN clients c ON c.business_id = m.business_id
+                 WHERE c.client_id = NEW.client_id AND m.user_id = NEW.user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: the manager does not work in the business of this client');
+END;
+
+CREATE TRIGGER business_task_reassign BEFORE UPDATE OF user_id ON tasks
+WHEN NOT EXISTS (SELECT 1 FROM business_members m JOIN clients c ON c.business_id = m.business_id
+                 WHERE c.client_id = NEW.client_id AND m.user_id = NEW.user_id)
+ AND EXISTS (SELECT 1 FROM users WHERE user_id = NEW.user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: the manager does not work in the business of this client');
+END;
+
+CREATE TRIGGER business_client_manager BEFORE INSERT ON clients
+WHEN EXISTS (SELECT 1 FROM users WHERE user_id = NEW.assigned_user_id)
+ AND EXISTS (SELECT 1 FROM businesses WHERE business_id = NEW.business_id)
+ AND NOT EXISTS (SELECT 1 FROM business_members
+                 WHERE business_id = NEW.business_id AND user_id = NEW.assigned_user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: the manager does not work in the business of this client');
+END;
+
+-- A business always keeps at least one Admin (somebody must be able to invite people and see the report).
+CREATE TRIGGER business_keeps_admin_role BEFORE UPDATE OF role ON business_members
+WHEN OLD.role = 'Admin' AND NEW.role <> 'Admin'
+ AND NOT EXISTS (SELECT 1 FROM business_members
+                 WHERE business_id = OLD.business_id AND role = 'Admin' AND user_id <> OLD.user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: a business must keep at least one Admin');
+END;
+
+CREATE TRIGGER business_keeps_admin_member BEFORE DELETE ON business_members
+WHEN OLD.role = 'Admin'
+ AND NOT EXISTS (SELECT 1 FROM business_members
+                 WHERE business_id = OLD.business_id AND role = 'Admin' AND user_id <> OLD.user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: a business must keep at least one Admin');
+END;
+
+-- A person cannot leave a business while clients of this business are still his (give them to somebody first).
+CREATE TRIGGER business_member_keeps_clients BEFORE DELETE ON business_members
+WHEN EXISTS (SELECT 1 FROM clients WHERE business_id = OLD.business_id AND assigned_user_id = OLD.user_id)
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: this person still has clients in this business');
+END;
+
 -- ---------- Indexes (Akezhan) ----------
 -- SQLite makes an index for every PRIMARY KEY and UNIQUE column, but NOT for foreign keys.
 -- Without an index "all orders of client 101" reads the WHOLE orders table (SCAN);
@@ -276,36 +377,46 @@ CREATE INDEX idx_task_waits_for        ON task_dependencies(depends_on_task_id);
 CREATE INDEX idx_password_resets_user  ON password_resets(user_id);
 CREATE INDEX idx_clients_manager       ON clients(assigned_user_id);
 CREATE INDEX idx_account_tokens_account ON account_tokens(kind, account_id);
+CREATE INDEX idx_clients_business      ON clients(business_id);        -- 2.9: every list is "of one business"
+CREATE INDEX idx_products_business     ON products(business_id);
+CREATE INDEX idx_members_user          ON business_members(user_id);   -- "my businesses" for the switcher
 
 -- ---------- Views for the sales report (Akezhan) ----------
 -- A VIEW is a saved SELECT: it keeps no copy of the data, so it is always up to date.
 -- Cancelled orders are not sales, so every view leaves them out. "month" lets the page choose a period.
+-- 2.9: every view has business_id, so the report shows only the chosen business.
 CREATE VIEW v_sales_by_manager_month AS
-SELECT u.user_id, u.full_name AS manager, strftime('%Y-%m', o.order_date) AS month,
+SELECT c.business_id, u.user_id, u.full_name AS manager, strftime('%Y-%m', o.order_date) AS month,
        COUNT(*) AS orders, SUM(o.total_amount) AS revenue
 FROM orders o
-JOIN users u ON u.user_id = o.user_id
+JOIN users u   ON u.user_id = o.user_id
+JOIN clients c ON c.client_id = o.client_id
 WHERE o.status <> 'Cancelled'
-GROUP BY u.user_id, u.full_name, month;
+GROUP BY c.business_id, u.user_id, u.full_name, month;
 
 CREATE VIEW v_product_sales AS
-SELECT p.product_id, p.product_name, strftime('%Y-%m', o.order_date) AS month,
+SELECT p.business_id, p.product_id, p.product_name, strftime('%Y-%m', o.order_date) AS month,
        SUM(oi.quantity) AS quantity, SUM(oi.quantity * oi.unit_price) AS revenue
 FROM order_items oi
 JOIN orders o   ON o.order_id = oi.order_id
 JOIN products p ON p.product_id = oi.product_id
 WHERE o.status <> 'Cancelled'
-GROUP BY p.product_id, p.product_name, month;
+GROUP BY p.business_id, p.product_id, p.product_name, month;
 
 CREATE VIEW v_client_sales AS
-SELECT c.client_id, c.full_name AS client, c.company_name, strftime('%Y-%m', o.order_date) AS month,
+SELECT c.business_id, c.client_id, c.full_name AS client, c.company_name, strftime('%Y-%m', o.order_date) AS month,
        COUNT(*) AS orders, SUM(o.total_amount) AS revenue, MAX(o.order_date) AS last_order
 FROM orders o
 JOIN clients c ON c.client_id = o.client_id
 WHERE o.status <> 'Cancelled'
-GROUP BY c.client_id, c.full_name, c.company_name, month;
+GROUP BY c.business_id, c.client_id, c.full_name, c.company_name, month;
 
 -- Sample data
+-- Two businesses of the same owner (Aida): the wholesale shop and her new print house (newspapers, paper, cards).
+INSERT INTO businesses (business_id, name, created_at) VALUES
+ (1, 'Connecta Wholesale', '2026-09-01 09:00'),
+ (2, 'Aida Print House',   '2026-11-15 09:00');
+
 INSERT INTO users (user_id, full_name, email, role, password_hash) VALUES
  (1, 'Aida Owner',     'owner@example.kz',   'Admin',
   'scrypt:32768:8:1$pDFqFMj6xRDq4SLy$4d9a61f2954c6e2b21c41a70c7152b21b2173498adb774be1fae2c9df04e1fb267c44556611e40bfbf2cd1f5302931084951beffdb452eaccc1c51118279807c'),
@@ -315,6 +426,15 @@ INSERT INTO users (user_id, full_name, email, role, password_hash) VALUES
   'scrypt:32768:8:1$zLBkqb5ZhyI8tE68$91ca70b0b2c1924f9374360cd21c87e38108baab82d565dc5058a8103c7b7ee3ad8e11275f330abc720ccdcce8a0a5f8836fa8c166e12f6289f9aacda79341f3'),
  (4, 'Erlan Storekeeper', 'store@example.kz', 'Warehouse',
   'scrypt:32768:8:1$7URLZGOzV5AIYE2W$0cfcbbb5078f02c5b6fb66364fae290405d548b5a2d4c696aed9a9e747899a04b55e906a960ad205a55311f57cd808d5f8090ca70d99f3691d370bbfaa1cff43');
+
+-- The owner can log in with her e-mail OR her phone (2.9)
+UPDATE users SET phone = '+77010000100' WHERE user_id = 1;
+
+-- Who works where: Aida is Admin in both businesses, Timur is a manager in both,
+-- Dana and the storekeeper work only in the wholesale shop.
+INSERT INTO business_members (business_id, user_id, role) VALUES
+ (1, 1, 'Admin'), (1, 2, 'Manager'), (1, 3, 'Manager'), (1, 4, 'Warehouse'),
+ (2, 1, 'Admin'), (2, 3, 'Manager');
 
 INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at, password_hash, email) VALUES
  (101, 'Aru Flowers',       '+77010000001', 'Aru Flowers LLP',  2, '2026-09-01',
@@ -363,6 +483,9 @@ INSERT INTO tasks VALUES
  (2, 103, 3, 'Confirm delivery time with Sunny Cafe', '2026-10-21 10:00', 'Done'),
  (3, 104, 3, 'Send price list to Green Market',       '2026-10-23 15:00', 'Overdue');
 
+-- The second business, Aida Print House (2.9), starts EMPTY on purpose: in the demo the owner switches to it
+-- and adds the first client, product and order herself – and sees that the wholesale data is not there.
+
 -- Example question 1: Which orders are bigger than 100,000 tenge? (VIP clients)
 -- SELECT order_id, client_id, total_amount FROM orders WHERE total_amount > 100000;
 
@@ -376,5 +499,5 @@ INSERT INTO tasks VALUES
 -- INSERT INTO orders VALUES (5005, 104, 3, '2026-10-25', '2026-10-27', 'New', 19000);
 -- INSERT INTO order_items VALUES (6, 5005, 4, 2, 9500);
 -- UPDATE products SET stock_quantity = stock_quantity - 2 WHERE product_id = 4;
--- INSERT INTO order_status_history VALUES (8, 5005, NULL, 'New', '2026-10-25 10:00', 3);
+-- INSERT INTO order_status_history VALUES (12, 5005, NULL, 'New', '2026-10-25 10:00', 3);
 -- COMMIT;   -- if any step fails: ROLLBACK;
