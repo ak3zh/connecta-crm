@@ -11,6 +11,7 @@ import pytest
 
 import db
 import features.password_reset as reset
+from features import mail
 from conftest import count
 
 
@@ -154,7 +155,7 @@ class FakeSMTP:
     """Stands in for a real mail server."""
     sent, fail = [], False
 
-    def __init__(self, host, port, timeout):
+    def __init__(self, host, port, timeout, context=None):
         self.host, self.port = host, port
 
     def __enter__(self):
@@ -165,18 +166,19 @@ class FakeSMTP:
     def __exit__(self, *args):
         return False
 
-    def starttls(self):
+    def starttls(self, context=None):
         pass
 
     def login(self, user, password):
         pass
 
-    def send_message(self, message):
+    def send_message(self, message, from_addr=None):
         FakeSMTP.sent.append(message)
 
 
 def test_real_mail_server(client, demo_mailbox, monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "smtp.example.kz")
+    monkeypatch.setattr(mail, "DEMO_DOMAINS", ())        # pretend dana@example.kz is a real mailbox
     monkeypatch.setattr(reset.smtplib, "SMTP", FakeSMTP)
     monkeypatch.setattr(FakeSMTP, "sent", [])
     monkeypatch.setattr(FakeSMTP, "fail", False)
@@ -188,6 +190,7 @@ def test_real_mail_server(client, demo_mailbox, monkeypatch):
 
 def test_mail_server_down_keeps_no_link(client, monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "smtp.example.kz")
+    monkeypatch.setattr(mail, "DEMO_DOMAINS", ())
     monkeypatch.setattr(reset.smtplib, "SMTP", FakeSMTP)
     monkeypatch.setattr(FakeSMTP, "fail", True)
     page = ask(client)
