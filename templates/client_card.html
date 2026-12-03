@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, avatar, whatsapp %}
+{% block title %}{{ client.full_name }}{% endblock %}
+{% block presenter %}Student 4 – Zhumash Assylbek{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('flow.clients') }}">← All clients</a></p>
+<h1>{{ client.full_name }}</h1>
+{% if client.company_name %}<p class="lead">{{ client.company_name }}</p>{% endif %}
+
+<section class="card">
+  <h2>What next?</h2>
+  <div class="next-steps">
+    <a class="btn" href="{{ url_for('new_order', client_id=client.client_id) }}">{{ icon('plus', 16) }} New order for {{ client.full_name }}</a>
+    {% if can_task %}<a class="btn btn-outline" href="#task">{{ icon('check', 16) }} Add a follow-up task</a>{% endif %}
+    {% if can_open is not defined or can_open('reorder.history') %}
+      <a class="btn btn-outline" href="{{ url_for('reorder.history', client_id=client.client_id) }}">{{ icon('list', 16) }} Order history</a>{% endif %}
+    {{ whatsapp(client.phone) }}
+  </div>
+</section>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Contacts</h2>
+    <dl class="details">
+      <dt>Phone</dt><dd>{{ client.phone|phone }}</dd>
+      <dt>E-mail</dt><dd>{{ client.email or '–' }}{% if client.email and not client.email_confirmed_at %} <span class="muted small">(not confirmed)</span>{% endif %}</dd>
+      <dt>Manager</dt><dd>{{ avatar(client.manager) }} {{ client.manager }}</dd>
+      <dt>Client since</dt><dd>{{ client.created_at }}</dd>
+      <dt>Online account</dt><dd>{{ 'yes' if client.password_hash else 'no' }}</dd>
+      <dt>Bought</dt><dd class="gold">{{ spent|money }}</dd>
+    </dl>
+  </section>
+
+  <section class="card" id="task">
+    <h2>Tasks</h2>
+    {% if tasks %}
+    <table>
+      <tr><th>Task</th><th>Due</th><th>Who</th><th>Status</th></tr>
+      {% for t in tasks %}
+        <tr><td>{{ t.title }}</td><td class="nowrap">{{ t.due_time }}</td><td>{{ t.manager }}</td>
+            <td><span class="status status-{{ 'Delivered' if t.status == 'Done' else ('Cancelled' if t.status == 'Overdue' else 'New') }}">{{ t.status }}</span></td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No tasks for this client yet.</p>{% endif %}
+
+    {% if can_task %}
+    <h3>Add a follow-up task</h3>
+    <form method="post" action="{{ url_for('tasks.new_task') }}">
+      <input type="hidden" name="client_id" value="{{ client.client_id }}">
+      <input type="hidden" name="back" value="client">
+      <label>What to do <input name="title" placeholder="Call about the next order" maxlength="150" required></label>
+      <div class="two-cols">
+        <label>Date <input type="date" name="due_date" required></label>
+        <label>Time <input type="time" name="due_hour" value="10:00"></label>
+      </div>
+      <label>Who <select name="user_id">
+        {% for m in managers %}<option value="{{ m.user_id }}" {{ 'selected' if m.user_id == me or (not me and m.full_name == client.manager) }}>{{ m.full_name }}</option>{% endfor %}
+      </select></label>
+      <div class="buttons"><button class="btn">Save the task</button></div>
+    </form>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Orders</h2>
+  {% if orders %}
+  <table>
+    <tr><th>Order</th><th>Date</th><th>Delivery</th><th>Status</th><th class="num-col">Total</th></tr>
+    {% for o in orders %}
+      <tr><td><a href="{{ url_for('order_page', order_id=o.order_id) }}">{{ o.order_id }}</a></td>
+          <td>{{ o.order_date }}</td><td>{{ o.delivery_date }}</td>
+          <td><span class="status status-{{ o.status }}">{{ o.status }}</span></td>
+          <td class="num-col">{{ o.total_amount|money }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}
+    <div class="empty-state"><p>No orders yet.</p>
+      <a class="btn" href="{{ url_for('new_order', client_id=client.client_id) }}">{{ icon('plus', 16) }} Create the first order</a></div>
+  {% endif %}
+</section>
+{% endblock %}
