@@ -41,7 +41,7 @@ def test_all_bad_data_is_rejected(client):
     log_in(client, ADMIN)
     before = [count(f"SELECT COUNT(*) FROM {t}") for t in ["users", "clients", "products", "orders", "tasks"]]
     page = client.post("/check").get_data(as_text=True)
-    assert page.count("Rejected ✓") == 12 and "NOT rejected" not in page and "12 of 12 rejected" in page
+    assert page.count("Rejected ✓") == 15 and "NOT rejected" not in page and "15 of 15 rejected" in page
     for text in ["CHECK constraint failed: phone", "CHECK constraint failed: email", "CHECK constraint failed: price",
                  "UNIQUE constraint failed: clients.phone", "UNIQUE constraint failed: users.email",
                  "UNIQUE constraint failed: orders.order_id", "FOREIGN KEY constraint failed", "client is deleted"]:
