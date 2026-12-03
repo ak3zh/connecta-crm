@@ -130,7 +130,7 @@
           {% endfor %}
           {% if next_tasks.get(t.task_id) %}<div class="muted nowrap">then #{{ next_tasks[t.task_id]|join(', #') }}</div>{% endif %}
         </td>
-        <td>{{ t.client }}</td><td>{{ t.phone }}</td><td>{{ t.manager }}</td>
+        <td>{% if client_card_url is defined %}<a href="{{ client_card_url(t.client_id) }}">{{ t.client }}</a>{% else %}{{ t.client }}{% endif %}</td><td>{{ t.phone }}</td><td>{{ t.manager }}</td>
         <td>{{ t.due_time }}</td><td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
         <td>
           {% if t.status != 'Done' and t.waits_open %}
