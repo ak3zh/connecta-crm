@@ -8,6 +8,8 @@ Every number comes from a VIEW in connecta_crm.sql (v_sales_by_manager_month, v_
 v_client_sales): the SELECT is saved in the database once, the page only adds the period (WHERE month ...).
 Cancelled orders are not sales, so the views leave them out.
 
+Several businesses (Database 2.9): every view has business_id, the page shows only the chosen business.
+
 Indexes: the page lists the indexes on the foreign keys and shows the query plan of the database
 (EXPLAIN QUERY PLAN) with the index ("SEARCH ... USING INDEX") and without it ("SCAN" = read every row).
 """
@@ -65,14 +67,17 @@ def period():
 @bp.route("/reports")
 def sales():
     conn = db.connect()
+    biz = db.business_id()
     months_all = [row[0] for row in conn.execute(
-        "SELECT month FROM v_sales_by_manager_month UNION SELECT strftime('%Y-%m', order_date) FROM orders ORDER BY 1")]
+        "SELECT month FROM v_sales_by_manager_month WHERE business_id = ? UNION "
+        "SELECT strftime('%Y-%m', o.order_date) FROM orders o JOIN clients c ON c.client_id = o.client_id "
+        "WHERE c.business_id = ? ORDER BY 1", (biz, biz))]
     first, last = period()
     first = first or (months_all[0] if months_all else None)
     last = last or (months_all[-1] if months_all else None)
     if first and last and first > last:
         first, last = last, first                    # "from" after "to": swap them
-    where, params = "WHERE month BETWEEN ? AND ?", (first or "0000-00", last or "9999-99")
+    where, params = "WHERE business_id = ? AND month BETWEEN ? AND ?", (biz, first or "0000-00", last or "9999-99")
 
     rows = conn.execute(f"SELECT manager, month, orders, revenue FROM v_sales_by_manager_month {where} "
                         f"ORDER BY manager, month", params).fetchall()
@@ -87,8 +92,9 @@ def sales():
 
     revenue = sum(line["revenue"] for line in managers.values())
     orders = sum(line["orders"] for line in managers.values())
-    cancelled = conn.execute("SELECT COUNT(*) FROM orders WHERE status = 'Cancelled' "
-                             "AND strftime('%Y-%m', order_date) BETWEEN ? AND ?", params).fetchone()[0]
+    cancelled = conn.execute("SELECT COUNT(*) FROM orders o JOIN clients c ON c.client_id = o.client_id "
+                             "WHERE c.business_id = ? AND o.status = 'Cancelled' "
+                             "AND strftime('%Y-%m', o.order_date) BETWEEN ? AND ?", params).fetchone()[0]
 
     products_sql = (f"SELECT product_name, SUM(quantity) AS quantity, SUM(revenue) AS revenue\n"
                     f"FROM v_product_sales {where}\nGROUP BY product_id, product_name\nORDER BY revenue DESC LIMIT 5;")
@@ -105,7 +111,8 @@ def sales():
               "without": plan(conn, sql.format(hint=" NOT INDEXED"))} for title, sql in PLAN_EXAMPLES]
     conn.close()
 
-    shown = lambda sql: sql.replace("?", f"'{first}'", 1).replace("?", f"'{last}'", 1)   # real values in the SQL box
+    shown = lambda sql: (sql.replace("?", str(biz), 1).replace("?", f"'{first}'", 1)
+                         .replace("?", f"'{last}'", 1))                            # real values in the SQL box
     return render_template(
         "reports.html", months_all=months_all, first=first, last=last, months=months, managers=managers,
         month_totals=month_totals, revenue=revenue, orders=orders, cancelled=cancelled,
