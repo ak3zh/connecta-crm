@@ -12,18 +12,20 @@ Reopen task: if Done was clicked by mistake, the task can be opened again, but o
   a confirm window, and you must choose WHO will follow it up and confirm it.
 New client: before saving we look for the same phone or the same name and show a WARNING window.
   "Save anyway" sends the row to the database: a duplicate phone is still rejected by UNIQUE.
+Several businesses (Database 2.9, Almas): the list, the counts, the managers and the clients are only those of
+  the business chosen at the top (db.business_id()). A task of another business cannot be changed from here.
 """
 import sqlite3
 from datetime import date
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 import db
 
 bp = Blueprint("tasks", __name__)
 NAV = [("tasks.tasks_page", "Tasks"), ("tasks.new_client", "Add client")]
 
-TASKS_SQL = """SELECT t.task_id, t.title, t.due_time, t.status, c.full_name AS client, c.phone,
+TASKS_SQL = """SELECT t.task_id, t.title, t.due_time, t.status, t.client_id, c.full_name AS client, c.phone,
        u.full_name AS manager,
        (SELECT COUNT(*) FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id
         WHERE d.task_id = t.task_id AND p.status <> 'Done') AS waits_open
@@ -38,7 +40,11 @@ LOCKED_SQL = ("EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks p ON p.task_
 # Every link: which task waits for which, with the title and status of the task it waits for
 DEPENDENCIES_SQL = """SELECT d.task_id, d.depends_on_task_id AS before_id, p.title, p.status
 FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id
+JOIN clients c ON c.client_id = p.client_id
+WHERE c.business_id = ?
 ORDER BY d.task_id, d.depends_on_task_id"""
+# A task of the chosen business (the business of its client): used in every UPDATE, so another business is safe
+IN_BUSINESS = "client_id IN (SELECT client_id FROM clients WHERE business_id = ?)"
 # Database message -> clear sentence (the rules are TRIGGERS and keys of TASK_DEPENDENCIES)
 ORDER_RULES = [("waits for is not done", "it waits for a task that is not Done yet"),
                ("later task is already done", "a task that waits for it is already Done – reopen that one first"),
@@ -60,11 +66,14 @@ SORTS = {"due": ("Due: soonest first", "t.status = 'Done', t.due_time"),
 
 DUPLICATES_SQL = """SELECT c.client_id, c.full_name, c.phone, u.full_name AS manager
 FROM clients c JOIN users u ON c.assigned_user_id = u.user_id
-WHERE c.phone = ? OR lower(c.full_name) = lower(?);"""
+WHERE c.phone = ? OR (lower(c.full_name) = lower(?) AND c.business_id = ?);"""
 
 
 def managers(conn):
-    return conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
+    """The managers of the chosen business (BUSINESS_MEMBERS, Database 2.9)."""
+    return conn.execute("SELECT u.user_id, u.full_name FROM users u JOIN business_members m ON m.user_id = u.user_id "
+                        "WHERE m.business_id = ? AND m.role = 'Manager' ORDER BY u.user_id",
+                        (db.business_id(),)).fetchall()
 
 
 def view_args():
@@ -89,7 +98,7 @@ def keep():
 
 def where(args, skip=None):
     """WHERE part + its ? values. skip='status' / 'manager' leaves one filter out: used to count the buttons."""
-    parts, params = [], []
+    parts, params = ["c.business_id = ?"], [db.business_id()]     # only the chosen business (2.9)
     if args["q"]:
         # Part of the task, the client name or the phone (spaces in a typed phone are ignored)
         parts.append("(t.title LIKE '%' || ? || '%' OR c.full_name LIKE '%' || ? || '%' "
@@ -123,16 +132,20 @@ def tasks_page():
     w, p = where(args, skip="manager")
     by_manager = dict(conn.execute(f"SELECT t.user_id, COUNT(*) {base} {w} GROUP BY t.user_id", p).fetchall())
     # Every manager, plus anyone else who has tasks (e.g. the Admin)
-    people = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager' "
-                          "OR user_id IN (SELECT user_id FROM tasks) ORDER BY full_name").fetchall()
-    total = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+    biz = db.business_id()
+    people = conn.execute("SELECT u.user_id, u.full_name FROM users u WHERE u.user_id IN "
+                          "(SELECT user_id FROM business_members WHERE business_id = ? AND role = 'Manager') "
+                          "OR u.user_id IN (SELECT t.user_id FROM tasks t WHERE t." + IN_BUSINESS + ") "
+                          "ORDER BY u.full_name", (biz, biz)).fetchall()
+    total = conn.execute("SELECT COUNT(*) FROM tasks WHERE " + IN_BUSINESS, (biz,)).fetchone()[0]
     waits_for, next_tasks = {}, {}
-    for link in conn.execute(DEPENDENCIES_SQL).fetchall():
+    for link in conn.execute(DEPENDENCIES_SQL, (biz,)).fetchall():
         waits_for.setdefault(link["task_id"], []).append(link)
         next_tasks.setdefault(link["before_id"], []).append(link["task_id"])
-    every_task = conn.execute("SELECT task_id, title, status FROM tasks ORDER BY task_id").fetchall()
-    clients = conn.execute("SELECT client_id, full_name FROM clients WHERE deleted_at IS NULL "
-                           "ORDER BY client_id").fetchall()       # deleted clients are not offered
+    every_task = conn.execute("SELECT task_id, title, status FROM tasks WHERE " + IN_BUSINESS + " ORDER BY task_id",
+                              (biz,)).fetchall()
+    clients = conn.execute("SELECT client_id, full_name FROM clients WHERE deleted_at IS NULL AND business_id = ? "
+                           "ORDER BY client_id", (biz,)).fetchall()       # deleted clients are not offered
     staff = managers(conn)
     conn.close()
     login = session.get("login") or {}
@@ -150,6 +163,11 @@ def new_task():
     due_time = f"{f['due_date']} {f.get('due_hour', '')}".strip() if f.get("due_date") else None
     after = f.get("after_task_id") or None            # optional: this task waits for another task
     conn = db.connect()
+    other = conn.execute("SELECT business_id FROM clients WHERE client_id = ?", (f.get("client_id") or None,)).fetchone()
+    if other is not None and other[0] != db.business_id():
+        conn.close()
+        flash("Task not saved: this client belongs to another business. Switch to that business first.", "error")
+        return redirect(url_for("tasks.tasks_page", **keep()))
     task_id = conn.execute("SELECT COALESCE(MAX(task_id), 0) + 1 FROM tasks").fetchone()[0]
     conn.execute("BEGIN")                             # the task and its link are saved together or not at all
     try:
@@ -167,6 +185,9 @@ def new_task():
         flash(f"Task not saved: {e} (a required field is empty or the client/manager/task does not exist).", "error")
     finally:
         conn.close()
+    # User flow: a task added on the client card goes back to the card (features/flow.py)
+    if f.get("back") == "client" and f.get("client_id", "").isdigit() and "flow.client_card" in current_app.view_functions:
+        return redirect(url_for("flow.client_card", client_id=int(f["client_id"])))
     return redirect(url_for("tasks.tasks_page", **keep()))
 
 
@@ -174,8 +195,8 @@ def new_task():
 def complete_task(task_id):
     conn = db.connect()
     try:
-        changed = conn.execute("UPDATE tasks SET status = 'Done' WHERE task_id = ? AND status <> 'Done'",
-                               (task_id,)).rowcount
+        changed = conn.execute("UPDATE tasks SET status = 'Done' WHERE task_id = ? AND status <> 'Done' AND "
+                               + IN_BUSINESS, (task_id, db.business_id())).rowcount
     except sqlite3.IntegrityError as e:
         # The TRIGGER task_waits_for_previous said no: name the tasks it still waits for
         before = conn.execute("SELECT p.task_id FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id "
@@ -201,8 +222,8 @@ def reopen_task(task_id):
     conn = db.connect()
     try:
         # The FOREIGN KEY rule checks that this manager exists
-        changed = conn.execute("UPDATE tasks SET status = 'Open', user_id = ? WHERE task_id = ? AND status = 'Done'",
-                               (user_id, task_id)).rowcount
+        changed = conn.execute("UPDATE tasks SET status = 'Open', user_id = ? WHERE task_id = ? AND status = 'Done' "
+                               "AND " + IN_BUSINESS, (user_id, task_id, db.business_id())).rowcount
         if changed:
             flash(f"Task {task_id} reopened: status Open again, manager {user_id} must follow it up.", "ok")
         else:
@@ -223,6 +244,14 @@ def link_tasks():
         flash("Choose both tasks. Nothing was changed.", "error")
         return redirect(url_for("tasks.tasks_page", **keep()))
     conn = db.connect()
+    mine = conn.execute("SELECT COUNT(*) FROM tasks WHERE task_id IN (?, ?) AND " + IN_BUSINESS,
+                        (task_id, before_id, db.business_id())).fetchone()[0]
+    if mine < 2 and task_id != before_id:
+        exist = conn.execute("SELECT COUNT(*) FROM tasks WHERE task_id IN (?, ?)", (task_id, before_id)).fetchone()[0]
+        if exist == 2:                                # both exist, but one is a task of another business
+            conn.close()
+            flash("Not linked: both tasks must belong to the chosen business. Nothing was changed.", "error")
+            return redirect(url_for("tasks.tasks_page", **keep()))
     try:
         conn.execute("INSERT INTO task_dependencies VALUES (?, ?)", (task_id, before_id))
         flash(f"Linked: task {task_id} can be done only after task {before_id} "
@@ -237,8 +266,9 @@ def link_tasks():
 @bp.route("/tasks/<int:task_id>/unlink/<int:before_id>", methods=["POST"])
 def unlink_tasks(task_id, before_id):
     conn = db.connect()
-    removed = conn.execute("DELETE FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ?",
-                           (task_id, before_id)).rowcount
+    removed = conn.execute("DELETE FROM task_dependencies WHERE task_id = ? AND depends_on_task_id = ? "
+                           "AND task_id IN (SELECT task_id FROM tasks WHERE " + IN_BUSINESS + ")",
+                           (task_id, before_id, db.business_id())).rowcount
     conn.close()
     if removed:
         flash(f"Link removed: task {task_id} no longer waits for task {before_id}.", "ok")
@@ -254,16 +284,20 @@ def new_client():
     conn = db.connect()
     if request.method == "POST":
         phone, name = form.get("phone", "").strip(), form.get("full_name", "").strip()
-        duplicates = conn.execute(DUPLICATES_SQL, (phone, name)).fetchall()
+        duplicates = conn.execute(DUPLICATES_SQL, (phone, name, db.business_id())).fetchall()
         if not duplicates or form.get("confirm") == "yes":
             client_id = conn.execute("SELECT COALESCE(MAX(client_id), 0) + 1 FROM clients").fetchone()[0]
             try:
-                conn.execute("INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at) "
-                             "VALUES (?, ?, ?, ?, ?, ?)",
+                conn.execute("INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at, "
+                             "business_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
                              (client_id, name or None, phone or None, form.get("company_name", "").strip() or None,
-                              form.get("assigned_user_id") or None, date.today().isoformat()))
+                              form.get("assigned_user_id") or None, date.today().isoformat(), db.business_id()))
                 conn.close()
-                flash(f"Client {client_id} '{name}' saved: 1 row in CLIENTS.", "ok")
+                flash(f"Client {client_id} '{name}' saved: 1 row in CLIENTS. What next? Create the first order "
+                      f"or a follow-up task right on this page.", "ok")
+                # User flow (Assylbek): straight to the card of the new client, with the next steps on it
+                if "flow.client_card" in current_app.view_functions:
+                    return redirect(url_for("flow.client_card", client_id=client_id))
                 return redirect(url_for("tables") + "#clients")
             except sqlite3.IntegrityError as e:
                 duplicates = []                          # the database has the last word: show its rule
@@ -271,6 +305,8 @@ def new_client():
                     error = "UNIQUE rule: a client with this phone already exists."
                 elif "phone GLOB" in str(e):
                     error = "CHECK rule: phone must look like +7XXXXXXXXXX."
+                elif "does not work in the business" in str(e):
+                    error = "Business rule (TRIGGER): this manager does not work in the chosen business."
                 else:
                     error = "NOT NULL rule: name, phone and manager are required."
                 error += f" SQLite error: {e}. Nothing was saved."
