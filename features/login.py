@@ -1,7 +1,7 @@
 """Login page – Aslanbek (Application & Development).
 
 Two ways to log in, both with a password:
-  - staff (Admin, Manager, Warehouse): email from USERS + password;
+  - staff (Admin, Manager, Warehouse): email OR phone from USERS + password (phone since Database 2.9);
   - client: phone from CLIENTS (phone is UNIQUE) + password.
 The password is NEVER saved. USERS and CLIENTS keep only password_hash
 (werkzeug: scrypt + a random salt). At login we hash what was typed and compare.
@@ -34,8 +34,10 @@ def login_page():
 @bp.route("/login/staff", methods=["POST"])
 def staff_login():
     conn = db.connect()
-    user = conn.execute("SELECT user_id, full_name, role, password_hash FROM users WHERE email = ?",
-                        (request.form.get("email", "").strip(),)).fetchone()
+    typed = request.form.get("email", "").strip()
+    # the same login for all businesses of this person: e-mail or (Database 2.9) phone
+    user = conn.execute("SELECT user_id, full_name, role, password_hash FROM users WHERE lower(email) = ? OR phone = ?",
+                        (typed.lower(), typed.replace(" ", ""))).fetchone()
     conn.close()
     if not password_ok(user, request.form.get("password", "")):
         flash(WRONG, "error")

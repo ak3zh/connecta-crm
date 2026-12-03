@@ -8,6 +8,7 @@ Before saving, a check page shows every line: the old price, the price NOW, and 
 The new order is saved by db.create_order – the same ONE transaction as the New order page:
 ORDERS + ORDER_ITEMS (current prices) + stock - quantity + status history. If one step fails
 (not enough stock, the client is archived), the database rejects it and NOTHING is saved (ROLLBACK).
+Several businesses (Database 2.9): staff see only the orders of the business chosen at the top.
 """
 from datetime import date, timedelta
 
@@ -60,8 +61,9 @@ def staff_id():
 
 def load_order(conn, order_id):
     """The order, but a client gets only his own (another client's order = 403, a missing one = 404)."""
-    order = conn.execute(HISTORY_SQL + " WHERE o.order_id = ?", (order_id,)).fetchone()
-    if order is None:
+    order = conn.execute(HISTORY_SQL + " WHERE o.order_id = ? AND c.business_id = ?",
+                         (order_id, db.business_id())).fetchone()
+    if order is None:                            # no such order, or an order of another business
         abort(404)
     if my_client_id() is not None and order["client_id"] != my_client_id():
         abort(403)
@@ -79,13 +81,15 @@ def new_dates(order):
 def history():
     conn = db.connect()
     chosen = my_client_id() or request.args.get("client_id", type=int)
+    biz = db.business_id()
     if chosen:
-        orders = conn.execute(HISTORY_SQL + " WHERE o.client_id = ? ORDER BY o.order_date DESC, o.order_id DESC",
-                              (chosen,)).fetchall()
+        orders = conn.execute(HISTORY_SQL + " WHERE o.client_id = ? AND c.business_id = ? "
+                              "ORDER BY o.order_date DESC, o.order_id DESC", (chosen, biz)).fetchall()
     else:
-        orders = conn.execute(HISTORY_SQL + " ORDER BY o.order_date DESC, o.order_id DESC").fetchall()
+        orders = conn.execute(HISTORY_SQL + " WHERE c.business_id = ? ORDER BY o.order_date DESC, o.order_id DESC",
+                              (biz,)).fetchall()
     clients = [] if my_client_id() else conn.execute(
-        "SELECT client_id, full_name FROM clients ORDER BY full_name").fetchall()
+        "SELECT client_id, full_name FROM clients WHERE business_id = ? ORDER BY full_name", (biz,)).fetchall()
     last = conn.execute(LAST_ORDER_SQL, (chosen,)).fetchone() if chosen else None
     conn.close()
     return render_template("order_history.html", orders=orders, clients=clients, chosen=chosen,
