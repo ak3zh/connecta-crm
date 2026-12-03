@@ -1,0 +1,89 @@
+КАК ВЫЛОЖИТЬ CONNECTA CRM В ИНТЕРНЕТ БЕСПЛАТНО (PythonAnywhere, ~20 минут)
+=========================================================================
+Итог: сайт по адресу https://ВАШЛОГИН.pythonanywhere.com, работает 24/7, база (SQLite) хранится на диске
+и не пропадает, письма уходят через ваш Gmail. Карта не нужна.
+
+Почему PythonAnywhere, а не Render: бесплатный Render с сентября 2025 закрывает порты почты (587/465) –
+письма CRM там не уйдут, а база-файл стирается при каждом перезапуске. Бесплатный PythonAnywhere разрешает
+Gmail и хранит файлы.
+
+Что нужно: архив connecta-crm-deploy.zip (без паролей и без вашей локальной базы) и ваш файл .env.
+ВЕЗДЕ ниже ВАШЛОГИН = имя, которое вы выберете при регистрации (например connectacrm).
+
+ШАГ 1. Регистрация
+  https://www.pythonanywhere.com → Pricing & signup → «Create a Beginner account» (бесплатный).
+  Имя пользователя = адрес сайта (connectacrm → connectacrm.pythonanywhere.com). Подтвердите e-mail.
+
+ШАГ 2. Загрузить архив
+  Вкладка Files → кнопка «Upload a file» → выбрать connecta-crm-deploy.zip.
+
+ШАГ 3. Распаковать и установить Flask
+  Вкладка Consoles → «Bash». В чёрном окне по одной строке (Enter после каждой):
+      unzip connecta-crm-deploy.zip
+      mkvirtualenv --python=python3.13 connecta
+      pip install flask
+      python -c "import secrets; print(secrets.token_hex(32))"
+  Если python3.13 нет – напишите python3.12 или python3.11 (то же число потом в шаге 5).
+  Последняя строка напечатает длинный набор букв и цифр – скопируйте его (это SECRET_KEY).
+
+ШАГ 4. Файл настроек .env на сервере
+  Вкладка Files → папка connecta-crm → в поле «New file» напишите .env → Create.
+  Вставьте (свои значения: почта и пароль приложения – как в .env на вашем Mac):
+      SECRET_KEY=длинный-набор-из-шага-3
+      SITE_URL=https://ВАШЛОГИН.pythonanywhere.com
+      MAIL_BACKGROUND=0
+      SMTP_HOST=smtp.gmail.com
+      SMTP_PORT=587
+      SMTP_USER=ваша.почта@gmail.com
+      SMTP_PASSWORD=16 букв пароля приложения
+      SMTP_FROM=Connecta CRM <ваша.почта@gmail.com>
+  Кнопка Save. Этот файл видите только вы; на GitHub его не загружать.
+
+ШАГ 5. Создать сайт
+  Вкладка Web → «Add a new web app» → Next → «Manual configuration» (НЕ «Flask»!) → Python 3.13 → Next.
+  На странице сайта заполните:
+    Code:
+      Source code:        /home/ВАШЛОГИН/connecta-crm
+      Working directory:  /home/ВАШЛОГИН/connecta-crm
+    Virtualenv:           /home/ВАШЛОГИН/.virtualenvs/connecta
+    Static files:  URL /static/   Directory /home/ВАШЛОГИН/connecta-crm/static
+    Security:      Force HTTPS → Enabled
+  Там же ссылка «WSGI configuration file» (/var/www/..._wsgi.py) → открыть → УДАЛИТЬ всё, вставить 3 строки:
+      import sys
+      sys.path.insert(0, '/home/ВАШЛОГИН/connecta-crm')
+      from wsgi import application
+  Save. Вернуться на вкладку Web → зелёная кнопка «Reload».
+
+ШАГ 6. Открыть сайт
+  https://ВАШЛОГИН.pythonanywhere.com → страница входа. База создаётся сама при первом открытии.
+
+ШАГ 7. СРАЗУ сменить пароль владельца (важно!)
+  Пароль demo1234 написан в README на GitHub – его знают все. Войдите owner@example.kz / demo1234 →
+  значок 🔑 в шапке → новый пароль. Иначе любой может войти владельцем, скачать бэкапы и слать письма
+  с вашего Gmail через страницу Mail. Желательно сменить и у dana@, timur@, store@example.kz.
+  Кнопка «Reset demo data» возвращает все пароли к demo1234 – после неё смените снова.
+  Новые пароли – только команде, не в README.
+
+ШАГ 8. Проверить почту на сервере
+  Вкладка Consoles → Bash:
+      cd connecta-crm && workon connecta && python -m features.mail ваша.почта@gmail.com
+  Нужны 4 строки «ok». Или на сайте: войти владельцем → Mail → «Send the test e-mail».
+  Если Google прислал «Попытка входа заблокирована / новый вход» – нажмите «Это я» и повторите.
+
+КАЖДЫЙ МЕСЯЦ (иначе сайт остановится)
+  Бесплатный сайт работает 1 месяц после последнего продления. Раз в месяц: войти на pythonanywhere.com →
+  Web → кнопка «Run until 1 month from today». Файлы и база при остановке НЕ удаляются – кнопка включает обратно.
+
+КАК ОБНОВИТЬ САЙТ (новая версия кода)
+  Files → загрузить новый connecta-crm-deploy.zip → Bash:
+      unzip -o connecta-crm-deploy.zip
+  → Web → Reload. База (connecta.db) и .env НЕ затираются – их нет в архиве.
+
+ЕСЛИ НЕ ОТКРЫВАЕТСЯ
+  Web → «Error log» (ссылка внизу) – последние строки покажут причину.
+  «Something went wrong :-(» → почти всегда опечатка в WSGI-файле или в пути Virtualenv (шаг 5).
+  «No module named flask» → не выполнен шаг 3 или в Virtualenv другой путь.
+
+ОГРАНИЧЕНИЯ БЕСПЛАТНОГО ПЛАНА (для презентации хватает)
+  1 сайт, ~100 секунд работы процессора в день (потом сайт медленнее, но работает), 512 МБ на диске,
+  адрес только ВАШЛОГИН.pythonanywhere.com, почта – только через Gmail.
