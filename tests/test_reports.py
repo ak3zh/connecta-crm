@@ -37,7 +37,8 @@ def test_report_totals_and_managers(client):
     html = page(client)
     assert "210,500 ₸" in html and "52,625 ₸" in html                   # revenue and the average of 4 orders
     assert "191,500 ₸" in html and "19,000 ₸" in html and "2026-10" in html
-    assert "FROM v_sales_by_manager_month WHERE month BETWEEN &#39;2026-10&#39; AND &#39;2026-10&#39;" in html   # quotes as HTML
+    assert ("FROM v_sales_by_manager_month WHERE business_id = 1 AND month BETWEEN &#39;2026-10&#39; AND &#39;2026-10&#39;"
+            in html)                                                    # quotes as HTML; only the chosen business (2.9)
 
 
 def test_cancelled_orders_are_not_sales(client):
@@ -70,7 +71,7 @@ def test_top_products_and_vip_client(client):
 
 @sqlite_only
 def test_indexes_and_query_plans(client):
-    assert count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'") == 12
+    assert count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'") == 15     # 12 + 3 for the businesses (2.9)
     conn = db.connect()
     with_index = " ".join(r["detail"] for r in conn.execute(
         "EXPLAIN QUERY PLAN SELECT * FROM orders WHERE client_id = 101"))

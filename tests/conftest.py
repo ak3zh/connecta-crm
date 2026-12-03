@@ -14,6 +14,20 @@ import app as crm  # noqa: E402
 import db  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def no_real_mail(tmp_path, monkeypatch):
+    """The tests never send a real e-mail, even when .env has a Gmail account: no mail server,
+    and every e-mail (order news ...) goes to a temporary outbox/ folder."""
+    for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM", "SMTP_PORT", "SITE_URL", "NOTIFY_CLIENTS"):
+        monkeypatch.delenv(name, raising=False)
+    try:
+        from features import mail
+        monkeypatch.setattr(mail, "OUTBOX", str(tmp_path / "mail_outbox"))
+        monkeypatch.setattr(mail, "RECENT", type(mail.RECENT)(maxlen=20))
+    except ImportError:
+        pass
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "connecta.db"))
@@ -23,6 +37,12 @@ def client(tmp_path, monkeypatch):
     # The real site needs a login for every page (features/access.py, DEMO_MODE off).
     # Most checks test the logic of a page, so they run in demo mode; the access tests switch it off themselves.
     crm.app.config["DEMO_MODE"] = True
+    try:                               # the request counter of clients (ban after 20 requests in 10 s) lives in memory:
+        from features import access    # every test starts with an empty one, so many tests in a row are not "an attack"
+        monkeypatch.setattr(access, "HITS", {})
+        monkeypatch.setattr(access, "BANNED", {})
+    except (ImportError, AttributeError):
+        pass
     return crm.app.test_client()
 
 
