@@ -11,10 +11,17 @@
 The answer on the page is always the same ("if this e-mail belongs to an account ..."),
 so nobody can find out which e-mails are real. At most 3 links per account in 15 minutes (no e-mail spam).
 
-How the e-mail is sent:
-  - a mail server is set (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM) -> a real e-mail;
+How the e-mail is sent (features/mail.py, the same for the whole CRM):
+  - a mail server is set (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM) -> a real e-mail,
+    e.g. Gmail with an app password (MAIL_SETUP_RU.txt);
   - no mail server (the class demo, no internet) -> the e-mail is saved as a file in the folder outbox/
     of the project. Double-click the .eml file: it opens in Mail / Outlook like a normal e-mail.
+
+New password (week of 2026-12-03):
+  - after a reset the person gets a second e-mail "your password was changed" – if it was not him,
+    he knows at once (like Google and banks do);
+  - a logged-in person (staff or client) can set a new password himself: /account/password asks for the
+    CURRENT password first, then the new one twice. Only the new hash is saved, and the same e-mail is sent.
 """
 import hashlib
 import html
@@ -27,10 +34,15 @@ from datetime import datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formatdate
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
-from werkzeug.security import generate_password_hash
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+
+try:
+    from features import mail                        # one place for every e-mail (Gmail etc.)
+except ImportError:
+    mail = None
 
 bp = Blueprint("password_reset", __name__)
 
@@ -38,7 +50,8 @@ bp = Blueprint("password_reset", __name__)
 try:
     from features import access
     access.ALWAYS_OPEN.update({"password_reset.forgot", "password_reset.reset"})
-except ImportError:
+    access.ANY_LOGIN.add("password_reset.change")    # every logged-in person may change his own password
+except (ImportError, AttributeError):
     pass
 
 LINK_MINUTES = 30                        # the link works 30 minutes
@@ -69,8 +82,17 @@ def mail_server():
 
 @bp.app_context_processor
 def reset_link():
-    """The Log in pages show "Forgot password?" only when this file is there (password_reset_link is defined)."""
-    return {"password_reset_link": url_for("password_reset.forgot")}
+    """The Log in pages show "Forgot password?" only when this file is there (password_reset_link is defined);
+    the top bar shows "Change password" to a logged-in person."""
+    return {"password_reset_link": url_for("password_reset.forgot"),
+            "change_password_link": url_for("password_reset.change")}
+
+
+def full_link(endpoint, **values):
+    """A full link for the e-mail (SITE_URL from .env wins, see features/mail.py)."""
+    if mail is not None:
+        return mail.link(endpoint, **values)
+    return url_for(endpoint, _external=True, **values)
 
 
 def send_email(to, name, link):
@@ -95,6 +117,8 @@ def send_email(to, name, link):
         f'<p style="color:#555">The link works {LINK_MINUTES} minutes and only once. If you did not ask for it, '
         f'just ignore this e-mail &ndash; your password stays the same.</p><p>Connecta CRM</p>', subtype="html")
 
+    if mail is not None:
+        return mail.send(message, outbox=OUTBOX)
     if mail_server():
         with smtplib.SMTP(mail_server(), int(os.environ.get("SMTP_PORT", "587")), timeout=10) as smtp:
             if os.environ.get("SMTP_STARTTLS", "1") == "1":
@@ -133,7 +157,7 @@ def forgot():
                                  "VALUES (?, ?, ?, ?)", (user["user_id"], hash_token(token), stamp(created),
                                                          stamp(created + timedelta(minutes=LINK_MINUTES))))
                     # The token goes in the query string (?token=...), not in the path: the audit log saves only the path
-                    send_email(user["email"], user["full_name"], url_for("password_reset.reset", token=token, _external=True))
+                    send_email(user["email"], user["full_name"], full_link("password_reset.reset", token=token))
                     conn.execute("COMMIT")
                 except (OSError, smtplib.SMTPException, sqlite3.Error) as e:
                     conn.execute("ROLLBACK")             # the e-mail was not sent: do not keep a link nobody got
@@ -186,12 +210,80 @@ def reset():
             conn.execute("COMMIT")
             conn.close()
             unlock(link["email"])
-            flash(f"Password changed for {link['email']}. Only its hash was saved. You can log in now.", "ok")
+            told = tell_password_changed(link["email"], link["full_name"])
+            flash(f"Password changed for {link['email']}. Only its hash was saved. You can log in now."
+                  + (" We also sent an e-mail that the password was changed." if told else ""), "ok")
             warehouse = link["role"] == "Warehouse" and "warehouse.login" in current_app.view_functions
             return redirect(url_for("warehouse.login" if warehouse else "login.login_page"))
     conn.close()
     return render_template("password_reset.html", problem=None, token=token, email=link["email"],
                            error=error, min_password=MIN_PASSWORD), (400 if error else 200)
+
+
+def tell_password_changed(to, name):
+    """The second e-mail: "your password was changed". If it fails, the new password still works."""
+    message = EmailMessage()
+    message["Subject"] = "Connecta CRM: your password was changed"
+    message["From"] = os.environ.get("SMTP_FROM", "Connecta CRM <no-reply@connecta.local>")
+    message["To"] = to
+    message["Date"] = formatdate(localtime=True)
+    when = now().strftime("%d.%m.%Y %H:%M")
+    message.set_content(
+        f"Hello {name},\n\nthe password of your Connecta CRM account was changed on {when}.\n\n"
+        f"If it was you, everything is fine. If it was NOT you, open \"Forgot password?\" on the login page "
+        f"at once and choose a new password, and tell the owner of the CRM.\n\nConnecta CRM")
+    message.add_alternative(
+        f"<p>Hello {html.escape(name)},</p><p>the password of your Connecta CRM account was changed on "
+        f"<strong>{when}</strong>.</p><p>If it was you, everything is fine. If it was <strong>not</strong> you, "
+        f"open &laquo;Forgot password?&raquo; on the login page at once and choose a new password.</p>"
+        f"<p>Connecta CRM</p>", subtype="html")
+    try:
+        if mail is not None:
+            mail.send(message, outbox=OUTBOX)
+        else:
+            os.makedirs(OUTBOX, exist_ok=True)
+            with open(os.path.join(OUTBOX, f"{now():%Y-%m-%d_%H-%M-%S}_changed.eml"), "wb") as f:
+                f.write(bytes(message))
+        return True
+    except (OSError, smtplib.SMTPException) as e:
+        current_app.logger.warning("'Password changed' e-mail not sent: %s", e)
+        return False
+
+
+@bp.route("/account/password", methods=["GET", "POST"])
+def change():
+    """A logged-in person sets a new password: the current one first (somebody at an open laptop cannot do it)."""
+    login = session.get("login")
+    if not login:
+        flash("Log in first.", "error")
+        return redirect(url_for("login.login_page"))
+    table, key = ("users", "user_id") if login["kind"] == "user" else ("clients", "client_id")
+    conn = db.connect()
+    me = conn.execute(f"SELECT {key} AS id, full_name, email, password_hash FROM {table} WHERE {key} = ?",
+                      (login["id"],)).fetchone()
+    error = None
+    if request.method == "POST":
+        password, again = request.form.get("password", ""), request.form.get("password2", "")
+        if not me or not me["password_hash"] or not check_password_hash(me["password_hash"],
+                                                                        request.form.get("current", "")):
+            error = "The current password is wrong. Nothing was changed."
+        elif len(password) < MIN_PASSWORD:
+            error = f"The new password must have at least {MIN_PASSWORD} characters."
+        elif password != again:
+            error = "The two new passwords are not the same."
+        elif check_password_hash(me["password_hash"], password):
+            error = "The new password is the same as the current one. Choose another one."
+        else:
+            conn.execute(f"UPDATE {table} SET password_hash = ? WHERE {key} = ?",
+                         (generate_password_hash(password), login["id"]))
+            conn.close()
+            told = me["email"] and tell_password_changed(me["email"], me["full_name"])
+            flash("Your password was changed: only the new hash was saved."
+                  + (f" We sent an e-mail about it to {me['email']}." if told else ""), "ok")
+            return redirect(url_for("home"))
+    conn.close()
+    return render_template("password_change.html", error=error, min_password=MIN_PASSWORD,
+                           email=me["email"] if me else None), (400 if error else 200)
 
 
 def unlock(email):

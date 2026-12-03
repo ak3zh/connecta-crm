@@ -8,6 +8,8 @@ A warehouse employee:
     or the digits are typed by hand) -> the product, its price and current stock appear automatically;
   - receives a delivery: types how many items arrived -> stock_quantity = stock_quantity + arrived;
   - creates a new product from zero (price > 0, unique 13-digit barcode are checked by the DATABASE).
+Several businesses (Database 2.9): the list, the scan and the deliveries are only for the products of the
+business chosen at the top (db.business_id()); a new product belongs to this business.
 """
 import sqlite3
 
@@ -31,6 +33,14 @@ SORTS = {"id": ("ID", "product_id"),
          "name": ("Name A–Z", "product_name"),
          "stock": ("Stock: lowest first", "stock_quantity, product_name"),
          "price": ("Price: highest first", "price DESC, product_name")}
+
+
+def has_businesses(conn):
+    try:
+        conn.execute("SELECT 1 FROM business_members LIMIT 1")
+        return True
+    except sqlite3.Error:
+        return False
 
 
 def staff_logged_in():
@@ -105,19 +115,22 @@ def dashboard():
     conn = db.connect()
 
     # Search by part of the name OR part of the barcode. The text goes in as a ? parameter (no SQL injection).
+    biz = db.business_id()
     products = conn.execute(
         f"SELECT * FROM products "
-        f"WHERE (product_name LIKE '%' || ? || '%' OR barcode LIKE '%' || ? || '%') "
+        f"WHERE business_id = ? AND (product_name LIKE '%' || ? || '%' OR barcode LIKE '%' || ? || '%') "
         f"AND {STOCK_FILTERS[args['stock']][1]} ORDER BY {SORTS[args['sort']][1]}",
-        (args["q"], args["q"])).fetchall()
+        (biz, args["q"], args["q"])).fetchall()
     numbers = conn.execute(f"SELECT COUNT(*) AS all_, SUM(stock_quantity < {LOW_STOCK}) AS low, "
-                           f"SUM(stock_quantity = 0) AS out FROM products").fetchone()
+                           f"SUM(stock_quantity = 0) AS out FROM products WHERE business_id = ?", (biz,)).fetchone()
 
     found, scan_error = None, None
     if code:
-        found = conn.execute("SELECT * FROM products WHERE barcode = ?", (code,)).fetchone()
+        found = conn.execute("SELECT * FROM products WHERE barcode = ? AND business_id = ?", (code, biz)).fetchone()
         if found is None:
-            scan_error = why_not_found(code)
+            other = conn.execute("SELECT 1 FROM products WHERE barcode = ?", (code,)).fetchone()
+            scan_error = ("This barcode belongs to a product of another business. Switch the business at the top."
+                          if other else why_not_found(code))
     conn.close()
     counts = {"all": numbers["all_"], "low": numbers["low"] or 0, "out": numbers["out"] or 0}
     return render_template("warehouse_dashboard.html", products=products, args=args, counts=counts,
@@ -139,13 +152,19 @@ def register():
             conn = db.connect()
             user_id = conn.execute("SELECT COALESCE(MAX(user_id), 0) + 1 FROM users").fetchone()[0]
             try:
+                conn.execute("BEGIN")             # the account + its place in the business: together
                 conn.execute("INSERT INTO users (user_id, full_name, email, role, password_hash) "
                              "VALUES (?, ?, ?, 'Warehouse', ?)",
                              (user_id, form.get("full_name", "").strip() or None,
                               form.get("email", "").strip().lower() or None, generate_password_hash(password)))
+                if has_businesses(conn):          # Database 2.9: he works in the warehouse of business 1
+                    conn.execute("INSERT INTO business_members (business_id, user_id, role) VALUES (1, ?, 'Warehouse')",
+                                 (user_id,))
+                conn.execute("COMMIT")
                 flash(f"Account created: user {user_id} with role Warehouse. Only the password hash was saved.", "ok")
                 return redirect(url_for("warehouse.login"))
             except sqlite3.IntegrityError as e:
+                conn.execute("ROLLBACK")
                 if "UNIQUE" in str(e):
                     error = "UNIQUE rule: this email is already registered."
                 elif "email LIKE" in str(e):
@@ -188,10 +207,10 @@ def create_product():
     product_id = conn.execute("SELECT COALESCE(MAX(product_id), 0) + 1 FROM products").fetchone()[0]
     code = code or db.new_barcode(product_id)                  # empty field = our own 200... shop barcode
     try:
-        conn.execute("INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) "
-                     "VALUES (?, ?, ?, ?, ?)",
+        conn.execute("INSERT INTO products (product_id, product_name, price, stock_quantity, barcode, business_id) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
                      (product_id, f.get("product_name", "").strip() or None,
-                      f.get("price") or None, f.get("stock_quantity") or None, code))
+                      f.get("price") or None, f.get("stock_quantity") or None, code, db.business_id()))
         flash(f"Product {product_id} '{f['product_name'].strip()}' created with barcode {code}.", "ok")
         return redirect(url_for("warehouse.dashboard", barcode=code, **keep()))
     except sqlite3.IntegrityError as e:
@@ -227,8 +246,8 @@ def receive_stock():
     conn = db.connect()
     # Add to the old stock, do not overwrite it: 8 in stock + 10 arrived = 18.
     # RETURNING gives back the new row from the same statement, so we can show "8 -> 18".
-    row = conn.execute("UPDATE products SET stock_quantity = stock_quantity + ? WHERE barcode = ? "
-                       "RETURNING product_name, stock_quantity", (arrived, code)).fetchone()
+    row = conn.execute("UPDATE products SET stock_quantity = stock_quantity + ? WHERE barcode = ? AND business_id = ? "
+                       "RETURNING product_name, stock_quantity", (arrived, code, db.business_id())).fetchone()
     conn.close()
     if row:
         flash(f"Delivery received: {row['product_name']} {row['stock_quantity'] - arrived} + {arrived} = "
