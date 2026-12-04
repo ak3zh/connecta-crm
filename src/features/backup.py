@@ -37,7 +37,7 @@ try:
 except ImportError:
     pass
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = db.ROOT                                      # the project folder (backups/ is next to src/)
 KEEP = 30
 # The order of the tables: a row comes after the rows it points to (FOREIGN KEY)
 TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "order_status_history", "tasks",

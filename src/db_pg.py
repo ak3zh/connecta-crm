@@ -146,7 +146,7 @@ def pragma(sql):
 
 # ---------- errors in the SQLite words ----------
 
-SQLITE_SQL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "connecta_crm.sql")
+SQLITE_SQL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "seed", "connecta_crm.sql")
 
 
 def sqlite_checks():

@@ -46,7 +46,7 @@ Gmail и хранит файлы.
       Source code:        /home/ВАШЛОГИН/connecta-crm
       Working directory:  /home/ВАШЛОГИН/connecta-crm
     Virtualenv:           /home/ВАШЛОГИН/.virtualenvs/connecta
-    Static files:  URL /static/   Directory /home/ВАШЛОГИН/connecta-crm/static
+    Static files:  URL /static/   Directory /home/ВАШЛОГИН/connecta-crm/src/static
     Security:      Force HTTPS → Enabled
   Там же ссылка «WSGI configuration file» (/var/www/..._wsgi.py) → открыть → УДАЛИТЬ всё, вставить 3 строки:
       import sys
@@ -66,7 +66,7 @@ Gmail и хранит файлы.
 
 ШАГ 8. Проверить почту на сервере
   Вкладка Consoles → Bash:
-      cd connecta-crm && workon connecta && python -m features.mail ваша.почта@gmail.com
+      cd connecta-crm/src && workon connecta && python -m features.mail ваша.почта@gmail.com
   Нужны 4 строки «ok». Или на сайте: войти владельцем → Mail → «Send the test e-mail».
   Если Google прислал «Попытка входа заблокирована / новый вход» – нажмите «Это я» и повторите.
 
@@ -78,6 +78,14 @@ Gmail и хранит файлы.
   Files → загрузить новый connecta-crm-deploy.zip → Bash:
       unzip -o connecta-crm-deploy.zip
   → Web → Reload. База (connecta.db) и .env НЕ затираются – их нет в архиве.
+
+  ОДИН РАЗ после переноса кода в src/ (декабрь 2026): Web → Static files → Directory поменять на
+  /home/ВАШЛОГИН/connecta-crm/src/static → Reload. WSGI-файл менять НЕ нужно (wsgi.py остался в корне).
+  Старые файлы кода в корне больше не используются, их можно удалить (Bash, по одной строке):
+      cd ~/connecta-crm
+      rm -r features templates static
+      rm app.py db.py db_pg.py connecta_crm.sql connecta_crm_pg.sql
+  НЕ удалять: .env, connecta.db, outbox, backups, src, seed, wsgi.py.
 
 ЕСЛИ НЕ ОТКРЫВАЕТСЯ
   Web → «Error log» (ссылка внизу) – последние строки покажут причину.

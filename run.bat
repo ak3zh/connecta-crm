@@ -17,10 +17,10 @@ rem 2. Install Flask only if it is missing
 rem 2b. PostgreSQL driver - only when .env has DATABASE_URL (the cloud database)
 findstr /b "DATABASE_URL=" .env >nul 2>nul && (.venv\Scripts\python -c "import psycopg" 2>nul || .venv\Scripts\pip install "psycopg[binary]")
 
-rem 3. Build connecta.db from connecta_crm.sql if it does not exist
-if not exist connecta.db .venv\Scripts\python -c "import db; db.reset_db()"
+rem 3. Build connecta.db from seed\connecta_crm.sql if it does not exist (the code is in src\)
+if not exist connecta.db .venv\Scripts\python -c "import sys; sys.path.insert(0, 'src'); import db; db.reset_db()"
 
 rem 4. Start the app
 echo Open http://127.0.0.1:5000   (stop with Ctrl+C)
-.venv\Scripts\python app.py
+.venv\Scripts\python src\app.py
 pause

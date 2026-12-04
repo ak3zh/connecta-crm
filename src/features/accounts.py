@@ -59,7 +59,7 @@ ROLES = ("Manager", "Warehouse", "Admin")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PHONE = re.compile(r"^\+7\d{10}$")
 TIME = "%Y-%m-%d %H:%M:%S"
-OUTBOX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outbox")
+OUTBOX = os.path.join(db.ROOT, "outbox")
 SAME_ANSWER = "If this e-mail belongs to an account, we sent a link to it. Check your mailbox."
 LOGIN_FORMS = {"login.staff_login": ("user", "email"), "warehouse.login": ("user", "email"),
                "login.client_login": ("client", "phone")}

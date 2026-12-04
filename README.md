@@ -32,7 +32,7 @@ Roles: **Owner (Admin)**, **Manager**, **Warehouse worker**, **Client** – ever
 | Component | Status | Where |
 |---|---|---|
 | 5 or more functions | Works | Orders with several products and statuses; clients and client card; tasks; warehouse with barcodes; sales report; invoice (.docx / .txt); sign up and e-mail confirmation; password reset; several businesses; backups |
-| Multi-language | Works | English, Russian, Kazakh: the switch **EN / RU / KZ** at the top of every page (`?lang=en`, `?lang=ru`, `?lang=kk`); the site remembers the choice. Translated: menu, home, orders, new order, order page, login. Code: `features/i18n.py`, tests: `tests/test_i18n.py` |
+| Multi-language | Works | English, Russian, Kazakh: the switch **EN / RU / KZ** at the top of every page (`?lang=en`, `?lang=ru`, `?lang=kk`); the site remembers the choice. Translated: menu, home, orders, new order, order page, login. Code: `src/features/i18n.py`, tests: `tests/test_i18n.py` |
 | Search | Works | Clients (name, company, phone), tasks (text, manager, status), warehouse (name, barcode by scanner / camera / typed) |
 | Admin panel | Works | Owner only: Tables, SQL, Audit log, Bans, Reports, Backups, Mail, Invite, My businesses |
 
@@ -51,7 +51,7 @@ bash run.sh
 Then open http://127.0.0.1:5000 (on a Mac not `localhost:5000` – that port is used by AirPlay). Stop: `Ctrl+C`.
 Step by step for beginners: [HOW_TO_RUN.txt](HOW_TO_RUN.txt).
 
-**Settings:** copy `.env.example` to `.env` (optional). Without `.env` the site uses the SQLite file `connecta.db`
+**Settings:** copy `.env.example` to `.env` (optional). Without `.env` the site uses the SQLite file `connecta.db` (made automatically from `seed/connecta_crm.sql`)
 and keeps e-mails in the folder `outbox/`. Real passwords are only in `.env`, which is never sent to GitHub.
 
 **Demo accounts** (sample data only, password `demo1234`):
@@ -79,10 +79,12 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
 
 | Folder / file | What is inside |
 |---|---|
-| `app.py`, `db.py`, `features/`, `templates/`, `static/` | The code (every file in `features/` is one part of the system and is connected automatically) |
-| `connecta_crm.sql` | Database schema and the demo data |
+| `src/` | The code: `app.py`, `db.py`, `db_pg.py`, `features/`, `templates/`, `static/` (every file in `src/features/` is one part of the system and is connected automatically) |
+| `seed/` | Database schema and the demo data: `connecta_crm.sql` (SQLite), `connecta_crm_pg.sql` (PostgreSQL) |
 | `tests/` | Automatic tests (pytest) |
 | `docs/` | Aim and objectives, competitors, SWOT, use-case, ER and architecture diagrams |
 | `AI_USAGE.md` | Which AI tools we used and what we checked |
 | `.env.example` | Example of the settings (no real passwords) |
+| `run.sh`, `run.bat`, `requirements.txt` | Start the site (Mac / Linux, Windows) |
 | `wsgi.py`, `DEPLOY_PYTHONANYWHERE_RU.txt` | Running on the free hosting PythonAnywhere |
+| `HOW_TO_RUN.txt`, `MAIL_SETUP_RU.txt` | Step-by-step guides: start the site, real e-mails through Gmail |

@@ -9,7 +9,9 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))   # the code is in src/
+sys.path.insert(1, ROOT)                          # wsgi.py is in the project folder
 import app as crm  # noqa: E402
 import db  # noqa: E402
 

@@ -57,7 +57,7 @@ except (ImportError, AttributeError):
 LINK_MINUTES = 30                        # the link works 30 minutes
 MAX_LINKS, LINK_WINDOW_MINUTES = 3, 15   # at most 3 links per account in 15 minutes
 MIN_PASSWORD = 8
-OUTBOX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outbox")
+OUTBOX = os.path.join(db.ROOT, "outbox")
 TIME = "%Y-%m-%d %H:%M:%S"
 SAME_ANSWER = (f"If this e-mail belongs to a staff account, a reset link was sent to it. "
                f"The link works {LINK_MINUTES} minutes and only once.")

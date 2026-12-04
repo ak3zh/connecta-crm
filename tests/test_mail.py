@@ -179,7 +179,7 @@ def test_site_url_is_used_in_links(client, gmail, monkeypatch):
 def test_command_line_explains_usage():
     root = os.path.dirname(os.path.dirname(os.path.abspath(mail.__file__)))
     result = subprocess.run([sys.executable, "-m", "features.mail"], cwd=root, capture_output=True, text=True)
-    assert result.returncode == 2 and "Usage: .venv/bin/python -m features.mail you@gmail.com" in result.stdout
+    assert result.returncode == 2 and "Usage: cd src && ../.venv/bin/python -m features.mail you@gmail.com" in result.stdout
 
 
 def test_a_not_real_address_is_stopped_before_gmail(gmail):

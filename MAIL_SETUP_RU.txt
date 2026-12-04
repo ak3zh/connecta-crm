@@ -32,7 +32,7 @@
 
 ШАГ 4. Проверить
   Вариант А (без браузера):
-      .venv/bin/python -m features.mail ваша.почта@gmail.com
+      cd src && ../.venv/bin/python -m features.mail ваша.почта@gmail.com
     Ответ «Sent through the mail server.» = всё работает. Проверьте почту (и папку «Спам»).
   Вариант Б (в браузере): войти как владелец (owner@example.kz) → меню → Mail → «Send the test e-mail».
 

@@ -9,6 +9,7 @@ import db
 from features import mail
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src")
 
 
 def test_wsgi_gives_the_app_and_builds_the_database(client):
@@ -23,10 +24,10 @@ def test_secret_key_and_cookies_come_from_env():
             "print(app.app.secret_key, c['SESSION_COOKIE_SECURE'], c['SESSION_COOKIE_HTTPONLY'], c['SESSION_COOKIE_SAMESITE'])")
     env = {**os.environ, "SECRET_KEY": "test-key-123", "SITE_URL": "https://connecta.pythonanywhere.com",
            "DATABASE_URL": "", "SMTP_HOST": ""}
-    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-c", code], cwd=SRC, env=env, capture_output=True, text=True)
     assert out.stdout.split() == ["test-key-123", "True", "True", "Lax"], out.stderr
     env["SECRET_KEY"] = ""; env["SITE_URL"] = ""                   # empty wins over .env
-    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-c", code], cwd=SRC, env=env, capture_output=True, text=True)
     key, secure = out.stdout.split()[:2]
     assert len(key) == 64 and secure == "False"                    # locally: random key, http cookie
 

@@ -17,7 +17,7 @@ The password of the mailbox is only in .env (not in git, not on any page): the p
 Pages (only the owner of the system):
   /mail          is the mail server set? From whom? Send a TEST e-mail to any address; the last 20 e-mails.
 Command line (no browser needed):
-  .venv/bin/python -m features.mail you@gmail.com      -> sends a test e-mail and prints what happened.
+  cd src && ../.venv/bin/python -m features.mail you@gmail.com      -> sends a test e-mail and prints what happened.
 
 Order notifications: when an order of a client is created or its status changes (Paid, Delivered, Cancelled),
 the client gets an e-mail – only if he has a CONFIRMED e-mail. Turn it off with NOTIFY_CLIENTS=0 in .env.
@@ -41,8 +41,7 @@ import db
 bp = Blueprint("mail", __name__)
 NAV = [("mail.page", "Mail")]
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUTBOX = os.path.join(HERE, "outbox")
+OUTBOX = os.path.join(db.ROOT, "outbox")              # outbox/ is in the project folder, next to src/
 TIMEOUT = 15
 # Not real mailboxes: e-mails to them stay in outbox/ even when a real mail server is set
 DEMO_DOMAINS = ("example.kz", "example.com", "example.org", "example.net", "connecta.local")
@@ -342,12 +341,12 @@ def diagnose(to, out=print):
     return True
 
 
-if __name__ == "__main__":                           # .venv/bin/python -m features.mail you@gmail.com
+if __name__ == "__main__":                           # cd src && ../.venv/bin/python -m features.mail you@gmail.com
     if len(sys.argv) != 2:
-        print("Usage: .venv/bin/python -m features.mail you@gmail.com")
+        print("Usage: cd src && ../.venv/bin/python -m features.mail you@gmail.com")
         sys.exit(2)
     if not valid_address(sys.argv[1]):
         print(f"'{sys.argv[1]}' is not a real e-mail address. Write YOUR address in Latin letters, "
-              "e.g.: .venv/bin/python -m features.mail name@gmail.com")
+              "e.g.: cd src && ../.venv/bin/python -m features.mail name@gmail.com")
         sys.exit(2)
     sys.exit(0 if diagnose(sys.argv[1]) else 1)

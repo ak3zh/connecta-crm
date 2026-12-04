@@ -20,11 +20,12 @@ import sqlite3
 from datetime import datetime
 from urllib.parse import quote
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SQL_FILE = os.path.join(HERE, "connecta_crm.sql")   # source of truth: schema + sample data
-DB_PATH = os.path.join(HERE, "connecta.db")         # tests change this to a temp file
-PG_SQL_FILE = os.path.join(HERE, "connecta_crm_pg.sql")
-ENV_FILE = os.path.join(HERE, ".env")              # local settings with passwords: NOT in git (.gitignore)
+HERE = os.path.dirname(os.path.abspath(__file__))  # src/ – the code
+ROOT = os.path.dirname(HERE)                        # the project folder: .env, connecta.db, outbox/, backups/
+SQL_FILE = os.path.join(ROOT, "seed", "connecta_crm.sql")   # source of truth: schema + sample data
+DB_PATH = os.path.join(ROOT, "connecta.db")         # tests change this to a temp file
+PG_SQL_FILE = os.path.join(ROOT, "seed", "connecta_crm_pg.sql")
+ENV_FILE = os.path.join(ROOT, ".env")              # local settings with passwords: NOT in git (.gitignore)
 
 
 def load_env(path=ENV_FILE):
