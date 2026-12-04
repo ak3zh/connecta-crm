@@ -96,3 +96,15 @@ def test_english_fallback_without_i18n():
     """app.py has its own tr(): if features/i18n.py is missing, the pages still show English."""
     assert crm_app.english("hero_grad") == "small business"
     assert crm_app.english("Hello {name}", name="Aru") == "Hello Aru"
+
+
+def test_public_site_does_not_show_the_demo_password(client, monkeypatch):
+    """On the internet (SITE_URL=https://...) the sample passwords were changed: no hint "demo1234" on the login pages."""
+    monkeypatch.setitem(crm_app.app.config, "DEMO_MODE", False)
+    assert "demo1234" in page(client, "/login")                      # a local copy: the hint is there
+    assert "demo1234" in page(client, "/warehouse/login")
+    monkeypatch.setitem(crm_app.app.config, "PUBLIC_SITE", True)
+    for url in ("/login", "/login?lang=ru", "/warehouse/login"):
+        html = page(client, url)
+        assert 'type="password"' in html                               # the page itself is there
+        assert "demo1234" not in html

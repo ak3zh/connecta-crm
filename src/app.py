@@ -27,6 +27,9 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.environ.get("SITE_URL", "").startswith("https://"))
 # Real site: every page needs a login (features/access.py). For a class demo without login: DEMO_MODE=1 bash run.sh
 app.config["DEMO_MODE"] = os.environ.get("DEMO_MODE") == "1"
+# The site on the internet (SITE_URL=https://...): the owner changed the sample passwords there,
+# so the login pages do not show the hint "demo1234" (only a local copy shows it).
+app.config["PUBLIC_SITE"] = os.environ.get("SITE_URL", "").startswith("https://")
 
 TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
           "task_dependencies", "password_resets", "account_tokens", "account_archive", "audit_log"]

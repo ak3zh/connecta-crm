@@ -11,6 +11,6 @@
     <a href="{{ url_for('warehouse.register') }}">New employee? Register</a>
     {% if password_reset_link is defined %}<a href="{{ password_reset_link }}">Forgot password?</a>{% endif %}
   </div>
-  <p class="muted small">Sample account: <code>store@example.kz</code> / <code>demo1234</code></p>
+  {% if not config.PUBLIC_SITE %}<p class="muted small">Sample account: <code>store@example.kz</code> / <code>demo1234</code></p>{% endif %}
 </form>
 {% endblock %}

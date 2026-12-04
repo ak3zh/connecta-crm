@@ -4,7 +4,7 @@
 {% block content %}
 <h1>{{ tr('Log in') }}</h1>
 <p class="muted">{{ tr('Passwords are never saved. The database keeps only <code>password_hash</code>.') }}
-  {{ tr('Demo password for every sample account:') }} <code>demo1234</code></p>
+  {% if not config.PUBLIC_SITE %}{{ tr('Demo password for every sample account:') }} <code>demo1234</code>{% endif %}</p>
 
 <div class="two-cols">
   <form method="post" action="{{ url_for('login.staff_login') }}" class="card">
