@@ -14,8 +14,8 @@ Backups go to the folder backups/ (or BACKUP_DIR in .env, for example a folder t
 The newest KEEP backups are kept, older ones are deleted.
 
 Automatic backup (every night, without the site), for example with cron or the Windows Task Scheduler:
-    .venv/bin/python -m features.backup              -> makes one backup
-    .venv/bin/python -m features.backup restore FILE -> puts a backup back
+    cd src && ../.venv/bin/python -m features.backup              -> makes one backup
+    cd src && ../.venv/bin/python -m features.backup restore FILE -> puts a backup back
 """
 import os
 import re

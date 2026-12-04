@@ -14,7 +14,7 @@
       PostgreSQL, so it also moves the data from the demo file to the cloud database.</p>
     <form method="post" action="{{ url_for('backup.make') }}"><button class="btn">Make a backup now</button></form>
     <p class="muted small">Folder: <code>{{ folder }}</code>. The newest {{ keep }} backups are kept.
-      Every night without the site: <code>.venv/bin/python -m features.backup</code> (cron / Task Scheduler).</p>
+      Every night without the site: <code>cd src &amp;&amp; ../.venv/bin/python -m features.backup</code> (cron / Task Scheduler).</p>
   </section>
   <section class="card">
     <h2>Rows now</h2>
