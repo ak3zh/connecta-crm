@@ -1,0 +1,15 @@
+# SWOT analysis
+
+| | |
+|---|---|
+| **Strengths** | **Weaknesses** |
+| Simple: one main action (new order) on the home page | No mobile app, only a website (it works on a phone browser) |
+| Free; works on SQLite with no extra server, or on PostgreSQL | Free hosting: the site must be extended every month and is not very fast |
+| Data rules inside the database (CHECK, UNIQUE, FOREIGN KEY, 18 triggers) | No integration with WhatsApp, Kaspi or 1C yet |
+| Roles, audit log, ban for too many requests, backups | Small team of students: support after the course is not planned |
+| 216 automatic tests | The interface is only in English for now (RU and KZ are being added) |
+| **Opportunities** | **Threats** |
+| Many small businesses in Kazakhstan still work in Excel and WhatsApp | Big systems (Bitrix24, amoCRM) are well known and have free plans |
+| Add Kaspi payments, WhatsApp messages and a mobile app | Users may not trust a new system with their client data |
+| Move to a cloud PostgreSQL and sell it as a simple paid service | A security problem or data loss would hurt trust (backups help) |
+| Use the same system for other small businesses (shops, print houses) | Laws about personal data may need more work (consent, data storage) |
