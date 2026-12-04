@@ -12,7 +12,7 @@
     try { const theme = localStorage.getItem("theme"); if (theme) document.documentElement.dataset.theme = theme; } catch (e) {}
   </script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <!-- Background decoration only (soft stripes + blue glow), see static/style.css -->
   <div class="page-illustration" aria-hidden="true">
     <div class="stripes"></div><div class="glow glow-1"></div><div class="glow glow-2"></div>

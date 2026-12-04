@@ -237,6 +237,17 @@ main > :nth-child(n+5) { animation-delay: 240ms; }
 .counter:nth-child(4) { animation-delay: 240ms; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+/* Pages of Student 1 (Home, New order, Reports, Tables – body class "hover-outline"):
+   the block under the mouse gets a blue outline. outline does not change the size, so nothing jumps.
+   Only for a real mouse (hover: hover): on a phone a tap would leave the outline on. */
+.hover-outline .card, .hover-outline .counter {
+  outline: 2px solid transparent; outline-offset: 4px;
+  transition: outline-color 160ms ease, outline-offset 160ms ease;
+}
+@media (hover: hover) {
+  .hover-outline .card:hover, .hover-outline .counter:hover { outline-color: var(--blue-light); outline-offset: 2px; }
+}
+
 /* ===== Home: hero, counters, chart ===== */
 .hero { text-align: center; padding: 28px 0 8px; }
 .hero h1 { font-size: 3.4em; margin: 18px auto 18px; max-width: 900px; }
