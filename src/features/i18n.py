@@ -14,8 +14,8 @@ from markupsafe import Markup
 
 bp = Blueprint("i18n", __name__)
 
-LANGUAGES = [("en", "EN"), ("ru", "RU"), ("kk", "KZ")]
-CODES = {code for code, _ in LANGUAGES}
+LANGUAGES = [("en", "EN", "English"), ("ru", "RU", "Русский"), ("kk", "KZ", "Қазақша")]   # code, button, name in the list
+CODES = {code for code, _, _ in LANGUAGES}
 
 # English text: (Russian, Kazakh)
 WORDS = {

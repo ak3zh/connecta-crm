@@ -82,10 +82,15 @@
     <div class="nav-right">
       {# Language: EN / RU / KZ (features/i18n.py) – the same page with ?lang=… #}
       {% if LANGUAGES is defined %}
-      <div class="lang-switch" role="group" aria-label="{{ tr('Language') }}">
-        {% for code, name in LANGUAGES %}<a href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}"
-           class="{{ 'active' if code == current_lang() }}" {{ 'aria-current=true' if code == current_lang() }}>{{ name }}</a>{% endfor %}
-      </div>
+      {# Language: one small button (like the theme button) that opens the list EN / RU / KZ #}
+      <details class="lang-switch nav-more">
+        <summary aria-label="{{ tr('Language') }}">
+          {%- for code, short, name in LANGUAGES if code == current_lang() %}{{ short }}{% endfor %} <span class="caret">▾</span></summary>
+        <div class="lang-list">
+          {% for code, short, name in LANGUAGES %}<a href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}"
+             class="{{ 'active' if code == current_lang() }}" {{ 'aria-current=true' if code == current_lang() }}><b>{{ short }}</b> {{ name }}</a>{% endfor %}
+        </div>
+      </details>
       {% endif %}
       <button class="theme-toggle" type="button" data-tip="{{ tr('Light / dark theme') }}" aria-label="Switch light or dark theme">
         <span class="to-dark">{{ icon('moon', 18) }}</span><span class="to-light">{{ icon('sun', 18) }}</span>
