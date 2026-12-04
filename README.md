@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Lecture** | Monday (5-7) |
+| **Lecture** | Friday (9-12) |
 | **Group** | CRM For Small business |
 | **Team number** | 5 |
 | **Project** | Connecta CRM – a CRM system for a small business |
