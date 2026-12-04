@@ -6,12 +6,14 @@ import sys
 
 import app as crm
 import db
+from conftest import sqlite_only
 from features import mail
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 
 
+@sqlite_only                                                       # checks the SQLite file connecta.db
 def test_wsgi_gives_the_app_and_builds_the_database(client):
     os.remove(db.DB_PATH)
     module = importlib.reload(importlib.import_module("wsgi"))
