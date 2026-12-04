@@ -157,7 +157,7 @@ def report_request_ban():
 # 'BAN client 103' -> client 103 (the name comes from CLIENTS); 'LOCK login email x' -> the account
 REPORT_SQL = """SELECT a.log_id, a.created_at, a.action, a.detail, c.full_name AS who
 FROM audit_log a
-LEFT JOIN clients c ON a.action LIKE 'BAN client %' AND c.client_id = CAST(substr(a.action, 12) AS INTEGER)
+LEFT JOIN clients c ON a.action LIKE 'BAN client %' AND CAST(c.client_id AS TEXT) = substr(a.action, 12)
 WHERE a.result = 'Banned' AND (a.action LIKE 'BAN %' OR a.action LIKE 'LOCK %')"""
 KINDS = {"requests": ("Too many requests", "a.action LIKE 'BAN %'"),
          "passwords": ("Password guessing", "a.action LIKE 'LOCK %'")}
