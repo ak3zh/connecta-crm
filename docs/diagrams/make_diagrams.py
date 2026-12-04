@@ -217,20 +217,20 @@ def architecture():
                 f'stroke-dasharray="14,10" rx="18"/>')
     body.append(text(1400, 175, "Server: PythonAnywhere (free plan, HTTPS)", 30, weight="bold"))
     body.append(box(960, 210, 880, 420, "Backend: Python + Flask",
-                    ["app.py – home, orders, tables, SQL page", "features/*.py – one file per part (Blueprint):",
+                    ["src/app.py – home, orders, tables, SQL page", "src/features/*.py – one file per part (Blueprint):",
                      "access, login, business, flow (clients), tasks,", "warehouse, products, reports, invoice, reorder,",
-                     "accounts, password_reset, mail, backup, security", "Roles are checked before every page",
+                     "accounts, password_reset, mail, backup,", "security, i18n (EN / RU / KZ); roles checked",
                      "wsgi.py – entry point for the server"]))
     body.append(box(960, 840, 400, 250, "db.py", ["connection, SQL with ?", "parameters, transactions",
                                                    "chooses SQLite or", "PostgreSQL (.env)"]))
-    body.append(box(1440, 840, 400, 250, "SQLite", ["connecta.db (one file)", "14 tables, 18 triggers,",
-                                                    "3 views, 15 indexes"], "#e9f7ef"))
+    body.append(box(1440, 840, 400, 250, "SQLite", ["connecta.db (one file,", "made from seed/), 14 tables,",
+                                                    "18 triggers, 3 views, 15 indexes"], "#e9f7ef"))
     body.append(box(2000, 840, 330, 250, "PostgreSQL", ["optional (cloud", "or local server)", "via db_pg.py"], "#e9f7ef"))
     body.append(box(2000, 300, 330, 260, "Gmail SMTP", ["real e-mails:", "confirm, reset,", "order news", "(features/mail.py)"],
                     "#fdecea"))
     body.append(box(100, 840, 600, 250, "GitHub", ["code of all 6 students", "each from his own account",
                                                    "uploaded to the server"], "#f3e8fd"))
-    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["216 automatic tests (fake mail server,", "a fresh test database for every test)"],
+    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["228 automatic tests (fake mail server,", "a fresh test database for every test)"],
                     "#eef2f7"))
     body.append(arrow(700, 300, 960, 300, "HTTPS request", both=False, lx=720, ly=285))
     body.append(arrow(960, 420, 700, 420, "HTML page", lx=740, ly=455))
