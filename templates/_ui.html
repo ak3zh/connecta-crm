@@ -59,12 +59,12 @@
         {% set state = 'done' if loop.index0 < reached else ('now' if loop.index0 == reached else '') %}
       {% endif %}
       <li class="{{ state }}">
-        <span class="dot">{{ loop.index }}</span><span class="step-name">{{ step }}</span>
+        <span class="dot">{{ loop.index }}</span><span class="step-name">{{ tr(step) }}</span>
         {% if dates.get(step) %}<span class="step-date">{{ dates[step] }}</span>{% endif %}
       </li>
     {% endfor %}
     {% if status == 'Cancelled' %}
-      <li class="cancelled"><span class="dot">×</span><span class="step-name">Cancelled</span>
+      <li class="cancelled"><span class="dot">×</span><span class="step-name">{{ tr('Cancelled') }}</span>
         {% if dates.get('Cancelled') %}<span class="step-date">{{ dates['Cancelled'] }}</span>{% endif %}</li>
     {% endif %}
   </ol>

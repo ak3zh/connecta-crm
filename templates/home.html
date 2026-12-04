@@ -1,29 +1,29 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon, avatar, whatsapp %}
-{% block title %}Home{% endblock %}
+{% block title %}{{ tr('Home') }}{% endblock %}
 {% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
 {% block content %}
 <section class="hero">
   {# The 6 students who made the project #}
   <div class="team-avatars">{% for name in team %}{{ avatar(name) }}{% endfor %}</div>
-  <h1>A CRM for a <span class="grad">small business</span></h1>
-  <p class="lead">Clients, products, orders and tasks in one database.
-    <strong>Main action:</strong> a sales manager creates a new order for a client.</p>
+  <h1>{{ tr('hero_before') }}<span class="grad">{{ tr('hero_grad') }}</span>{{ tr('hero_after') }}</h1>
+  <p class="lead">{{ tr('Clients, products, orders and tasks in one database.') }}
+    <strong>{{ tr('Main action:') }}</strong> {{ tr('a sales manager creates a new order for a client.') }}</p>
   <div class="hero-buttons">
-    <a class="btn btn-big" href="{{ url_for('new_order') }}">{{ icon('plus') }} Create a new order</a>
-    <a class="btn btn-big btn-outline" href="{{ url_for('database') }}">{{ icon('database') }} See the database</a>
+    <a class="btn btn-big" href="{{ url_for('new_order') }}">{{ icon('plus') }} {{ tr('Create a new order') }}</a>
+    <a class="btn btn-big btn-outline" href="{{ url_for('database') }}">{{ icon('database') }} {{ tr('See the database') }}</a>
   </div>
-  <p class="muted small">🇰🇿 Prices in tenge (₸) · phones +7 · made by 6 students of KBTU</p>
+  <p class="muted small">🇰🇿 {{ tr('Prices in tenge (₸) · phones +7 · made by 6 students of KBTU') }}</p>
 </section>
 
 {# User flow (features/flow.py, Assylbek): the first steps of a new business #}
 {% if getting_started is defined %}{% set start_items = getting_started() %}{% if start_items %}
 <section class="card">
-  <h2>Getting started{% if session.login and session.login.business %} in {{ session.login.business }}{% endif %}</h2>
+  <h2>{{ tr('Getting started') }}{% if session.login and session.login.business %}: {{ session.login.business }}{% endif %}</h2>
   <ul class="checklist">
     {% for item in start_items %}
-      <li class="{{ 'done' if item.done }}"><span class="tick">{{ '✓' if item.done else loop.index }}</span>{{ item.label }}
-        {% if item.url and (can_open is not defined or can_open(item.endpoint)) %}<a class="btn btn-small" href="{{ item.url }}">Do it</a>{% endif %}</li>
+      <li class="{{ 'done' if item.done }}"><span class="tick">{{ '✓' if item.done else loop.index }}</span>{{ tr(item.label) }}
+        {% if item.url and (can_open is not defined or can_open(item.endpoint)) %}<a class="btn btn-small" href="{{ item.url }}">{{ tr('Do it') }}</a>{% endif %}</li>
     {% endfor %}
   </ul>
 </section>
@@ -32,46 +32,46 @@
 <div class="counters">
   {% for label, value in counts.items() %}
     {# data-count: the number counts up from 0 when the page opens (static/app.js) #}
-    <div class="counter"><div class="num" data-count="{{ value }}">{{ value }}</div><div class="label">{{ label }}</div></div>
+    <div class="counter"><div class="num" data-count="{{ value }}">{{ value }}</div><div class="label">{{ tr(label) }}</div></div>
   {% endfor %}
 </div>
 
 <div class="two-cols home-grid">
   <section class="card">
-    <h2>{{ icon('chart') }} Orders by status</h2>
+    <h2>{{ icon('chart') }} {{ tr('Orders by status') }}</h2>
     <div class="bars">
       {% for s in by_status %}
         <div class="bar-row">
-          <span class="status status-{{ s.status }}">{{ s.status }}</span>
+          <span class="status status-{{ s.status }}">{{ tr(s.status) }}</span>
           {# bar length = revenue of this status compared with the biggest one #}
           <div class="bar"><div class="bar-fill bar-{{ s.status }}" style="--w: {{ (s.revenue / biggest * 100)|round(1) }}%"></div></div>
-          <span class="bar-value">{{ s.revenue|money }} <span class="muted small">· {{ s.orders }} order{{ 's' if s.orders != 1 }}</span></span>
+          <span class="bar-value">{{ s.revenue|money }} <span class="muted small">· {{ tr('Orders') }}: {{ s.orders }}</span></span>
         </div>
       {% endfor %}
     </div>
-    <p class="label-small">SQL used (GROUP BY)</p>
+    <p class="label-small">{{ tr('SQL used') }} (GROUP BY)</p>
     <pre class="sql">{{ status_sql }}</pre>
   </section>
 
   <section class="card">
-    <h2>{{ icon('check') }} Open and overdue tasks</h2>
-    <p class="muted">TASKS joined with CLIENTS, so the manager sees who to call and the phone number.</p>
+    <h2>{{ icon('check') }} {{ tr('Open and overdue tasks') }}</h2>
+    <p class="muted">{{ tr('TASKS joined with CLIENTS, so the manager sees who to call and the phone number.') }}</p>
     {% if tasks %}
       <table>
-        <tr><th>Task</th><th>Client</th><th>Phone</th><th>Status</th></tr>
+        <tr><th>{{ tr('Task') }}</th><th>{{ tr('Client') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Status') }}</th></tr>
         {% for t in tasks %}
           <tr>
             <td>{{ t.title }}<div class="muted small">{{ t.due_time }}</div></td>
             <td class="nowrap">{{ avatar(t.full_name) }} {{ t.full_name }}</td>
             <td class="nowrap">{{ t.phone|phone }} {{ whatsapp(t.phone) }}</td>
-            <td><span class="status status-{{ t.status }}">{{ t.status }}</span></td>
+            <td><span class="status status-{{ t.status }}">{{ tr(t.status) }}</span></td>
           </tr>
         {% endfor %}
       </table>
     {% else %}
-      <div class="empty"><div class="empty-icon">🎉</div><strong>All done!</strong><p class="muted">No open tasks right now.</p></div>
+      <div class="empty"><div class="empty-icon">🎉</div><strong>{{ tr('All done!') }}</strong><p class="muted">{{ tr('No open tasks right now.') }}</p></div>
     {% endif %}
-    <p class="label-small">SQL used</p>
+    <p class="label-small">{{ tr('SQL used') }}</p>
     <pre class="sql">{{ tasks_sql }}</pre>
   </section>
 </div>

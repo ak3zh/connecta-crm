@@ -1,34 +1,34 @@
 {% extends "base.html" %}
-{% block title %}New order{% endblock %}
+{% block title %}{{ tr('New order') }}{% endblock %}
 {% block presenter %}Student 1 – Akezhan Bekov, Student 6 – Jamalov Dias{% endblock %}
 {% block content %}
-<h1>New order <span class="tag-gold">main action</span></h1>
+<h1>{{ tr('New order') }} <span class="tag-gold">{{ tr('main action') }}</span></h1>
 
 {% if error %}
   <div class="msg msg-error">
     <strong>{{ error.rule }}</strong><br>
-    Failed at: <code>{{ error.step }}</code><br>
+    {{ tr('Failed at:') }} <code>{{ error.step }}</code><br>
     {% if error.sqlite %}SQLite error: <code>{{ error.sqlite }}</code><br>{% endif %}
-    <strong>Nothing was saved (ROLLBACK).</strong>
+    <strong>{{ tr('Nothing was saved (ROLLBACK).') }}</strong>
   </div>
 {% endif %}
 
 <div class="two-cols">
   <form method="post" class="card" id="order-form" onsubmit="saveOnce(this)">
-    <h2>Order</h2>
+    <h2>{{ tr('Order') }}</h2>
     <div class="row">
-    <label>Client
+    <label>{{ tr('Client') }}
       <select name="client_id">
-        <option value="">– choose client –</option>
+        <option value="">{{ tr('– choose client –') }}</option>
         {% for c in clients %}
           <option value="{{ c.client_id }}" {{ 'selected' if form.client_id == c.client_id|string }}>
             {{ c.full_name }}{% if c.company_name %} ({{ c.company_name }}){% endif %}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Manager
+    <label>{{ tr('Manager') }}
       <select name="user_id">
-        <option value="">– choose manager –</option>
+        <option value="">{{ tr('– choose manager –') }}</option>
         {% for m in managers %}
           <option value="{{ m.user_id }}" {{ 'selected' if form.user_id == m.user_id|string }}>{{ m.full_name }}</option>
         {% endfor %}
@@ -36,39 +36,39 @@
     </label>
     </div>
     <div class="row">
-      <label>Order date <input type="date" name="order_date" value="{{ form.order_date }}"></label>
-      <label>Delivery date <input type="date" name="delivery_date" value="{{ form.delivery_date }}"></label>
+      <label>{{ tr('Order date') }} <input type="date" name="order_date" value="{{ form.order_date }}"></label>
+      <label>{{ tr('Delivery date') }} <input type="date" name="delivery_date" value="{{ form.delivery_date }}"></label>
     </div>
 
-    <h2>Products</h2>
+    <h2>{{ tr('Products') }}</h2>
     <div id="lines">
       {% for pid, qty in lines %}
         <div class="line">
           <select name="product_id" onchange="showTotal()">
-            <option value="">– choose product –</option>
+            <option value="">{{ tr('– choose product –') }}</option>
             {% for p in products %}
               <option value="{{ p.product_id }}" data-price="{{ p.price }}" {{ 'selected' if pid == p.product_id|string }}>
-                {{ p.product_name }} – {{ p.price|money }} – stock {{ p.stock_quantity }}</option>
+                {{ p.product_name }} – {{ p.price|money }} – {{ tr('stock') }} {{ p.stock_quantity }}</option>
             {% endfor %}
           </select>
-          <input type="number" name="quantity" value="{{ qty }}" class="qty" title="Quantity" oninput="showTotal()">
-          <button type="button" class="btn btn-small btn-outline" title="Remove this line" onclick="removeLine(this)">×</button>
+          <input type="number" name="quantity" value="{{ qty }}" class="qty" title="{{ tr('Quantity') }}" oninput="showTotal()">
+          <button type="button" class="btn btn-small btn-outline" title="{{ tr('Remove this line') }}" onclick="removeLine(this)">×</button>
         </div>
       {% endfor %}
     </div>
     <div class="buttons">
-      <button type="button" class="btn btn-outline" onclick="addLine()">+ Add line</button>
-      <span class="muted">Total: <strong class="gold" id="total">0 ₸</strong></span>
+      <button type="button" class="btn btn-outline" onclick="addLine()">{{ tr('+ Add line') }}</button>
+      <span class="muted">{{ tr('Total:') }} <strong class="gold" id="total">0 ₸</strong></span>
     </div>
     <div class="buttons form-actions">
-      <span class="muted small">Each line = 1 row in ORDER_ITEMS</span>
-      <button class="btn btn-big">Save order</button>
+      <span class="muted small">{{ tr('Each line = 1 row in ORDER_ITEMS') }}</span>
+      <button class="btn btn-big">{{ tr('Save order') }}</button>
     </div>
   </form>
 
   <section class="card">
-    <h2>What happens on "Save"</h2>
-    <p>Everything runs in <strong>one transaction</strong>:</p>
+    <h2>{{ tr('What happens on "Save"') }}</h2>
+    <p>{{ tr('Everything runs in <strong>one transaction</strong>:') }}</p>
     <pre class="sql">BEGIN;
 -- 1) the order
 INSERT INTO orders
@@ -86,11 +86,9 @@ UPDATE products
 INSERT INTO order_status_history
   VALUES (..., order_id, NULL, 'New', now, who);
 COMMIT;   -- any error: ROLLBACK</pre>
-    <p class="muted">Python does <strong>not</strong> check stock or dates. The database CHECK rules
-      do it: <code>stock_quantity &gt;= 0</code>, <code>delivery_date &gt;= order_date</code>,
+    <p class="muted">{{ tr('Python does <strong>not</strong> check stock or dates. The database CHECK rules do it:') }} <code>stock_quantity &gt;= 0</code>, <code>delivery_date &gt;= order_date</code>,
       <code>quantity &gt; 0</code>.</p>
-    <p class="muted">Try it: order 10 × Gift box (stock 8), or a delivery date before the order date.
-      With 2 lines, if line 2 fails, line 1 is undone too.</p>
+    <p class="muted">{{ tr('Try it: order 10 × Gift box (stock 8), or a delivery date before the order date. With 2 lines, if line 2 fails, line 1 is undone too.') }}</p>
   </section>
 </div>
 
@@ -131,14 +129,14 @@ COMMIT;   -- any error: ROLLBACK</pre>
   function saveOnce(form) {
     const button = form.querySelector(".btn-big");
     button.disabled = true;
-    button.textContent = "Saving…";
+    button.textContent = {{ tr("Saving…")|tojson }};
   }
 
   // Coming back with the browser "Back" button: make the button work again
   window.addEventListener("pageshow", () => {
     const button = document.querySelector("#order-form .btn-big");
     button.disabled = false;
-    button.textContent = "Save order";
+    button.textContent = {{ tr("Save order")|tojson }};
   });
 </script>
 {% endblock %}

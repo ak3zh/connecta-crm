@@ -11,6 +11,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from markupsafe import Markup
 
 import db
 import features
@@ -526,6 +527,19 @@ def reset():
 # Every file in features/ is one team member's part, with its own pages (a Flask Blueprint "bp").
 # NAV = [(endpoint, label)] in that file adds links to the top menu.
 # So each person only adds NEW files and nobody overwrites app.py.
+
+# Languages: features/i18n.py replaces this tr() with the real translation. Without that file every text stays English.
+HERO = {"hero_before": "A CRM for a ", "hero_grad": "small business", "hero_after": ""}
+
+
+def english(text, **values):
+    text = HERO.get(text, text)
+    if "<" in text:                                  # our own texts with <strong> / <code>
+        return Markup(text).format(**values)
+    return text.format(**values) if values else text
+
+
+app.jinja_env.globals["tr"] = english
 
 EXTRA_NAV = []
 for module_info in pkgutil.iter_modules(features.__path__):

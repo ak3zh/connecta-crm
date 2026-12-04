@@ -154,6 +154,15 @@ html.spotlight-on body::before { opacity: 1; }
 .nav-menu .who { margin-left: auto; font-size: 0.85em; color: var(--muted); }
 .nav-menu a.active .who { color: #d1d5db; }
 
+/* Language switch EN / RU / KZ */
+.lang-switch { display: inline-flex; height: 40px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.lang-switch a {
+  display: inline-flex; align-items: center; padding: 0 9px; border-radius: calc(var(--r-md) - 3px);
+  font-size: 0.8em; font-weight: 600; color: var(--muted); text-decoration: none;
+}
+.lang-switch a:hover { color: var(--text); background: var(--hover); }
+.lang-switch a.active { color: var(--blue-tx); background: var(--blue-bg); }
+
 /* Theme button and phone menu button */
 .theme-toggle, .menu-toggle {
   display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
@@ -187,6 +196,10 @@ html.spotlight-on body::before { opacity: 1; }
 }
 @media (max-width: 480px) {
   .topnav .brand span, .topnav .kz { display: none; }   /* only the logo and "Connecta" fit on a phone */
+  /* phone: row 1 – logo and menu button, row 2 – language, theme, business, login */
+  .menu-toggle { order: 1; margin-left: auto; }
+  .nav-right { order: 2; width: 100%; margin-left: 0; }
+  .lang-switch a { padding: 0 7px; }
 }
 
 /* ===== Cards and layout ===== */

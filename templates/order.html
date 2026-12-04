@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% from "_ui.html" import avatar, whatsapp, steps, icon %}
-{% block title %}Order {{ order.order_id }}{% endblock %}
+{% block title %}{{ tr('Order') }} {{ order.order_id }}{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{{ url_for('orders') }}">← All orders</a>
-  {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %} · <a href="{{ client_card_url(order.client_id) }}">{{ order.client }} (client card)</a>{% endif %}</p>
-<h1>Order {{ order.order_id }} <span class="status status-{{ order.status }}">{{ order.status }}</span></h1>
+<p class="crumbs"><a href="{{ url_for('orders') }}">{{ tr('← All orders') }}</a>
+  {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %} · <a href="{{ client_card_url(order.client_id) }}">{{ order.client }} ({{ tr('client card') }})</a>{% endif %}</p>
+<h1>{{ tr('Order') }} {{ order.order_id }} <span class="status status-{{ order.status }}">{{ tr(order.status) }}</span></h1>
 
 {# Order tracking: the date of every step comes from ORDER_STATUS_HISTORY #}
 {% set dates = {} %}
@@ -14,59 +14,59 @@
 
 <div class="two-cols">
   <section class="card">
-    <h2>Order details</h2>
+    <h2>{{ tr('Order details') }}</h2>
     <dl class="details">
-      <dt>Client</dt><dd>{{ avatar(order.client) }} {{ order.client }}{% if order.company_name %} ({{ order.company_name }}){% endif %}</dd>
-      <dt>Phone</dt><dd>{{ order.phone|phone }} {{ whatsapp(order.phone) }}</dd>
-      <dt>Manager</dt><dd>{{ avatar(order.manager) }} {{ order.manager }}</dd>
-      <dt>Order date</dt><dd>{{ order.order_date }}</dd>
-      <dt>Delivery date</dt><dd>{{ order.delivery_date }}</dd>
-      <dt>Status</dt><dd>{{ order.status }}</dd>
-      <dt>Total</dt><dd class="gold">{{ order.total_amount|money }}</dd>
+      <dt>{{ tr('Client') }}</dt><dd>{{ avatar(order.client) }} {{ order.client }}{% if order.company_name %} ({{ order.company_name }}){% endif %}</dd>
+      <dt>{{ tr('Phone') }}</dt><dd>{{ order.phone|phone }} {{ whatsapp(order.phone) }}</dd>
+      <dt>{{ tr('Manager') }}</dt><dd>{{ avatar(order.manager) }} {{ order.manager }}</dd>
+      <dt>{{ tr('Order date') }}</dt><dd>{{ order.order_date }}</dd>
+      <dt>{{ tr('Delivery date') }}</dt><dd>{{ order.delivery_date }}</dd>
+      <dt>{{ tr('Status') }}</dt><dd>{{ tr(order.status) }}</dd>
+      <dt>{{ tr('Total') }}</dt><dd class="gold">{{ order.total_amount|money }}</dd>
     </dl>
 
     {# Only people who may change the status see the buttons (a client may not: features/access.py) #}
     {% if can_open is not defined or can_open('change_status') %}
-    <h3>Change status</h3>
+    <h3>{{ tr('Change status') }}</h3>
     {% if next_status %}
       <form method="post" action="{{ url_for('change_status', order_id=order.order_id) }}" class="buttons">
         {% for s in next_status %}
-          <button name="status" value="{{ s }}" class="btn {{ 'btn-danger' if s == 'Cancelled' else '' }}">→ {{ s }}</button>
+          <button name="status" value="{{ s }}" class="btn {{ 'btn-danger' if s == 'Cancelled' else '' }}">→ {{ tr(s) }}</button>
         {% endfor %}
       </form>
-      <p class="muted">New → Paid → Delivered. New or Paid can also be Cancelled.</p>
+      <p class="muted">{{ tr('New → Paid → Delivered. New or Paid can also be Cancelled.') }}</p>
     {% else %}
-      <p class="muted">{{ order.status }} is a final status: it cannot be changed.</p>
+      <p class="muted">{{ tr('{status} is a final status: it cannot be changed.', status=tr(order.status)) }}</p>
     {% endif %}
     {% endif %}
 
     {# "Repeat this order" comes from features/reorder.py (Aslanbek); without that file there is no button #}
     {% if repeat_order_url is defined and (can_open is not defined or can_open('reorder.preview')) %}
-      <p><a class="btn btn-outline" href="{{ repeat_order_url(order.order_id) }}">↻ Repeat this order</a></p>
+      <p><a class="btn btn-outline" href="{{ repeat_order_url(order.order_id) }}">{{ tr('↻ Repeat this order') }}</a></p>
     {% endif %}
 
     {# Invoice / delivery note: features/invoice.py (Aslanbek) – a Word file or a text file, made from this order #}
     {% if invoice_url is defined and (can_open is not defined or can_open('invoice.docx')) %}
-      <h3>Invoice (delivery note)</h3>
+      <h3>{{ tr('Invoice (delivery note)') }}</h3>
       <p class="buttons">
-        <a class="btn" href="{{ invoice_url(order.order_id, 'docx') }}">{{ icon('file', 16) }} Download for Word (.docx)</a>
-        <a class="btn btn-outline" href="{{ invoice_url(order.order_id, 'txt') }}">{{ icon('file', 16) }} Text file (.txt)</a>
+        <a class="btn" href="{{ invoice_url(order.order_id, 'docx') }}">{{ icon('file', 16) }} {{ tr('Download for Word (.docx)') }}</a>
+        <a class="btn btn-outline" href="{{ invoice_url(order.order_id, 'txt') }}">{{ icon('file', 16) }} {{ tr('Text file (.txt)') }}</a>
       </p>
     {% endif %}
 
     {# What next? (features/flow.py, Assylbek) – only for staff #}
     {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}
-      <h3>What next?</h3>
+      <h3>{{ tr('What next?') }}</h3>
       <div class="next-steps">
-        <a class="btn btn-small btn-outline" href="{{ client_card_url(order.client_id) }}#task">+ Follow-up task</a>
-        <a class="btn btn-small btn-outline" href="{{ url_for('new_order', client_id=order.client_id) }}">+ One more order for {{ order.client }}</a>
-        <a class="btn btn-small btn-outline" href="{{ client_card_url(order.client_id) }}">Client card</a>
+        <a class="btn btn-small btn-outline" href="{{ client_card_url(order.client_id) }}#task">{{ tr('+ Follow-up task') }}</a>
+        <a class="btn btn-small btn-outline" href="{{ url_for('new_order', client_id=order.client_id) }}">{{ tr('+ One more order for {name}', name=order.client) }}</a>
+        <a class="btn btn-small btn-outline" href="{{ client_card_url(order.client_id) }}">{{ tr('Client card') }}</a>
       </div>
     {% endif %}
   </section>
 
   <section class="card connected">
-    <h2>Connected records (foreign keys)</h2>
+    <h2>{{ tr('Connected records (foreign keys)') }}</h2>
     {# Each row: FK in ORDERS  →  PK in the other table #}
     {% for fk_col, table, pk_col, value, name in [('client_id', 'clients', 'client_id', order.client_id, order.client),
                                                   ('user_id', 'users', 'user_id', order.user_id, order.manager)] %}
@@ -84,42 +84,42 @@
         </div>
       </div>
     {% endfor %}
-    <p class="muted">The order stores only the ID. The name and phone are stored once, in CLIENTS.</p>
+    <p class="muted">{{ tr('The order stores only the ID. The name and phone are stored once, in CLIENTS.') }}</p>
   </section>
 </div>
 
 <section class="card">
-  <h2>Order lines</h2>
+  <h2>{{ tr('Order lines') }}</h2>
   <table>
-    <tr><th>order_item_id</th><th>Product</th><th class="num-col">Quantity</th>
-        <th class="num-col">Unit price</th><th class="num-col">Line total</th></tr>
+    <tr><th>order_item_id</th><th>{{ tr('Product') }}</th><th class="num-col">{{ tr('Quantity') }}</th>
+        <th class="num-col">{{ tr('Unit price') }}</th><th class="num-col">{{ tr('Line total') }}</th></tr>
     {% for l in lines %}
       <tr><td>{{ l.order_item_id }}</td><td>{{ l.product_name }}</td><td class="num-col">{{ l.quantity }}</td>
           <td class="num-col">{{ l.unit_price|money }}</td><td class="num-col">{{ l.line_total|money }}</td></tr>
     {% endfor %}
-    <tr class="total-row"><td colspan="4">Total (orders.total_amount)</td><td class="num-col">{{ order.total_amount|money }}</td></tr>
+    <tr class="total-row"><td colspan="4">{{ tr('Total') }} (orders.total_amount)</td><td class="num-col">{{ order.total_amount|money }}</td></tr>
   </table>
-  <p class="label-small">SQL used (JOIN order_items + products)</p>
+  <p class="label-small">{{ tr('SQL used') }} (JOIN order_items + products)</p>
   <pre class="sql">{{ lines_sql | replace('?', order.order_id|string) }}</pre>
 </section>
 
 <section class="card">
-  <h2>Status history</h2>
+  <h2>{{ tr('Status history') }}</h2>
   <table>
-    <tr><th>When</th><th>From</th><th></th><th>To</th><th>Who</th></tr>
+    <tr><th>{{ tr('When') }}</th><th>{{ tr('From') }}</th><th></th><th>{{ tr('To') }}</th><th>{{ tr('Who') }}</th></tr>
     {% for h in history %}
       <tr>
         <td class="nowrap">{{ h.changed_at }}</td>
-        <td>{% if h.old_status %}<span class="status status-{{ h.old_status }}">{{ h.old_status }}</span>
-            {% else %}<span class="muted">order created</span>{% endif %}</td>
+        <td>{% if h.old_status %}<span class="status status-{{ h.old_status }}">{{ tr(h.old_status) }}</span>
+            {% else %}<span class="muted">{{ tr('order created') }}</span>{% endif %}</td>
         <td class="gold">→</td>
-        <td><span class="status status-{{ h.new_status }}">{{ h.new_status }}</span></td>
+        <td><span class="status status-{{ h.new_status }}">{{ tr(h.new_status) }}</span></td>
         <td>{% if h.changed_by %}{{ avatar(h.changed_by) }} {{ h.changed_by }}
-            {% else %}– <span class="muted small">(the client or demo mode: not a staff member)</span>{% endif %}</td>
+            {% else %}– <span class="muted small">{{ tr('(the client or demo mode: not a staff member)') }}</span>{% endif %}</td>
       </tr>
     {% endfor %}
   </table>
-  <p class="label-small">SQL used (ORDER_STATUS_HISTORY LEFT JOIN USERS)</p>
+  <p class="label-small">{{ tr('SQL used') }} (ORDER_STATUS_HISTORY LEFT JOIN USERS)</p>
   <pre class="sql">{{ history_sql | replace('?', order.order_id|string) }}</pre>
 </section>
 {% endblock %}

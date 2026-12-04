@@ -1,48 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Log in{% endblock %}
+{% block title %}{{ tr('Log in') }}{% endblock %}
 {% block presenter %}Student 2 – Zhengilmes Aslanbek{% endblock %}
 {% block content %}
-<h1>Log in</h1>
-<p class="muted">Passwords are never saved. The database keeps only <code>password_hash</code>.
-  Demo password for every sample account: <code>demo1234</code></p>
+<h1>{{ tr('Log in') }}</h1>
+<p class="muted">{{ tr('Passwords are never saved. The database keeps only <code>password_hash</code>.') }}
+  {{ tr('Demo password for every sample account:') }} <code>demo1234</code></p>
 
 <div class="two-cols">
   <form method="post" action="{{ url_for('login.staff_login') }}" class="card">
-    <h2>Administration (staff)</h2>
+    <h2>{{ tr('Administration (staff)') }}</h2>
     {# The real site does not show the list of staff e-mails to everybody: only the class demo (DEMO_MODE=1) does #}
     {% if config.DEMO_MODE %}
-    <label>Email (from USERS)
+    <label>{{ tr('Email (from USERS)') }}
       <select name="email">
         {% for u in users %}<option value="{{ u.email }}">{{ u.email }} – {{ u.full_name }} ({{ u.role }})</option>{% endfor %}
       </select>
     </label>
     {% else %}
-    <label>E-mail or phone (from USERS) <input name="email" placeholder="dana@example.kz or +77010000100" autocomplete="username" required></label>
+    <label>{{ tr('E-mail or phone (from USERS)') }} <input name="email" placeholder="dana@example.kz or +77010000100" autocomplete="username" required></label>
     {% endif %}
-    <label>Password <input type="password" name="password" autocomplete="current-password"></label>
-    <div class="buttons"><button class="btn">Log in as staff</button>
+    <label>{{ tr('Password') }} <input type="password" name="password" autocomplete="current-password"></label>
+    <div class="buttons"><button class="btn">{{ tr('Log in as staff') }}</button>
       {# The link is there only when the password reset file (features/password_reset.py) is there #}
-      {% if password_reset_link is defined %}<a href="{{ password_reset_link }}">Forgot password?</a>{% endif %}</div>
+      {% if password_reset_link is defined %}<a href="{{ password_reset_link }}">{{ tr('Forgot password?') }}</a>{% endif %}</div>
   </form>
 
   <form method="post" action="{{ url_for('login.client_login') }}" class="card">
-    <h2>Client</h2>
-    <label>Phone or e-mail (from CLIENTS) <input name="phone" placeholder="+77010000001" autocomplete="username"></label>
-    <label>Password <input type="password" name="password" autocomplete="current-password"></label>
-    <div class="buttons"><button class="btn">Log in as client</button>
-      {% if client_forgot_link is defined %}<a href="{{ client_forgot_link }}">Forgot password?</a>{% endif %}
-      {% if signup_link is defined %}<a href="{{ signup_link }}">Create an account</a>{% endif %}</div>
-    <p class="muted">The phone and the e-mail are UNIQUE, so they find exactly one client.</p>
+    <h2>{{ tr('Client') }}</h2>
+    <label>{{ tr('Phone or e-mail (from CLIENTS)') }} <input name="phone" placeholder="+77010000001" autocomplete="username"></label>
+    <label>{{ tr('Password') }} <input type="password" name="password" autocomplete="current-password"></label>
+    <div class="buttons"><button class="btn">{{ tr('Log in as client') }}</button>
+      {% if client_forgot_link is defined %}<a href="{{ client_forgot_link }}">{{ tr('Forgot password?') }}</a>{% endif %}
+      {% if signup_link is defined %}<a href="{{ signup_link }}">{{ tr('Create an account') }}</a>{% endif %}</div>
+    <p class="muted">{{ tr('The phone and the e-mail are UNIQUE, so they find exactly one client.') }}</p>
   </form>
 </div>
 
 <section class="card">
-  <h2>How the password is checked</h2>
+  <h2>{{ tr('How the password is checked') }}</h2>
   <pre class="sql">-- 1) find the account (the password is NOT in the query)
 SELECT user_id, full_name, role, password_hash FROM users WHERE lower(email) = ? OR phone = ?;
 -- 2.9: one login for all businesses of this person; the role comes from BUSINESS_MEMBERS
 -- 2) in Python: check_password_hash(password_hash, typed_password) -> True / False</pre>
-  <p class="muted">A hash is one-way: from <code>scrypt:32768:8:1$salt$…</code> you cannot get the password back.
-    The random salt makes the hash different even when two people use the same password.</p>
+  <p class="muted">{{ tr('A hash is one-way: from <code>scrypt:32768:8:1$salt$…</code> you cannot get the password back. The random salt makes the hash different even when two people use the same password.') }}</p>
 </section>
 {% endblock %}

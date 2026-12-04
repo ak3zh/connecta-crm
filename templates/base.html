@@ -1,6 +1,6 @@
 {% from "_ui.html" import icon %}
 <!doctype html>
-<html lang="en">
+<html lang="{{ current_lang() if current_lang is defined else 'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,24 +54,24 @@
 
     <div class="nav-links" id="nav-links">
       {% for endpoint, label, icon_name in MAIN if allowed is none or allowed(endpoint) %}
-        <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ icon(icon_name, 16) }}{{ label }}</a>
+        <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ icon(icon_name, 16) }}{{ tr(label) }}</a>
       {% endfor %}
       {% set is_client = session.login and session.login.kind == 'client' and allowed is not none %}
       {% if is_client %}
         {# A client has only his own pages: shown as normal links, not in the Team menu #}
         {% for endpoint, label in team_links %}
-          <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ label }}</a>
+          <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">{{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ tr(label) }}</a>
         {% endfor %}
-        <a href="{{ url_for('access.my_orders') }}" class="{{ 'active' if request.endpoint == 'access.my_orders' }}">{{ icon('list', 16) }}My orders</a>
+        <a href="{{ url_for('access.my_orders') }}" class="{{ 'active' if request.endpoint == 'access.my_orders' }}">{{ icon('list', 16) }}{{ tr('My orders') }}</a>
       {% endif %}
       {% if team_links and not is_client %}
         {# Team pages in one drop-down menu (a <details> element: no JavaScript needed to open it) #}
         <details class="nav-more">
-          <summary class="{{ 'active' if team_open }}">{{ icon('team', 16) }}Team {{ icon('chevron', 14) }}</summary>
+          <summary class="{{ 'active' if team_open }}">{{ icon('team', 16) }}{{ tr('Team') }} {{ icon('chevron', 14) }}</summary>
           <div class="nav-menu">
             {% for endpoint, label in team_links %}
               <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">
-                {{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ label }}
+                {{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ tr(label) }}
                 {% if TEAM_NAMES.get(endpoint) %}<span class="who">{{ TEAM_NAMES[endpoint] }}</span>{% endif %}</a>
             {% endfor %}
           </div>
@@ -80,7 +80,14 @@
     </div>
 
     <div class="nav-right">
-      <button class="theme-toggle" type="button" data-tip="Light / dark theme" aria-label="Switch light or dark theme">
+      {# Language: EN / RU / KZ (features/i18n.py) – the same page with ?lang=… #}
+      {% if LANGUAGES is defined %}
+      <div class="lang-switch" role="group" aria-label="{{ tr('Language') }}">
+        {% for code, name in LANGUAGES %}<a href="{{ request.path }}?lang={{ code }}" hreflang="{{ code }}"
+           class="{{ 'active' if code == current_lang() }}" {{ 'aria-current=true' if code == current_lang() }}>{{ name }}</a>{% endfor %}
+      </div>
+      {% endif %}
+      <button class="theme-toggle" type="button" data-tip="{{ tr('Light / dark theme') }}" aria-label="Switch light or dark theme">
         <span class="to-dark">{{ icon('moon', 18) }}</span><span class="to-light">{{ icon('sun', 18) }}</span>
       </button>
       {# Login box: appears when templates/user_box.html exists (login feature) #}
@@ -108,7 +115,7 @@
     {% if allowed is none or allowed('reset') %}
     <form method="post" action="{{ url_for('reset') }}"
           onsubmit="return confirm('Rebuild the database from connecta_crm.sql? All demo changes will be lost.');">
-      <button class="btn btn-small btn-outline">Reset demo data</button>
+      <button class="btn btn-small btn-outline">{{ tr('Reset demo data') }}</button>
     </form>
     {% endif %}
   </footer>
