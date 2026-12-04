@@ -22,7 +22,10 @@ _To be added by the member from his own GitHub account: AI tool, what it was use
 
 ## Danil943947
 
-_To be added by the member from his own GitHub account: AI tool, what it was used for, what was checked or changed._
+| AI tool | Used for | What I checked or changed |
+|---|---|---|
+| ChatGPT | Warehouse: products, deliveries, search by barcode | A delivery adds to the old stock; an unknown barcode opens the new product form; a price of 0 or less is rejected (`tests/test_warehouse.py`, `tests/test_products.py`) |
+| ChatGPT | Password reset and change by e-mail | The link works only 30 minutes; a newer link replaces the older one; a bad new password changes nothing (`tests/test_password_reset.py`, `tests/test_password_change.py`) |
 
 ## Aslanz200
 
