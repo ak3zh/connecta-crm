@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Send the link again' if mode == 'resend' else 'Forgot password' }}{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+{% if mode == 'resend' %}
+  <h1>Send the confirmation link again</h1>
+  <p class="muted">Type the e-mail of your new account. The old link stops working, the new one works 24 hours.</p>
+{% else %}
+  <h1>Forgot your password? (clients)</h1>
+  <p class="muted">Type the e-mail of your client account. The link works {{ minutes }} minutes and only once.
+    Staff: use <a href="{{ password_reset_link if password_reset_link is defined else url_for('login.login_page') }}">Forgot password</a> on the staff form.</p>
+{% endif %}
+<form class="card narrow" method="post" action="{{ url_for('accounts.' + mode) }}">
+  <label>E-mail <input type="email" name="email" value="{{ email }}" autocomplete="email" required></label>
+  <div class="buttons"><button class="btn">Send the link</button>
+    <a href="{{ url_for('login.login_page') }}">Back to Log in</a></div>
+  <p class="muted small">The answer is always the same, so nobody can find out which e-mails have an account.
+    At most 3 e-mails per account in 15 minutes.</p>
+</form>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Mail{% endblock %}
+{% block presenter %}Student 6 – Jamalov Dias{% endblock %}
+{% block content %}
+<h1>Mail</h1>
+<p class="muted">Every e-mail of the CRM goes through one place (features/mail.py): e-mail confirmation, invitations,
+  password reset, "password changed" and order news for clients. The settings are in the file <code>.env</code>
+  (not in git). How to set Gmail: <code>MAIL_SETUP_RU.txt</code>.</p>
+
+<div class="two-cols">
+  <section class="card">
+    <h2>Mail server</h2>
+    {% if configured %}
+      <div class="msg msg-ok">A real mail server is set: e-mails are really sent.</div>
+    {% else %}
+      <div class="msg msg-error">No mail server in .env (SMTP_HOST is empty): every e-mail is saved as a file in
+        <code>outbox/</code> instead.</div>
+    {% endif %}
+    <dl class="details">
+      <dt>SMTP_HOST</dt><dd>{{ s.host or '–' }}</dd>
+      <dt>SMTP_PORT</dt><dd>{{ s.port }} ({{ 'SSL' if s.ssl else ('STARTTLS' if s.starttls else 'no encryption') }})</dd>
+      <dt>SMTP_USER</dt><dd>{{ s.user or '–' }}</dd>
+      <dt>SMTP_PASSWORD</dt><dd>{{ s.password }}</dd>
+      <dt>From</dt><dd>{{ s.sender }}</dd>
+      <dt>Links in e-mails</dt><dd>{{ s.site or 'the address of the browser (SITE_URL is empty)' }}</dd>
+      <dt>Order news</dt><dd>{{ 'on (NOTIFY_CLIENTS=1)' if s.notify else 'off (NOTIFY_CLIENTS=0)' }}</dd>
+    </dl>
+    <p class="muted small">Sample addresses ({{ demo_domains|join(', ') }}) are not real mailboxes: their e-mails
+      always stay in outbox/, so the CRM never writes to a stranger.</p>
+  </section>
+
+  <section class="card">
+    <h2>Send a test e-mail</h2>
+    <form method="post" action="{{ url_for('mail.test') }}">
+      <label>To <input type="email" name="to" placeholder="your.name@gmail.com" required></label>
+      <div class="buttons"><button class="btn">Send the test e-mail</button></div>
+    </form>
+    <p class="muted">Then check the mailbox (and the Spam folder). If it fails, the red message says why –
+      e.g. "use the 16-letter app password".</p>
+    <p class="muted small">Without a browser: <code>.venv/bin/python -m features.mail you@gmail.com</code></p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Last e-mails (since the start of the server)</h2>
+  {% if recent %}
+  <table>
+    <tr><th>When</th><th>To</th><th>Subject</th><th>How</th></tr>
+    {% for r in recent %}
+      <tr><td class="nowrap">{{ r.when }}</td><td>{{ r.to }}</td><td>{{ r.subject }}</td>
+        <td><span class="tag-mail {{ r.how }}">{{ {'smtp': 'sent', 'outbox': 'outbox/', 'error': 'NOT sent'}[r.how] }}</span>
+          {% if r.problem %}<div class="muted small">{{ r.problem }}</div>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No e-mails yet.</p>{% endif %}
+</section>
+{% endblock %}
