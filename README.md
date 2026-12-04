@@ -1,63 +1,88 @@
-# Connecta CRM – local demo (BIS Task 9) – work in progress
+# Connecta CRM – a CRM system for a small business
 
-1. Mac: open Terminal in this folder and run `bash run.sh`. Windows: double-click `run.bat`.
-   The first run needs internet once to install Flask. See HOW_TO_RUN.txt.
-2. Open http://127.0.0.1:5000 in the browser (not `localhost:5000` – on a Mac that is AirPlay).
-3. Stop with `Ctrl+C`. Checks: `.venv/bin/pip install pytest && .venv/bin/python -m pytest -q`
+| | |
+|---|---|
+| **Lecture** | Monday (5-7) |
+| **Group** | CRM For Small business |
+| **Team number** | 5 |
+| **Project** | Connecta CRM – a CRM system for a small business |
+| **Working site** | https://connectacrm.pythonanywhere.com |
 
-Every page needs a login. For a class demo without login start it with `DEMO_MODE=1 bash run.sh`
-(Windows: `set DEMO_MODE=1` and then `run.bat`).
+## Team
 
-Demo accounts (password for all: `demo1234`):
-`owner@example.kz` or `+77010000100` (Admin of both businesses), `dana@example.kz` / `timur@example.kz` (Manager),
-`store@example.kz` (Warehouse), clients by phone `+77010000001` … `+77010000003`.
-
-Forgot password: Log in → "Forgot password?". Without a mail server the e-mail is saved in the folder
-`outbox/` (double-click the `.eml` file). Real e-mails through Gmail: put `SMTP_…` lines with a Gmail
-**app password** into `.env` – step by step in `MAIL_SETUP_RU.txt`. Check: `.venv/bin/python -m features.mail you@gmail.com`.
-
-## On the internet for free
-PythonAnywhere (free plan: Gmail works, the database file is kept): step by step in `DEPLOY_PYTHONANYWHERE_RU.txt`.
-The server starts `wsgi.py`; settings (`SECRET_KEY`, `SITE_URL`, `SMTP_…`) are in `.env` on the server, never in git.
-
-## Week of 2026-12-03 (Database 2.9)
-- **Several businesses in one account (Almas):** one e-mail or phone, one password, several businesses
-  (e.g. a newspaper kiosk and a print house). Switch the business at the top; every list shows only that business;
-  the role can be different in every business. Page "My businesses": create a business, add people, roles.
-- **Real e-mails (Dias):** one mail module (`features/mail.py`), Gmail with an app password, page Mail (owner):
-  settings without the password, a test e-mail, the last e-mails; e-mails to a client about his order.
-- **Password by e-mail (Danil):** reset by a link that really arrives, "your password was changed" e-mail,
-  page 🔑 "Change my password".
-- **Invoice (Aslanbek):** on an order: "Download for Word (.docx)" and "Text file (.txt)".
-- **User flow (Assylbek):** Clients list and client card with the next steps, "Getting started" for a new business,
-  every step leads to the next one.
-
-## Real product: PostgreSQL in the cloud, accounts by e-mail, backups (Dias)
-- **Database:** without settings the CRM uses the SQLite file `connecta.db` (demo, tests, no internet).
-  Copy `.env.example` to `.env` and put `DATABASE_URL=postgresql://…` there (Neon / Supabase) → the same
-  pages run on PostgreSQL (`connecta_crm_pg.sql`, built by itself on the first start). `.env` is never sent to GitHub.
-- **Move the demo data to the cloud:** `.venv/bin/python -m features.backup` (backup of SQLite), then with
-  `DATABASE_URL` set: `.venv/bin/python -m features.backup restore backups/connecta_….sql`.
-- **Accounts by e-mail:** "Create an account" (client signs up, confirms the e-mail by a link, logs in by phone
-  or e-mail), "Invite" (the Admin invites an employee, who chooses his own password), "Forgot password?" for clients.
-- **Backups:** page Backups (Admin): make, download, restore (all or nothing). Every night:
-  `.venv/bin/python -m features.backup` in cron / Task Scheduler.
-- Tests on PostgreSQL: `TEST_DATABASE_URL=postgresql://…/empty_test_db .venv/bin/python -m pytest -q`
-  (never the real database: it is deleted for every test).
-
-## Demo order for the presentation
-Home → New order (create an order live) → Orders (open it) → Tables → Database (ERD) →
-SQL → Rule tests (run all) → Log in (roles) → Tasks / Add client → Warehouse → DB check →
-Log in as `owner@example.kz` → Audit, Bans and Reports (only the Admin) → Next steps → Reset demo data.
-
-## Who made what
-| Part | File | Student |
+| Student ID | GitHub username | Contribution |
 |---|---|---|
-| App, orders, status buttons, database file; sales report, views and indexes; design (light / dark theme, cursor spotlight) | `app.py`, `db.py`, `connecta_crm.sql`, `features/reports.py`, `static/` | Akezhan Bekov |
-| Login with passwords (hash; staff by e-mail or phone); order history, repeat an order / the last order; invoice of an order (Word / text) | `features/login.py`, `features/reorder.py`, `features/invoice.py` | Zhengilmes Aslanbek |
-| DB check: rules of every column, bad data tests, soft delete + restore; account archive (clients and employees); login required; detailed audit log; several businesses in one account | `features/check.py`, `features/access.py`, `features/business.py` | Bekberdiuly Almas |
-| Tasks (new / complete / reopen; search and filters by manager and status; order of tasks – a task waits for another), Add client with duplicate warning; user flow: Clients, client card, Getting started | `features/tasks.py`, `features/flow.py` | Zhumash Assylbek |
-| Warehouse: registration, products, deliveries; search / filter, find a product by barcode (scanner, camera or typed); password reset and change by e-mail | `features/warehouse.py`, `features/products.py`, `features/password_reset.py` | Kozlov Danil |
-| Access by role, ban, client account (`/me`); audit only for the Admin, ban report, lock after 5 wrong passwords; PostgreSQL (cloud), accounts by e-mail with confirmation, backups; real e-mails (Gmail) | `features/access.py`, `features/client.py`, `features/security.py`, `db_pg.py`, `connecta_crm_pg.sql`, `features/accounts.py`, `features/backup.py`, `features/mail.py` | Jamalov Dias |
+| 24B030289 | [ak3zh](https://github.com/ak3zh) | Database (schema v1 – v2.9, triggers, views, indexes), Flask base of the site, orders and statuses, sales report, design, joining the parts of the team, hosting, project documents |
+| 24B031701 | [Vilencea](https://github.com/Vilencea) | DB check (column rules, bad data tests), soft delete and restore, account archive, login required, audit log, several businesses in one account |
+| 24B031731 | [diasovpn2](https://github.com/diasovpn2) | Access by roles, ban for too many requests, client cabinet, lock after 5 wrong passwords, PostgreSQL, accounts by e-mail, backups, real e-mails (Gmail) |
+| 24B070185 | [Danil943947](https://github.com/Danil943947) | Warehouse, products and deliveries, search by barcode, password reset and change by e-mail |
+| 24B031783 | [Aslanz200](https://github.com/Aslanz200) | Login with password hashes, order history, repeat an order, invoice (Word / txt) |
+| 24B031801 | [AssylbekZhumash](https://github.com/AssylbekZhumash) | Tasks (search, filters, order of tasks), add client with duplicate warning, client list and client card (user flow) |
 
-Every file in `features/` is added to the app automatically (see `features/__init__.py`).
+## What the system does
+
+Connecta CRM is a web system for a small wholesale company in Kazakhstan. It keeps clients, products, orders,
+the warehouse and the tasks of managers in one database. The main action: a sales manager creates a new order
+for a client. Prices are in tenge (₸), phones are Kazakh (+7). One login can work in several businesses.
+
+Roles: **Owner (Admin)**, **Manager**, **Warehouse worker**, **Client** – every role sees only its own pages.
+
+## Demo components
+
+| Component | Status | Where |
+|---|---|---|
+| 5 or more functions | Works | Orders with several products and statuses; clients and client card; tasks; warehouse with barcodes; sales report; invoice (.docx / .txt); sign up and e-mail confirmation; password reset; several businesses; backups |
+| Multi-language | In progress | English now; Russian and Kazakh are being added |
+| Search | Works | Clients (name, company, phone), tasks (text, manager, status), warehouse (name, barcode by scanner / camera / typed) |
+| Admin panel | Works | Owner only: Tables, SQL, Audit log, Bans, Reports, Backups, Mail, Invite, My businesses |
+
+## How to run
+
+You need **Python 3** (we use Python 3.13) and internet once, to install Flask.
+
+**Mac / Linux**
+
+```bash
+bash run.sh
+```
+
+**Windows:** double-click `run.bat`.
+
+Then open http://127.0.0.1:5000 (on a Mac not `localhost:5000` – that port is used by AirPlay). Stop: `Ctrl+C`.
+Step by step for beginners: [HOW_TO_RUN.txt](HOW_TO_RUN.txt).
+
+**Settings:** copy `.env.example` to `.env` (optional). Without `.env` the site uses the SQLite file `connecta.db`
+and keeps e-mails in the folder `outbox/`. Real passwords are only in `.env`, which is never sent to GitHub.
+
+**Demo accounts** (sample data only, password `demo1234`):
+
+| Who | Login |
+|---|---|
+| Owner (Admin) | `owner@example.kz` or `+77010000100` |
+| Manager | `dana@example.kz`, `timur@example.kz` |
+| Warehouse | `store@example.kz` |
+| Client | `+77010000001` or `aru@example.kz` |
+
+For a class demo without login: `DEMO_MODE=1 bash run.sh`.
+
+**Tests**
+
+```bash
+.venv/bin/pip install pytest
+```
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+## Repository
+
+| Folder / file | What is inside |
+|---|---|
+| `app.py`, `db.py`, `features/`, `templates/`, `static/` | The code (every file in `features/` is one part of the system and is connected automatically) |
+| `connecta_crm.sql` | Database schema and the demo data |
+| `tests/` | Automatic tests (pytest) |
+| `docs/` | Aim and objectives, competitors, SWOT, use-case, ER and architecture diagrams |
+| `AI_USAGE.md` | Which AI tools we used and what we checked |
+| `.env.example` | Example of the settings (no real passwords) |
+| `wsgi.py`, `DEPLOY_PYTHONANYWHERE_RU.txt` | Running on the free hosting PythonAnywhere |
