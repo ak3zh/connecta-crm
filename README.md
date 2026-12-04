@@ -54,7 +54,8 @@ Step by step for beginners: [HOW_TO_RUN.txt](HOW_TO_RUN.txt).
 **Settings:** copy `.env.example` to `.env` (optional). Without `.env` the site uses the SQLite file `connecta.db` (made automatically from `seed/connecta_crm.sql`)
 and keeps e-mails in the folder `outbox/`. Real passwords are only in `.env`, which is never sent to GitHub.
 
-**Demo accounts** (sample data only, password `demo1234`):
+**Demo accounts** (sample data only, password `demo1234` on your own computer; on the working site the passwords
+were changed – ask the team lead):
 
 | Who | Login |
 |---|---|
