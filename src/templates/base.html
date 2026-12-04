@@ -115,15 +115,14 @@
     {% block content %}{% endblock %}
   </main>
 
+  {% if allowed is none or allowed('reset') %}
   <footer>
-    <span>Connecta CRM · BIS Task 9 (INFT3107) · KBTU · made for small businesses in Kazakhstan · data from <code>connecta_crm.sql</code></span>
-    {% if allowed is none or allowed('reset') %}
     <form method="post" action="{{ url_for('reset') }}"
           onsubmit="return confirm('Rebuild the database from connecta_crm.sql? All demo changes will be lost.');">
       <button class="btn btn-small btn-outline">{{ tr('Reset demo data') }}</button>
     </form>
-    {% endif %}
   </footer>
+  {% endif %}
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
