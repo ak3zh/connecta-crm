@@ -5,14 +5,22 @@ Every member adds his own part from his own GitHub account.
 
 ## ak3zh
 
-| AI tool | Used for | What I checked or changed |
-|---|---|---|
-| Claude Code (Anthropic) | Round 8: database 2.9 (several businesses), joining the parts of the team, new tests | Ran all tests together (216 pass on SQLite, also run on PostgreSQL), opened every new page in the browser, fixed the cases where tests passed alone but failed together (the request counter of the ban was shared between tests) |
-| Claude Code (Anthropic) | Real e-mails through Gmail: settings and a step-by-step check command | The first sends failed; the check showed the problem was the normal Gmail password, so I created an app password myself. I never gave the password to the AI. Then a real e-mail was sent and received |
-| Claude Code (Anthropic) | Free hosting on PythonAnywhere: `wsgi.py`, secret key from `.env`, safe cookies, deploy steps | Opened the working site, checked that the styles load and the error log is empty. The secret key was made on the server and never shown; the Gmail password on the server is entered by me, not by the AI |
-| Claude Code (Anthropic) | Project documents and diagrams (`docs/`), first drafts of the reports | Checked every number against the code and GitHub (tables, triggers, tests, commits); changed the texts where they did not match what we really did |
-| Claude Code (Anthropic) | Three languages EN / RU / KZ (`src/features/i18n.py`, 12 tests in `tests/test_i18n.py`) | Opened the translated pages in Russian and Kazakh in the browser, also on a phone size. The first version could show a client name inside a translated text as HTML; it was changed so the name is always plain text (test `test_values_in_a_text_are_escaped`). The switch made the header two lines on a 1280 px screen, so it became one small button `EN ▾`. The Kazakh texts are not yet checked by a native speaker |
-| Claude Code (Anthropic) | Moving the code to `src/` and the demo data to `seed/`; uploading the round 8 files of diasovpn2 (he is co-author of those commits) | Compared every file with the project before the upload, ran all 228 tests and `bash run.sh` on a clean copy. Ran the tests on PostgreSQL too: 224 pass, 2 skipped (SQLite only), 2 old tests fail because they check things that exist only in SQLite |
+**AI tool:** Claude Code (Anthropic) – wrote code and texts from my task descriptions.
+
+**What I did myself:**
+
+- **Planned the project and made the decisions:** the database design (several businesses in one account),
+  three languages EN / RU / KZ, the folder structure (`src/`, `seed/`, `docs/`), hosting on PythonAnywhere,
+  hiding the demo password hint on the public site.
+- **Set every task** and decided what to accept, what to change and what to drop.
+- **Checked the results:** opened every new page in the browser (also in Russian, Kazakh and on a phone size),
+  ran all tests, compared the numbers in the documents with the code and GitHub.
+  I found the problems and had them fixed: the header broke into two lines after the language switch,
+  a client name could show as HTML inside a translated text, tests passed alone but failed together.
+- **Did the security steps myself:** created the Gmail app password, entered the passwords on the server,
+  changed the demo passwords on the live site. Passwords were never given to the AI.
+- **Joined the parts of the team:** collected the work of all members, checked it together before every upload,
+  updated the live site.
 
 ## Vilencea
 
