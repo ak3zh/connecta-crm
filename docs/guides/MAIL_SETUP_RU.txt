@@ -21,9 +21,9 @@
 
       SMTP_HOST=smtp.gmail.com
       SMTP_PORT=587
-      SMTP_USER=connecta.team@gmail.com
-      SMTP_PASSWORD=abcd efgh ijkl mnop
-      SMTP_FROM=Connecta CRM <connecta.team@gmail.com>
+      SMTP_USER=your.address@gmail.com
+      SMTP_PASSWORD=ваш-пароль-приложения-16-букв
+      SMTP_FROM=Connecta CRM <your.address@gmail.com>
 
     Пробелы в пароле можно оставить — CRM их уберёт сама.
     SMTP_FROM должен быть с той же почтой, что SMTP_USER (Gmail не отправляет от чужого адреса).

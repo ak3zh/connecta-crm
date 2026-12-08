@@ -8,7 +8,8 @@
 -- Version 2.8 (both files): e-mail confirmation – CLIENTS.email, email_confirmed_at, ACCOUNT_TOKENS.
 -- Version 2.9 (both files): several businesses – BUSINESSES, BUSINESS_MEMBERS, CLIENTS.business_id,
 --              PRODUCTS.business_id, USERS.phone, triggers that keep every record inside one business.
--- Demo password for every sample account: demo1234
+-- Demo password for every sample account: demo1234 (fictional demo data only; stored only as a scrypt hash;
+--   on the working site on the internet these passwords were changed)
 
 -- ---------- helper functions ----------
 -- The next free number of a table (like SQLite: the biggest id + 1)

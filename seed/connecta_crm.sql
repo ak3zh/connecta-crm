@@ -19,7 +19,8 @@
 --              BUSINESSES + BUSINESS_MEMBERS; CLIENTS and PRODUCTS belong to one business
 --              (orders and tasks belong to the business of their client); USERS.phone for the login;
 --              TRIGGERS keep every order, order line and task inside ONE business.
--- Demo password for every sample account: demo1234
+-- Demo password for every sample account: demo1234 (fictional demo data only; stored only as a scrypt hash;
+--   on the working site on the internet these passwords were changed)
 
 -- Businesses (Almas): e.g. a wholesale shop and a print house of the same owner.
 CREATE TABLE businesses (

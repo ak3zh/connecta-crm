@@ -49,7 +49,7 @@ bash run.sh
 **Windows:** double-click `run.bat`.
 
 Then open http://127.0.0.1:5000 (on a Mac not `localhost:5000` – that port is used by AirPlay). Stop: `Ctrl+C`.
-Step by step for beginners: [HOW_TO_RUN.txt](HOW_TO_RUN.txt).
+Step by step for beginners: [docs/guides/HOW_TO_RUN.txt](docs/guides/HOW_TO_RUN.txt).
 
 **Settings:** copy `.env.example` to `.env` (optional). Without `.env` the site uses the SQLite file `connecta.db` (made automatically from `seed/connecta_crm.sql`)
 and keeps e-mails in the folder `outbox/`. Real passwords are only in `.env`, which is never sent to GitHub.
@@ -76,6 +76,19 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
 .venv/bin/python -m pytest -q
 ```
 
+## Secrets, seed data and settings
+
+- **No secrets in the repository.** The real settings (`SECRET_KEY`, the Gmail app password, `DATABASE_URL`) are only in the file `.env`,
+  which is in `.gitignore`. `.env` and the database file `connecta.db` were never committed – check: `git log --all -- .env connecta.db` prints nothing.
+- **`.env.example`** lists every setting with a placeholder value (`your-16-letter-app-password`, `paste-the-random-text-here` …);
+  all lines are commented out. Without `.env` the site works: SQLite file `connecta.db`, e-mails saved in `outbox/`.
+- **Seed data:** `seed/connecta_crm.sql` (SQLite) and `seed/connecta_crm_pg.sql` (PostgreSQL) – the schema (14 tables, 18 triggers,
+  3 views, 15 indexes) and fictional demo data: 2 businesses, 4 employees, 4 clients, 4 products, 4 orders, 3 tasks.
+  `run.sh` / `run.bat` build `connecta.db` from it on the first start; the owner's button **Reset demo data** builds it again.
+- **Demo passwords:** all sample accounts use `demo1234`; the database keeps only its scrypt hash (`password_hash`).
+  On the working site on the internet these passwords were changed.
+- Automatic test: `tests/test_deploy.py::test_no_secrets_in_git` checks that `.env` is ignored and not in git and that `.env.example` has no real values.
+
 ## Repository
 
 | Folder / file | What is inside |
@@ -83,9 +96,9 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
 | `src/` | The code: `app.py`, `db.py`, `db_pg.py`, `features/`, `templates/`, `static/` (every file in `src/features/` is one part of the system and is connected automatically) |
 | `seed/` | Database schema and the demo data: `connecta_crm.sql` (SQLite), `connecta_crm_pg.sql` (PostgreSQL) |
 | `tests/` | Automatic tests (pytest) |
-| `docs/` | Aim and objectives, competitors, SWOT, use-case, ER and architecture diagrams |
+| `docs/` | Aim and objectives, competitors, SWOT, use-case, ER and architecture diagrams; `docs/guides/` – step-by-step guides (start, Gmail, hosting) |
 | `AI_USAGE.md` | Which AI tools we used and what we checked |
-| `.env.example` | Example of the settings (no real passwords) |
+| `.env.example` | Every setting with a placeholder value, all lines commented out (no real passwords) |
+| `.gitignore` | Keeps `.env`, `connecta.db`, `.venv/`, `outbox/` and `backups/` out of git |
 | `run.sh`, `run.bat`, `requirements.txt` | Start the site (Mac / Linux, Windows) |
-| `wsgi.py`, `DEPLOY_PYTHONANYWHERE_RU.txt` | Running on the free hosting PythonAnywhere |
-| `HOW_TO_RUN.txt`, `MAIL_SETUP_RU.txt` | Step-by-step guides: start the site, real e-mails through Gmail |
+| `wsgi.py` | Running on the free hosting PythonAnywhere (guide: `docs/guides/DEPLOY_PYTHONANYWHERE_RU.txt`) |

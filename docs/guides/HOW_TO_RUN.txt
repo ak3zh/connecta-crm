@@ -74,7 +74,8 @@
   Home → New order (создать заказ) → Orders → Tables → Database (ERD) →
   SQL → Rule tests (Run all tests) → Log in → Tasks / Add client →
   Warehouse → DB check → Audit → Next steps → Reset demo data.
-- Пароль для ВСЕХ демо-аккаунтов:  demo1234
+- Пароль для ВСЕХ демо-аккаунтов на вашем компьютере:  demo1234
+  (это вымышленные демо-данные; на живом сайте в интернете пароли другие)
     owner@example.kz   – Admin (видит всё, в т.ч. Audit)
     dana@example.kz, timur@example.kz – Manager (только свои заказы)
     store@example.kz   – Warehouse (только страница склада)

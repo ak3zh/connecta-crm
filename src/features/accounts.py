@@ -15,7 +15,7 @@ The answer of "send again" / "forgot" is always the same, so nobody can find out
 
 E-mail: every e-mail goes through features/mail.py (Dias): with SMTP_HOST (+ SMTP_PORT, SMTP_USER, SMTP_PASSWORD,
 SMTP_FROM) in .env – e.g. Gmail with an app password – a REAL e-mail is sent; without it the e-mail is saved as a
-.eml file in outbox/ (class demo without internet). How to set Gmail: MAIL_SETUP_RU.txt.
+.eml file in outbox/ (class demo without internet). How to set Gmail: docs/guides/MAIL_SETUP_RU.txt.
 """
 import hashlib
 import html

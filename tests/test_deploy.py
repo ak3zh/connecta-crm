@@ -71,3 +71,21 @@ def test_order_mail_without_threads(client, monkeypatch):
     conn.close()
     client.post("/orders/5004/status", data={"status": "Paid"})
     assert FakeSMTP.sent == ["Connecta CRM: order 5004 – Paid"]
+
+
+def test_no_secrets_in_git():
+    """Real passwords live only in .env: it is in .gitignore and not in git; .env.example has only placeholders."""
+    ignored = open(os.path.join(ROOT, ".gitignore"), encoding="utf-8").read().split()
+    for name in (".env", "connecta.db", "outbox/", "backups/"):
+        assert name in ignored, name
+    try:
+        tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError):            # a copy of the project without git: nothing to check
+        tracked = []
+    assert ".env" not in tracked and "connecta.db" not in tracked
+    import re
+    for line in open(os.path.join(ROOT, ".env.example"), encoding="utf-8"):
+        line = line.strip()
+        assert not line or line.startswith("#"), line           # every setting is commented out
+        assert not re.search(r"\b[a-z]{4} [a-z]{4} [a-z]{4} [a-z]{4}\b", line), line   # no Gmail app password
+        assert not re.search(r"\b[0-9a-f]{32,}\b", line), line   # no real SECRET_KEY

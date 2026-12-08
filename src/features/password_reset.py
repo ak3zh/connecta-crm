@@ -13,7 +13,7 @@ so nobody can find out which e-mails are real. At most 3 links per account in 15
 
 How the e-mail is sent (features/mail.py, the same for the whole CRM):
   - a mail server is set (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM) -> a real e-mail,
-    e.g. Gmail with an app password (MAIL_SETUP_RU.txt);
+    e.g. Gmail with an app password (docs/guides/MAIL_SETUP_RU.txt);
   - no mail server (the class demo, no internet) -> the e-mail is saved as a file in the folder outbox/
     of the project. Double-click the .eml file: it opens in Mail / Outlook like a normal e-mail.
 
