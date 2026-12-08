@@ -5,7 +5,8 @@ On the order page: two buttons
   - "Invoice (text)"  -> invoice_5001.txt: a plain text file (any editor, can be printed or sent in a chat).
 What is inside: the number and date, the seller (the business of the order), the buyer (client, company, phone),
 the manager, a table of the order lines (product, quantity, price, sum), the total, the status, and lines for
-the signatures "Given by" / "Received by". Made for Kazakhstan (kz.py): the total in words in Russian and Kazakh
+the signatures "Given by" / "Received by". VAT (Database 3.0): a business that pays VAT gets the line
+"including VAT 16%" under the total (db.vat_in). Made for Kazakhstan (kz.py): the total in words in Russian and Kazakh
 ("Пятьдесят шесть тысяч девятьсот тенге 00 тиын"), and in the Word file a demo Kaspi QR picture with the sum.
 
 Everything comes from the database: ORDERS + CLIENTS + USERS + ORDER_ITEMS + PRODUCTS (+ BUSINESSES, 2.9),
@@ -50,6 +51,15 @@ def money(value):
     return f"{value:,.0f} ₸".replace(",", " ")       # 126 000 ₸ – the Kazakh way to write thousands
 
 
+def money_tiyn(value):
+    return f"{value:,.2f} ₸".replace(",", " ").replace(".", ",")    # 68 248,28 ₸ – VAT has tiyn
+
+
+def vat_line(order):
+    """'including VAT 16%: 68 248,28 ₸' for a business that pays VAT (BUSINESSES.vat_payer), else ''."""
+    return f"including VAT {db.VAT_RATE}% / в т.ч. НДС {db.VAT_RATE}%: {money_tiyn(order['vat'])}" if order.get("vat") else ""
+
+
 def phone(value):
     value = value or ""
     if len(value) == 12 and value.startswith("+7"):
@@ -76,6 +86,8 @@ def load(order_id):
     except Exception:                                # noqa: BLE001 – an old database without BUSINESSES
         seller = None
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
+    order = dict(order)
+    order["vat"] = db.vat_in(order["total_amount"]) if db.is_vat_payer(conn, order["business_id"]) else None
     conn.close()
     return order, lines, (seller[0] if seller else "Connecta CRM")
 
@@ -102,8 +114,10 @@ def as_text(order, lines, seller):
     for n, line in enumerate(lines, start=1):
         rows.append(f"{n:>3}  {line['product_name'][:34]:<34}{line['quantity']:>6}"
                     f"{money(line['unit_price']):>15}{money(line['line_total']):>17}")
-    rows += ["-" * width, f"{'TOTAL:':>58}{money(order['total_amount']):>20}",
-             f"Items: {sum(line['quantity'] for line in lines)}, lines: {len(lines)}", "",
+    rows += ["-" * width, f"{'TOTAL:':>58}{money(order['total_amount']):>20}"]
+    if order.get("vat"):
+        rows.append(f"{'including VAT ' + str(db.VAT_RATE) + '% / в т.ч. НДС:':>58}{money_tiyn(order['vat']):>20}")
+    rows += [f"Items: {sum(line['quantity'] for line in lines)}, lines: {len(lines)}", "",
              "Amount in words / Сумма прописью / Сома жазбаша:",
              "  " + kz.amount_in_words(order["total_amount"], "ru"),
              "  " + kz.amount_in_words(order["total_amount"], "kk"), "",
@@ -145,7 +159,7 @@ def cell(text, width, bold=False, align=None, shade=None):
 WIDTHS = [600, 4300, 900, 1700, 1900]                # the 5 columns, in 1/20 of a point (A4 text width ≈ 9400)
 
 
-def table(lines, total):
+def table(lines, total, vat=None):
     border = "".join(f'<w:{side} w:val="single" w:sz="6" w:space="0" w:color="999999"/>'
                      for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
     grid = "".join(f'<w:gridCol w:w="{w}"/>' for w in WIDTHS)
@@ -158,6 +172,9 @@ def table(lines, total):
                                        zip(values, WIDTHS, [None, None, "right", "right", "right"])) + "</w:tr>")
     rows.append("<w:tr>" + cell("", WIDTHS[0]) + cell("TOTAL", WIDTHS[1], bold=True) + cell("", WIDTHS[2])
                 + cell("", WIDTHS[3]) + cell(money(total), WIDTHS[4], bold=True, align="right") + "</w:tr>")
+    if vat:
+        rows.append("<w:tr>" + cell("", WIDTHS[0]) + cell(f"including VAT {db.VAT_RATE}% / в т.ч. НДС", WIDTHS[1])
+                    + cell("", WIDTHS[2]) + cell("", WIDTHS[3]) + cell(money_tiyn(vat), WIDTHS[4], align="right") + "</w:tr>")
     return (f'<w:tbl><w:tblPr><w:tblW w:w="{sum(WIDTHS)}" w:type="dxa"/><w:tblBorders>{border}</w:tblBorders>'
             f'<w:tblLayout w:type="fixed"/>'          # fixed: every program keeps the column widths
             f'<w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar>'
@@ -187,10 +204,11 @@ def as_docx(order, lines, seller):
             paragraph(f"Phone: {phone(order['phone'])}" + (f"    E-mail: {order['email']}" if order["email"] else "")),
             paragraph(f"Manager: {order['manager']}"),
             paragraph(f"Delivery date: {order['delivery_date']}    Status: {order['status']}", space_after=240),
-            table(lines, order["total_amount"]),
+            table(lines, order["total_amount"], order.get("vat")),
             paragraph("", space_after=120),
             paragraph(f"Items: {sum(line['quantity'] for line in lines)}, lines: {len(lines)}. "
-                      f"Total to pay: {money(order['total_amount'])}.", bold=True),
+                      f"Total to pay: {money(order['total_amount'])}." + (f" {vat_line(order)}." if order.get("vat") else
+                                                                         " Without VAT."), bold=True),
             paragraph("Amount in words: " + kz.amount_in_words(order["total_amount"], "ru"), space_after=0),
             paragraph("Сома жазбаша: " + kz.amount_in_words(order["total_amount"], "kk"), space_after=240),
             picture("rId2", QR_SIZE),

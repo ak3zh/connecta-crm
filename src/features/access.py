@@ -41,6 +41,7 @@ OWNER_COLUMN = {"client": "client_id"}
 # The Admin of one business (e.g. somebody who created his own business) does not get them.
 STAFF_OPEN = set()
 ANY_LOGIN = set()                                    # every logged-in person, clients too (change password)
+WAREHOUSE_OPEN = set()                               # pages of other parts a storekeeper may open too ("What to buy")
 SYSTEM_PAGES = {"sql_page", "access.audit", "reset"}
 SYSTEM_PREFIXES = ("check.", "backup.", "security.", "mail.")
 SYNC_LOGIN = []                                      # functions (conn, login) -> login, e.g. features/business.py
@@ -185,7 +186,8 @@ def can_open(login, endpoint):
     if endpoint in ANY_LOGIN or (login["kind"] == "user" and endpoint in STAFF_OPEN):
         return True
     if login["role"] == "Warehouse":
-        return endpoint in ALWAYS_OPEN or endpoint in {"users.change_password"} or endpoint.startswith("warehouse.")
+        return (endpoint in ALWAYS_OPEN or endpoint in {"users.change_password"} or endpoint in WAREHOUSE_OPEN
+                or endpoint.startswith("warehouse."))
     if login["kind"] == "client":
         return endpoint in CLIENT_OPEN or endpoint.startswith("client.")    # + his account pages
     if endpoint.startswith(("warehouse.", "client.")):

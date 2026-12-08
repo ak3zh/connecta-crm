@@ -8,6 +8,7 @@
 -- Version 2.8 (both files): e-mail confirmation – CLIENTS.email, email_confirmed_at, ACCOUNT_TOKENS.
 -- Version 2.9 (both files): several businesses – BUSINESSES, BUSINESS_MEMBERS, CLIENTS.business_id,
 --              PRODUCTS.business_id, USERS.phone, triggers that keep every record inside one business.
+-- Version 3.0 (both files): PAYMENTS (client debts); SUPPLIERS, PRODUCTS.cost_price / supplier_id, BUSINESSES.vat_payer.
 -- Demo password for every sample account: demo1234 (fictional demo data only; stored only as a scrypt hash;
 --   on the working site on the internet these passwords were changed)
 
@@ -394,6 +395,34 @@ CREATE TRIGGER payment_not_more_than_owed BEFORE INSERT ON payments
     FOR EACH ROW EXECUTE FUNCTION payment_rules();
 -- PAYMENTS end
 
+-- PURCHASES begin (Database 3.0): added to a working database by db.add_new_tables(), so keep this block whole.
+-- The same table, columns and rule as in connecta_crm.sql.
+CREATE TABLE suppliers (
+    supplier_id  INTEGER PRIMARY KEY DEFAULT next_id('suppliers', 'supplier_id'),
+    business_id  INTEGER      NOT NULL,
+    name         VARCHAR(100) NOT NULL CHECK (length(trim(name)) > 0),
+    phone        VARCHAR(12)  CONSTRAINT suppliers_phone_check CHECK (phone IS NULL OR phone ~ '^\+7[0-9]{10}$'),
+    lead_days    INTEGER      NOT NULL DEFAULT 3 CHECK (lead_days BETWEEN 1 AND 60),
+    FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_suppliers_business ON suppliers(business_id);
+ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) CHECK (cost_price IS NULL OR cost_price > 0);
+ALTER TABLE products ADD COLUMN supplier_id INTEGER REFERENCES suppliers(supplier_id) ON DELETE RESTRICT;
+CREATE INDEX idx_products_supplier ON products(supplier_id);
+ALTER TABLE businesses ADD COLUMN vat_payer INTEGER NOT NULL DEFAULT 0 CHECK (vat_payer IN (0, 1));
+
+CREATE FUNCTION business_product_supplier_check() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.supplier_id IS NOT NULL
+       AND (SELECT business_id FROM suppliers WHERE supplier_id = NEW.supplier_id) <> NEW.business_id THEN
+        RAISE EXCEPTION 'business rule: the supplier works with another business';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER business_product_supplier BEFORE INSERT OR UPDATE OF supplier_id, business_id ON products
+    FOR EACH ROW EXECUTE FUNCTION business_product_supplier_check();
+-- PURCHASES end
+
 -- ---------- views for the sales report ----------
 CREATE VIEW v_sales_by_manager_month AS
 SELECT c.business_id, u.user_id, u.full_name AS manager, to_char(o.order_date, 'YYYY-MM') AS month,
@@ -466,6 +495,21 @@ INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) 
  (2, 'Gift box',              3000, 8,  '4870123000029'),
  (3, 'Car oil 5L',           18000, 15, '4870123000036'),
  (4, 'Coffee beans 1kg',      9500, 25, '4870123000043');
+
+-- PURCHASE DEMO begin (3.0): suppliers, cost prices, VAT payers of the sample data (seed/add_more_demo_data.py --purchases
+-- puts the same rows into a working database). Supplier 4 brings paper to the print house (business 2).
+INSERT INTO suppliers (supplier_id, business_id, name, phone, lead_days) VALUES
+ (1, 1, 'Almaty Flower Market', '+77017001001', 2),
+ (2, 1, 'KazOil Distribution',  '+77017001002', 5),
+ (3, 1, 'Coffee and Tea Trade', '+77017001003', 4),
+ (4, 2, 'Paper World Almaty',   '+77017002001', 3);
+UPDATE products SET cost_price = 9000,  supplier_id = 1 WHERE product_id = 1;
+UPDATE products SET cost_price = 1900,  supplier_id = 1 WHERE product_id = 2;
+UPDATE products SET cost_price = 13500, supplier_id = 2 WHERE product_id = 3;
+UPDATE products SET cost_price = 6600,  supplier_id = 3 WHERE product_id = 4;
+-- The wholesale shop pays VAT, the print house does not.
+UPDATE businesses SET vat_payer = 1 WHERE business_id = 1;
+-- PURCHASE DEMO end
 
 INSERT INTO orders VALUES
  (5001, 101, 2, '2026-10-12', '2026-10-14', 'Delivered', 28000),

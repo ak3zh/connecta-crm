@@ -1,0 +1,8 @@
+{# The chosen months: from / to (the same form on every report page) #}
+<form method="get" action="{{ url_for(request.endpoint) }}" class="toolbar">
+  <label class="muted small" for="from">{{ tr('Months from') }}</label>
+  <select name="from" id="from">{% for m in months_all %}<option {{ 'selected' if m == first }}>{{ m }}</option>{% endfor %}</select>
+  <label class="muted small" for="to">{{ tr('to') }}</label>
+  <select name="to" id="to">{% for m in months_all %}<option {{ 'selected' if m == last }}>{{ m }}</option>{% endfor %}</select>
+  <button class="btn">{{ tr('Show') }}</button>
+</form>

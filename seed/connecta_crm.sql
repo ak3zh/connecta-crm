@@ -19,6 +19,8 @@
 --              BUSINESSES + BUSINESS_MEMBERS; CLIENTS and PRODUCTS belong to one business
 --              (orders and tasks belong to the business of their client); USERS.phone for the login;
 --              TRIGGERS keep every order, order line and task inside ONE business.
+-- Version 3.0 (Akezhan): PAYMENTS (client debts, payments in parts); SUPPLIERS, PRODUCTS.cost_price and
+--              supplier_id (profit, "What to buy"), BUSINESSES.vat_payer (VAT 16% in the invoice).
 -- Demo password for every sample account: demo1234 (fictional demo data only; stored only as a scrypt hash;
 --   on the working site on the internet these passwords were changed)
 
@@ -419,6 +421,40 @@ BEGIN
 END;
 -- PAYMENTS end
 
+-- PURCHASES begin (Database 3.0, Akezhan): added to a working database by db.add_new_tables(), so keep this block whole.
+-- SUPPLIERS: who brings the products of a business and in how many days (lead_days) – the "What to buy" page.
+-- PRODUCTS.cost_price: the price we pay the supplier (NULL = not known yet); profit = price - cost_price.
+-- BUSINESSES.vat_payer: 1 = the business pays VAT (НДС 16% in Kazakhstan from 2026): the invoice shows the VAT in the total.
+CREATE TABLE suppliers (
+    supplier_id  INTEGER PRIMARY KEY,
+    business_id  INTEGER      NOT NULL,
+    name         VARCHAR(100) NOT NULL CHECK (length(trim(name)) > 0),
+    phone        VARCHAR(12)  CHECK (phone IS NULL OR phone GLOB '+7[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'),
+    lead_days    INTEGER      NOT NULL DEFAULT 3 CHECK (lead_days BETWEEN 1 AND 60),   -- days from our order to delivery
+    FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_suppliers_business ON suppliers(business_id);
+ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) CHECK (cost_price IS NULL OR cost_price > 0);
+ALTER TABLE products ADD COLUMN supplier_id INTEGER REFERENCES suppliers(supplier_id) ON DELETE RESTRICT;
+CREATE INDEX idx_products_supplier ON products(supplier_id);
+ALTER TABLE businesses ADD COLUMN vat_payer INTEGER NOT NULL DEFAULT 0 CHECK (vat_payer IN (0, 1));
+
+-- A product gets a supplier only of ITS OWN business (like every other record, 2.9).
+CREATE TRIGGER business_product_supplier BEFORE INSERT ON products
+WHEN NEW.supplier_id IS NOT NULL
+     AND (SELECT business_id FROM suppliers WHERE supplier_id = NEW.supplier_id) <> NEW.business_id
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: the supplier works with another business');
+END;
+
+CREATE TRIGGER business_product_supplier_change BEFORE UPDATE OF supplier_id, business_id ON products
+WHEN NEW.supplier_id IS NOT NULL
+     AND (SELECT business_id FROM suppliers WHERE supplier_id = NEW.supplier_id) <> NEW.business_id
+BEGIN
+    SELECT RAISE(ABORT, 'business rule: the supplier works with another business');
+END;
+-- PURCHASES end
+
 -- ---------- Views for the sales report (Akezhan) ----------
 -- A VIEW is a saved SELECT: it keeps no copy of the data, so it is always up to date.
 -- Cancelled orders are not sales, so every view leaves them out. "month" lets the page choose a period.
@@ -498,6 +534,21 @@ INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) 
  (2, 'Gift box',              3000, 8,  '4870123000029'),
  (3, 'Car oil 5L',           18000, 15, '4870123000036'),
  (4, 'Coffee beans 1kg',      9500, 25, '4870123000043');
+
+-- PURCHASE DEMO begin (3.0): suppliers, cost prices, VAT payers of the sample data (seed/add_more_demo_data.py --purchases
+-- puts the same rows into a working database). Supplier 4 brings paper to the print house (business 2).
+INSERT INTO suppliers (supplier_id, business_id, name, phone, lead_days) VALUES
+ (1, 1, 'Almaty Flower Market', '+77017001001', 2),
+ (2, 1, 'KazOil Distribution',  '+77017001002', 5),
+ (3, 1, 'Coffee and Tea Trade', '+77017001003', 4),
+ (4, 2, 'Paper World Almaty',   '+77017002001', 3);
+UPDATE products SET cost_price = 9000,  supplier_id = 1 WHERE product_id = 1;
+UPDATE products SET cost_price = 1900,  supplier_id = 1 WHERE product_id = 2;
+UPDATE products SET cost_price = 13500, supplier_id = 2 WHERE product_id = 3;
+UPDATE products SET cost_price = 6600,  supplier_id = 3 WHERE product_id = 4;
+-- The wholesale shop pays VAT, the print house does not.
+UPDATE businesses SET vat_payer = 1 WHERE business_id = 1;
+-- PURCHASE DEMO end
 
 INSERT INTO orders VALUES
  (5001, 101, 2, '2026-10-12', '2026-10-14', 'Delivered', 28000),

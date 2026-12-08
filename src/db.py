@@ -10,6 +10,7 @@ ORDER_LISTENERS                    - functions called after an order is saved or
                                      (features/mail.py sends the e-mail to the client)
 ean13_ok(), new_barcode()           - EAN-13 barcodes of products
 add_payment(), money_of(), debts() - client debts: payments of an order, what is still owed (PAYMENTS)
+VAT_RATE, vat_in(), is_vat_payer() - VAT (НДС 16%) inside a total, for a business that pays VAT (PURCHASES)
 
 Two databases, the same pages:
   - no DATABASE_URL            -> SQLite, the file connecta.db (class demo, tests, no internet needed);
@@ -32,6 +33,8 @@ MORE_SQL_FILE = os.path.join(ROOT, "seed", "more_demo_data.sql")
 MORE_DEMO_DATA = True
 # Demo orders delivered on credit ("в долг", some paid in part): made by seed/make_more_demo_data.py too.
 DEBTS_SQL_FILE = os.path.join(ROOT, "seed", "demo_debts.sql")
+# Suppliers, cost prices and VAT payers of the bigger demo data (Database 3.0)
+PURCHASES_SQL_FILE = os.path.join(ROOT, "seed", "demo_purchases.sql")
 ENV_FILE = os.path.join(ROOT, ".env")              # local settings with passwords: NOT in git (.gitignore)
 
 
@@ -116,10 +119,10 @@ def more_demo_file():
 
 
 def more_demo_files():
-    """The bigger demo data and its orders on credit (both only when the bigger demo data is on)."""
+    """The bigger demo data, its orders on credit and its suppliers / cost prices (only when the bigger demo data is on)."""
     if not more_demo_file():
         return []
-    return [MORE_SQL_FILE] + ([DEBTS_SQL_FILE] if os.path.exists(DEBTS_SQL_FILE) else [])
+    return [MORE_SQL_FILE] + [path for path in (DEBTS_SQL_FILE, PURCHASES_SQL_FILE) if os.path.exists(path)]
 
 
 NEWEST = ("password_resets", "archive_cleanup_users", "v_client_sales", "account_tokens", "business_members")
@@ -148,7 +151,8 @@ def ensure_db():
 
 def add_new_columns():
     """New columns and tables are ADDED to a working database (ALTER TABLE, CREATE TABLE), so its data is kept –
-    not rebuilt: CLIENTS.bin – the BIN / IIN with its CHECK rule (kz.py); PAYMENTS – client debts."""
+    not rebuilt: CLIENTS.bin – the BIN / IIN with its CHECK rule (kz.py); PAYMENTS – client debts;
+    PURCHASES – suppliers, PRODUCTS.cost_price / supplier_id, BUSINESSES.vat_payer."""
     import kz
     conn = connect()
     try:
@@ -162,13 +166,17 @@ def add_new_columns():
     add_new_tables()
 
 
-def payments_block():
-    """The PAYMENTS part of the schema file (between "-- PAYMENTS begin" and "-- PAYMENTS end"): the same SQL
-    builds a new database and adds the table to a working one."""
+def schema_block(name):
+    """A part of the schema file between "-- NAME begin" and "-- NAME end" (PAYMENTS, PURCHASES): the same SQL
+    builds a new database and adds the part to a working one."""
     with open(PG_SQL_FILE if using_postgres() else SQL_FILE, encoding="utf-8") as f:
         script = f.read()
-    start = script.index("-- PAYMENTS begin")
-    return script[start:script.index("-- PAYMENTS end", start)]
+    start = script.index(f"-- {name} begin")
+    return script[start:script.index(f"-- {name} end", start)]
+
+
+def payments_block():
+    return schema_block("PAYMENTS")
 
 
 def table_exists(conn, name):
@@ -178,26 +186,40 @@ def table_exists(conn, name):
     return conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone()[0] > 0
 
 
-def add_new_tables():
-    """PAYMENTS (client debts) for a database made before it existed: the table, its index and triggers in ONE
-    transaction, then every order that was already paid gets one payment of its total."""
-    conn = connect()
-    try:
-        if table_exists(conn, "payments"):
-            return
-        block = payments_block()
-        if using_postgres():
-            import db_pg
-            conn.execute_raw("BEGIN")
+# Parts of the schema added after the database could already be in use: (its table, the block name in the schema file)
+NEW_PARTS = [("payments", "PAYMENTS"), ("suppliers", "PURCHASES")]
+
+
+def run_block(conn, block):
+    """Run one schema block in ONE transaction: all of it or nothing."""
+    if using_postgres():
+        import db_pg
+        conn.execute_raw("BEGIN")
+        try:
             for statement in db_pg.statements(block):
                 conn.execute_raw(statement)
             if table_exists(conn, "schema_catalog"):                       # the CREATE texts for the pages
                 for row in db_pg.catalog_rows(block):
                     conn.raw.execute("INSERT INTO schema_catalog VALUES ($1, $2, $3, $4)", row)
             conn.execute_raw("COMMIT")
-        else:
-            conn.executescript("BEGIN;\n" + block + "\nCOMMIT;")
-        fill_payments(conn)
+        except Exception:
+            conn.rollback()
+            raise
+    else:
+        conn.executescript("BEGIN;\n" + block + "\nCOMMIT;")
+
+
+def add_new_tables():
+    """New parts for a database made before they existed: PAYMENTS (client debts; every order that was already
+    paid gets one payment of its total) and PURCHASES (suppliers, cost prices, VAT payer). Each part: its tables,
+    columns, indexes and triggers in ONE transaction."""
+    conn = connect()
+    try:
+        for table, name in NEW_PARTS:
+            if not table_exists(conn, table):
+                run_block(conn, schema_block(name))
+                if table == "payments":
+                    fill_payments(conn)
     finally:
         conn.close()
 
@@ -237,6 +259,24 @@ def fill_payments(conn):
 
 
 PAYMENT_METHODS = ("Cash", "Kaspi", "Bank transfer")
+
+# VAT (НДС) in Kazakhstan: 16% from 1 January 2026 (the new Tax Code; it was 12% before). Our prices already
+# include it, so the invoice writes "including VAT 16%: X" – X = total × 16 / 116.
+VAT_RATE = 16
+
+
+def vat_in(total):
+    """The VAT inside a total that already includes it, rounded to tiyn: vat_in(116000) = 16000.0"""
+    return round(float(total) * VAT_RATE / (100 + VAT_RATE), 2)
+
+
+def is_vat_payer(conn, business_id):
+    """True if the business pays VAT (BUSINESSES.vat_payer = 1). An old database without the column: False."""
+    try:
+        row = conn.execute("SELECT vat_payer FROM businesses WHERE business_id = ?", (business_id,)).fetchone()
+    except Exception:                                # noqa: BLE001 – a database made before PURCHASES
+        return False
+    return bool(row and row[0])
 
 
 def money_of(conn, order_id):

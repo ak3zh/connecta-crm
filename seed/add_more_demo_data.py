@@ -5,6 +5,8 @@ without building it again: changed passwords and everything made on the site sta
     python seed/add_more_demo_data.py --demo-passwords (a local copy: new employees keep the password demo1234)
     python seed/add_more_demo_data.py --bins           (data added before CLIENTS.bin existed: fill in the demo BINs)
     python seed/add_more_demo_data.py --debts          (client debts: add the demo orders on credit, seed/demo_debts.sql)
+    python seed/add_more_demo_data.py --purchases      (suppliers, cost prices, VAT payers: the sample part of
+                                                        connecta_crm.sql + seed/demo_purchases.sql)
 
 - It stops and changes nothing if any id of the new data is already used (e.g. it was added before).
 - SQLite: a copy of connecta.db is saved first (connecta.db.before_more_demo_data).
@@ -153,7 +155,42 @@ def add_debts():
         conn.close()
 
 
+def add_purchases():
+    """Suppliers, cost prices and VAT payers (Database 3.0) for a database in use, in ONE transaction: the sample part
+    of connecta_crm.sql ("-- PURCHASE DEMO begin ... end") and seed/demo_purchases.sql (when products 101-160 are there).
+    SUPPLIERS is created first if needed. Returns the number of suppliers added."""
+    db.add_new_columns()
+    with open(db.SQL_FILE, encoding="utf-8") as f:
+        schema = f.read()
+    start = schema.index("-- PURCHASE DEMO begin")
+    script = schema[start:schema.index("-- PURCHASE DEMO end", start)]
+    conn = db.connect()
+    try:
+        if conn.execute("SELECT COUNT(*) FROM suppliers WHERE supplier_id BETWEEN 1 AND 99").fetchone()[0]:
+            raise SystemExit("Nothing added: the demo suppliers are there already.")
+        if conn.execute("SELECT COUNT(*) FROM products WHERE product_id BETWEEN 101 AND 160").fetchone()[0] \
+                and os.path.exists(db.PURCHASES_SQL_FILE):
+            with open(db.PURCHASES_SQL_FILE, encoding="utf-8") as f:
+                script += "\n" + f.read()
+        run = getattr(conn, "execute_raw", conn.execute)
+        conn.execute("BEGIN")
+        for sql in statements(script):
+            run(sql)
+        conn.commit()
+        return conn.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0]
+    except SystemExit:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
+    if "--purchases" in sys.argv:
+        print(f"ok: {add_purchases()} suppliers; cost prices and VAT payers filled in")
+        sys.exit()
     if "--debts" in sys.argv:
         print(f"ok: {add_debts()} demo orders on credit added (Client debts page)")
         sys.exit()

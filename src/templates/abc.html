@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar, icon %}
+{% block title %}{{ tr('ABC analysis') }}{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block body_class %}hover-outline{% endblock %}
+{% macro abc_table(rows, kind) %}
+  <div class="scroll">
+  <table>
+    <tr><th></th><th>{{ tr('Product') if kind == 'product' else tr('Client') }}</th>
+        {% if kind == 'product' %}<th class="num-col">{{ tr('Sold') }}</th>{% else %}<th class="num-col">{{ tr('Orders') }}</th>{% endif %}
+        <th class="num-col">{{ tr('Revenue') }}</th><th class="num-col">{{ tr('Share') }}</th><th style="min-width: 150px;">{{ tr('Running share') }}</th></tr>
+    {% for r in rows %}
+      <tr class="abc-row abc-{{ r.abc }}">
+        <td><span class="abc-tag abc-{{ r.abc }}">{{ r.abc }}</span></td>
+        <td>{% if kind == 'client' %}{{ avatar(r.client) }} {{ r.client }}{% if r.company_name %}<div class="muted small">{{ r.company_name }}</div>{% endif %}{% else %}{{ r.product_name }}{% endif %}</td>
+        <td class="num-col">{{ r.quantity if kind == 'product' else r.orders }}</td>
+        <td class="num-col nowrap">{{ r.revenue|money }}</td>
+        <td class="num-col">{{ '%.1f'|format(r.share) }}%</td>
+        <td><div class="bar"><div class="bar-fill abc-fill-{{ r.abc }}" style="--w: {{ [r.running, 100]|min|round(1) }}%"></div></div>
+          <span class="muted small">{{ r.running|round|int }}%</span></td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+{% endmacro %}
+{% macro abc_summary(s, what) %}
+  <div class="abc-summary">
+    {% for cls in 'ABC' %}
+      <div class="abc-box abc-{{ cls }}">
+        <div class="abc-letter">{{ cls }}</div>
+        <div><strong>{{ s[cls].count }} {{ what }}</strong> ({{ s[cls].rows_share|round|int }}%)
+          <div class="muted small">{{ tr('give {p}% of the revenue', p=s[cls].share|round|int) }} · {{ s[cls].revenue|money }}</div></div>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+{% block content %}
+<h1>{{ icon('chart', 26) }} {{ tr('ABC analysis') }}</h1>
+{% include "_report_tabs.html" %}
+<p class="muted">{{ tr('Sorted by revenue. A = the first products (clients) that give {a}% of the money – never let them run out, call these clients first. B = the next {b}%. C = the last {c}%: few sales, think twice before buying more.', a=a_up_to, b=b_up_to - a_up_to, c=100 - b_up_to) }}</p>
+{% include "_period.html" %}
+
+<section class="card">
+    <h2>{{ tr('Products') }}</h2>
+    {% if products %}{{ abc_summary(product_sum, tr('products')) }}{{ abc_table(products, 'product') }}
+    {% else %}<div class="empty"><div class="empty-icon">📊</div><strong>{{ tr('No sales in this period') }}</strong></div>{% endif %}
+</section>
+<section class="card">
+    <h2>{{ tr('Clients') }}</h2>
+    {% if clients %}{{ abc_summary(client_sum, tr('clients')) }}{{ abc_table(clients, 'client') }}
+    {% else %}<div class="empty"><div class="empty-icon">📊</div><strong>{{ tr('No sales in this period') }}</strong></div>{% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ icon('box') }} {{ tr('Not sold at all in this period') }}</h2>
+  {% if not_sold %}
+    <p>{{ tr('{n} products are on the shelf but nobody bought them. Money that lies on the shelf:', n=not_sold|length) }}
+      <strong class="gold">{{ frozen|money }}</strong> <span class="muted small">({{ tr('stock × cost price') }})</span></p>
+    <div class="scroll">
+    <table>
+      <tr><th>{{ tr('Product') }}</th><th class="num-col">{{ tr('In stock') }}</th><th class="num-col">{{ tr('Cost price') }}</th><th class="num-col">{{ tr('On the shelf') }}</th></tr>
+      {% for p in not_sold %}
+        <tr><td>{{ p.product_name }}</td><td class="num-col">{{ p.stock_quantity }}</td>
+          <td class="num-col nowrap">{% if p.cost_price %}{{ p.cost_price|money }}{% else %}<span class="muted small">{{ tr('not known, the sale price is used') }}</span>{% endif %}</td>
+          <td class="num-col nowrap">{{ (p.stock_quantity * (p.cost_price or p.price))|money }}</td></tr>
+      {% endfor %}
+    </table>
+    </div>
+  {% else %}<p class="muted">{{ tr('Every product in stock sold at least once.') }}</p>{% endif %}
+</section>
+{% endblock %}

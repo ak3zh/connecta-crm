@@ -6,7 +6,7 @@
 | [competitor_analysis.md](competitor_analysis.md) | 3 real competitors and how we are different |
 | [swot.md](swot.md) | SWOT analysis |
 | [diagrams/use_case_diagram.png](diagrams/use_case_diagram.png) | Use-case diagram: 4 actors, 14 use cases |
-| [diagrams/er_diagram.png](diagrams/er_diagram.png) | ER diagram of the database (version 2.9, 15 tables) |
+| [diagrams/er_diagram.png](diagrams/er_diagram.png) | ER diagram of the database (version 3.0, 16 tables) |
 | [diagrams/architecture.png](diagrams/architecture.png) | Architecture: browser, Flask, database, Gmail, hosting |
 | [guides/HOW_TO_RUN.txt](guides/HOW_TO_RUN.txt) | Start the site step by step (for beginners, in Russian) |
 | [guides/MAIL_SETUP_RU.txt](guides/MAIL_SETUP_RU.txt) | Real e-mails through Gmail with an app password (in Russian) |

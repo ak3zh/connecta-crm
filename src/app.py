@@ -88,6 +88,9 @@ RULES = [
     ("task order", "Task order rule (TRIGGER): the tasks must be done one after another."),
     ("product belongs to another business", "Business rule (TRIGGER): this product is sold by another business."),
     ("does not work in the business", "Business rule (TRIGGER): this manager does not work in the business of the client."),
+    ("supplier works with another business", "Business rule (TRIGGER): this supplier works with another business."),
+    ("cost_price", "CHECK rule: the cost price must be more than 0."),
+    ("lead_days", "CHECK rule: days to deliver must be from 1 to 60."),
     ("payment rule: the order is cancelled", "Payment rule (TRIGGER): a cancelled order takes no payments."),
     ("payment rule: more than the order still owes",
      "Payment rule (TRIGGER): a payment cannot be more than the order still owes."),
@@ -287,6 +290,7 @@ def order_page(order_id):
     seller = business_name(conn, db.business_id())
     payments = conn.execute(PAYMENTS_SQL, (order_id,)).fetchall()
     paid, owed = db.money_of(conn, order_id)
+    vat = db.vat_in(order["total_amount"]) if db.is_vat_payer(conn, db.business_id()) else None
     conn.close()
     # Made for Kazakhstan (kz.py): WhatsApp texts in Russian and Kazakh, the sum in words, a demo Kaspi QR
     messages = {lang: kz.wa_link(order["phone"], kz.order_message(lang, order["status"], order["client"], order_id,
@@ -299,6 +303,7 @@ def order_page(order_id):
     return render_template("order.html", order=order, lines=lines, history=history,
                            next_status=NEXT_STATUS[order["status"]], messages=messages, words=words, qr=qr,
                            payments=payments, paid=paid, owed=owed, can_pay=can_pay, methods=db.PAYMENT_METHODS,
+                           vat=vat, vat_rate=db.VAT_RATE,
                            today=date.today().isoformat())
 
 
@@ -552,6 +557,9 @@ RULE_TESTS = [
      "idea": "Order 5001 (28 000 ₸) is already paid in full. One more payment of 1 000 ₸ would be too much.",
      "sql": ["INSERT INTO payments (payment_id, order_id, amount, paid_at, method) "
              "VALUES ({payment_id}, 5001, 1000, '2026-12-01', 'Cash');"]},
+    {"key": "supplier", "title": "Supplier of another business", "rule": "TRIGGER (supplier of the same business)",
+     "idea": "Paper World Almaty (supplier 4) brings paper to the print house. Roses of the wholesale shop cannot get it.",
+     "sql": ["UPDATE products SET supplier_id = 4 WHERE product_id = 1;"]},
     {"key": "stock", "ready": False, "title": "Transaction with not enough stock", "rule": "CHECK (stock_quantity >= 0) + ROLLBACK",
      "idea": "Order 10 × Gift box, but stock is only 8 (sample data). Step 3 fails, so steps 1–2 are undone too.",
      "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-30', 'New', 30000);",

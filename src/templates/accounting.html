@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}{{ tr('For the accountant') }}{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block body_class %}hover-outline{% endblock %}
+{% block content %}
+<h1>{{ icon('file', 26) }} {{ tr('For the accountant') }}</h1>
+{% include "_report_tabs.html" %}
+<p class="muted">{{ tr('Files for the accountant: they open in Excel (CSV, columns divided by ";", Cyrillic letters work). Choose a month and download.') }}</p>
+
+<form method="get" action="{{ url_for('analytics.accounting') }}" class="toolbar">
+  <label class="muted small" for="month">{{ tr('Month') }}</label>
+  <select name="month" id="month">{% for m in months %}<option {{ 'selected' if m == month }}>{{ m }}</option>{% endfor %}</select>
+  <button class="btn">{{ tr('Show') }}</button>
+</form>
+
+<div class="export-grid">
+  <section class="card export-card">
+    <h2>{{ icon('list') }} {{ tr('Orders') }}</h2>
+    <p class="muted small">{{ tr('Every order of {month}: client, BIN / IIN, manager, status, total, paid, still owed', month=month) }}{% if vat %}, {{ tr('VAT') }}{% endif %}.</p>
+    <p><strong>{{ counts.orders }}</strong> {{ tr('rows') }}</p>
+    <a class="btn" href="{{ url_for('analytics.export', kind='orders', month=month) }}">{{ tr('Download') }} .csv</a>
+  </section>
+  <section class="card export-card">
+    <h2>{{ icon('wallet') }} {{ tr('Payments') }}</h2>
+    <p class="muted small">{{ tr('Money received in {month}: date, order, client, method (cash, Kaspi, transfer), amount.', month=month) }}</p>
+    <p><strong>{{ counts.payments }}</strong> {{ tr('rows') }}</p>
+    <a class="btn" href="{{ url_for('analytics.export', kind='payments', month=month) }}">{{ tr('Download') }} .csv</a>
+  </section>
+  <section class="card export-card">
+    <h2>{{ icon('users') }} {{ tr('Client debts') }}</h2>
+    <p class="muted small">{{ tr('Who owes us money today (not only this month): client, phone, orders, sum.') }}</p>
+    <p><strong>{{ counts.debts }}</strong> {{ tr('rows') }}</p>
+    <a class="btn" href="{{ url_for('analytics.export', kind='debts') }}">{{ tr('Download') }} .csv</a>
+  </section>
+</div>
+
+<section class="card" id="vat">
+  <h2>{{ tr('VAT') }} {{ vat_rate }}%</h2>
+  <p class="muted">{{ tr('In Kazakhstan a business with a big turnover pays VAT: {rate}% from 1 January 2026 (it was 12% before). Our prices already include it, so the invoice writes "including VAT": total × {rate} / {base}. Example: an order of 116 000 ₸ includes {example} of VAT.', rate=vat_rate, base=100 + vat_rate, example=example|money) }}</p>
+  <form method="post" action="{{ url_for('analytics.set_vat') }}" class="buttons vat-choice">
+    <label class="nowrap"><input type="radio" name="vat_payer" value="1" {{ 'checked' if vat }}> {{ tr('The business pays VAT') }}</label>
+    <label class="nowrap"><input type="radio" name="vat_payer" value="0" {{ 'checked' if not vat }}> {{ tr('The business does not pay VAT') }}</label>
+    <button class="btn btn-small">{{ tr('Save') }}</button>
+  </form>
+  <p class="muted small">{{ tr('Now:') }} <strong>{{ tr('pays VAT') if vat else tr('does not pay VAT') }}</strong>. {{ tr('Saved in the database: BUSINESSES.vat_payer.') }}</p>
+</section>
+{% endblock %}

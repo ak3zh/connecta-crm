@@ -2,7 +2,7 @@
 
   - bin_is_valid(): the BIN / IIN of a company or a person: 12 digits, the last one is a check digit;
   - amount_in_words(): "Пятьдесят шесть тысяч девятьсот тенге 00 тиын" – the sum in words, as on real invoices in Kazakhstan;
-  - order_message() / call_message() / debt_message(): ready WhatsApp texts in Russian and Kazakh;
+  - order_message() / call_message() / debt_message() / supplier_message(): ready WhatsApp texts in Russian and Kazakh;
   - qr_svg() / qr_png(): a QR code made with the Python standard library only (no new library to install).
 """
 import struct
@@ -160,6 +160,21 @@ def debt_message(lang, name, owed, order_ids, business=""):
     """A polite payment reminder for the Client debts page: how much is left and for which orders."""
     orders = ", ".join(f"№{oid}" for oid in order_ids)
     return signed(DEBT_TEXTS[lang].format(name=name, owed=money(owed), orders=orders), business)
+
+
+SUPPLIER_TEXTS = {
+    "ru": ("Здравствуйте, {name}! Это {business}. Хотим заказать:\n{lines}\n"
+           "Подскажите, пожалуйста, сумму и дату доставки. Спасибо!", "шт."),
+    "kk": ("Сәлеметсіз бе, {name}! Бұл {business}. Тапсырыс бергіміз келеді:\n{lines}\n"
+           "Сомасы мен жеткізу күнін айтып жібересіз бе? Рахмет!", "дана"),
+}
+
+
+def supplier_message(lang, name, business, items):
+    """An order to a supplier ("What to buy" page): items = [(product name, quantity), ...], one line each."""
+    text, unit = SUPPLIER_TEXTS[lang]
+    lines = "\n".join(f"{k}) {product} — {qty} {unit}" for k, (product, qty) in enumerate(items, start=1))
+    return text.format(name=name, business=business, lines=lines)
 
 
 def kaspi_demo_text(seller, order_id, total):

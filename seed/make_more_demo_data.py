@@ -10,6 +10,9 @@ The same file every time (random.seed). What is inside:
   - Aida Print House (business 2) stays EMPTY on purpose (the demo of a new business).
   - seed/demo_debts.sql: 8 more orders DELIVERED ON CREDIT ("в долг", orders 7001-7008), some paid in part –
     the Client debts page (PAYMENTS). Its own random numbers: more_demo_data.sql stays the same.
+  - seed/demo_purchases.sql: suppliers of businesses 1 and 3, the cost price and supplier of products 101-160,
+    VAT payers (Database 3.0: profit, "What to buy", VAT). No random numbers: a formula of the product id.
+    Only this file: python3 seed/make_more_demo_data.py --purchases
 The ids start far from the small sample data (clients 201, products 101, orders 6001 ...), so the file can be
 added to a database that is already in use (seed/add_more_demo_data.py) without touching its rows.
 Plain INSERTs only: the same file works on SQLite and on PostgreSQL."""
@@ -23,6 +26,7 @@ import kz  # noqa: E402  (bin_is_valid: the BIN check digit)
 
 random.seed(2026)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "more_demo_data.sql")
+PURCHASES_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_purchases.sql")
 DEBTS_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_debts.sql")
 DEMO_HASH = ("scrypt:32768:8:1$SD7rn0n3Vx9kB2rj$fd41e74ab185433f6e32369ac9aad9a7516cc1431a8a7e895be051ec6b4fb73a6117"
              "42e4052a025d8b6ede399009074b22f8ac30791de3a46da6962005f7bffb")    # = demo1234 (as in connecta_crm.sql)
@@ -176,6 +180,42 @@ def make_debts(clients, products):
     print(f"{DEBTS_OUT}: {len(orders)} orders on credit, {len(payments)} part payments")
 
 
+# Suppliers of the bigger demo data: id, business, name, phone, days to deliver, the products (first id, last id) it brings
+SUPPLIERS = [
+    (5, 1, "Clean Pro Astana", "+77017001004", 7, [(132, 140)]),
+    (6, 3, "TechImport KZ", "+77017003001", 10, [(141, 150), (158, 160)]),
+    (7, 3, "Office Print Supply", "+77017003002", 6, [(151, 157)]),
+]
+# Products 101-131 of business 1 come from the suppliers of the small sample data (connecta_crm.sql: 1-3; 4 = print house)
+SAMPLE_SUPPLIERS = [(1, [(101, 108)]), (2, [(109, 118)]), (3, [(119, 131)])]
+NO_COST = {106, 139, 157}                             # the cost price is not known yet: the profit page says so
+
+
+def make_purchases():
+    """Suppliers, cost prices (65-80 % of the price, rounded to 10 tenge) and VAT payers for the bigger demo data."""
+    prices = {}
+    for first, items in ((101, WHOLESALE_PRODUCTS), (101 + len(WHOLESALE_PRODUCTS), ELECTRONICS_PRODUCTS)):
+        for k, (_, price) in enumerate(items):
+            prices[first + k] = price
+    supplier_of = {}
+    for supplier_id, ranges in SAMPLE_SUPPLIERS + [(s[0], s[5]) for s in SUPPLIERS]:
+        for first, last in ranges:
+            for pid in range(first, last + 1):
+                supplier_of[pid] = supplier_id
+    out = ["-- Suppliers, cost prices and VAT payers of the bigger demo data (Database 3.0). Made by",
+           "-- seed/make_more_demo_data.py --purchases. Loaded after demo_debts.sql by db.reset_db(); added to a working",
+           "-- database by python seed/add_more_demo_data.py --purchases. All names and phones are fictional.", ""]
+    out.append(insert("suppliers", ["supplier_id", "business_id", "name", "phone", "lead_days"],
+                      [s[:5] for s in SUPPLIERS]))
+    for pid, price in sorted(prices.items()):
+        cost = None if pid in NO_COST else round(price * (0.65 + (pid * 7 % 6) * 0.03) / 10) * 10
+        out.append(f"UPDATE products SET cost_price = {q(cost)}, supplier_id = {supplier_of[pid]} WHERE product_id = {pid};")
+    out.append("UPDATE businesses SET vat_payer = 1 WHERE business_id = 3;")
+    with open(PURCHASES_OUT, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print(f"{PURCHASES_OUT}: {len(SUPPLIERS)} suppliers, {len(prices)} products")
+
+
 def slug(name):
     return "".join(ch for ch in name.lower().replace(" ", ".") if ch.isalnum() or ch == ".").strip(".")
 
@@ -288,7 +328,11 @@ def main():
     print(f"{OUT}: {len(clients)} clients, {len(products)} products, {len(orders)} orders, "
           f"{len(items)} order lines, {len(tasks)} tasks, {len(deps)} task links")
     make_debts(clients, products)
+    make_purchases()
 
 
 if __name__ == "__main__":
-    main()
+    if "--purchases" in sys.argv:
+        make_purchases()
+    else:
+        main()

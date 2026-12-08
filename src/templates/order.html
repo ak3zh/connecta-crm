@@ -23,6 +23,7 @@
       <dt>{{ tr('Delivery date') }}</dt><dd>{{ order.delivery_date }}</dd>
       <dt>{{ tr('Status') }}</dt><dd>{{ tr(order.status) }}</dd>
       <dt>{{ tr('Total') }}</dt><dd class="gold">{{ order.total_amount|money }}</dd>
+      {% if vat %}<dt>{{ tr('including VAT {rate}%', rate=vat_rate) }}</dt><dd>{{ '{:,.2f}'.format(vat).replace(',', ' ').replace('.', ',') }} ₸</dd>{% endif %}
       <dt>{{ tr('Amount in words') }}</dt><dd>{{ words.ru }}<div class="muted small">{{ words.kk }}</div></dd>
       {% if order.status != 'Cancelled' %}
       <dt>{{ tr('Paid so far') }}</dt><dd>{{ paid|money }}</dd>

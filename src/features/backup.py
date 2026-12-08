@@ -40,7 +40,7 @@ except ImportError:
 HERE = db.ROOT                                      # the project folder (backups/ is next to src/)
 KEEP = 30
 # The order of the tables: a row comes after the rows it points to (FOREIGN KEY)
-TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "payments", "order_status_history", "tasks",
+TABLES = ["businesses", "users", "business_members", "clients", "suppliers", "products", "orders", "order_items", "payments", "order_status_history", "tasks",
           "task_dependencies", "password_resets", "account_tokens", "account_archive", "audit_log"]
 NAME = re.compile(r"^connecta_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(_\d+)?\.sql$")   # only our own files can be opened
 
@@ -141,7 +141,8 @@ def schema_parts(script, postgres):
         statements = [row[0] for row in memory.execute("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid")]
         memory.close()
     statements = [s for s in statements if not re.match(r"\s*(INSERT|UPDATE|DELETE)\b", s, re.I)]
-    first = [s for s in statements if re.match(r"\s*CREATE\s+(TABLE|FUNCTION|AGGREGATE)\b", s, re.I)]
+    # ALTER TABLE ... ADD COLUMN (PostgreSQL, the PURCHASES part) is the shape of a table too: before the data
+    first = [s for s in statements if re.match(r"\s*(CREATE\s+(TABLE|FUNCTION|AGGREGATE)|ALTER\s+TABLE)\b", s, re.I)]
     return first, [s for s in statements if s not in first]
 
 

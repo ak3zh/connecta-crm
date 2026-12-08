@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, wa_texts %}
+{% block title %}{{ tr('What to buy') }}{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block body_class %}hover-outline{% endblock %}
+{% block content %}
+<h1>{{ icon('box', 26) }} {{ tr('What to buy') }}</h1>
+<p class="muted">{{ tr('The system looks at the sales of the last {days} days ({since} – {today}) and at how long each supplier brings the goods. A product is here when it ends before a new delivery can come (+ {buffer} days). How many: enough for the delivery time + {cover} days.', days=days, since=since, today=today, buffer=buffer, cover=cover) }}</p>
+
+<div class="counters">
+  <div class="counter"><div class="num" data-count="{{ lines }}">{{ lines }}</div><div class="label">{{ tr('Products to buy') }}</div></div>
+  <div class="counter"><div class="num" data-count="{{ groups|length }}">{{ groups|length }}</div><div class="label">{{ tr('Orders to suppliers') }}</div></div>
+  <div class="counter"><div class="num gold num-money">{{ total|money }}</div><div class="label">{{ tr('Money needed (cost price)') }}</div></div>
+</div>
+
+{% for g in groups %}
+<section class="card">
+  <div class="card-head">
+    <h2>{% if g.supplier %}{{ g.supplier }} <span class="muted small">· {{ tr('brings in {n} days', n=g.lead_days) }}{% if g.phone %} · {{ g.phone|phone }}{% endif %}</span>
+        {% else %}{{ tr('No supplier yet') }} <span class="muted small">· {{ tr('{n} days are used', n=7) }}</span>{% endif %}</h2>
+    {% if g.messages %}<div>{{ tr('Order by WhatsApp') }} {{ wa_texts(g.messages) }}</div>{% endif %}
+  </div>
+  <div class="scroll">
+  <table>
+    <tr><th>{{ tr('Product') }}</th><th class="num-col">{{ tr('Sold in {n} days', n=days) }}</th><th class="num-col">{{ tr('Per day') }}</th>
+        <th class="num-col">{{ tr('In stock') }}</th><th class="num-col">{{ tr('Enough for') }}</th><th class="num-col">{{ tr('Buy') }}</th><th class="num-col">{{ tr('Sum') }}</th></tr>
+    {% for i in g['items'] %}
+      <tr><td>{{ i.product_name }}</td><td class="num-col">{{ i.sold }}</td><td class="num-col">{{ '%.1f'|format(i.per_day) }}</td>
+        <td class="num-col">{% if i.stock_quantity == 0 %}<span class="stock-tag out">0</span>{% else %}{{ i.stock_quantity }}{% endif %}</td>
+        <td class="num-col"><span class="stock-tag {{ 'out' if i.days_left < i.lead else 'low' }}">{{ tr('{n} days', n=i.days_left|round(0, 'floor')|int) }}</span></td>
+        <td class="num-col"><strong>{{ i.buy }}</strong></td>
+        <td class="num-col nowrap">{% if i.cost_price %}{{ (i.cost_price * i.buy)|money }}{% else %}<span class="muted small">{{ tr('no cost price') }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    <tr class="total-row"><td colspan="6">{{ tr('Total') }}</td><td class="num-col nowrap">{{ g.sum|money }}</td></tr>
+  </table>
+  </div>
+</section>
+{% else %}
+<section class="card"><div class="empty"><div class="empty-icon">✅</div><strong>{{ tr('Nothing to buy now: the stock is enough') }}</strong></div></section>
+{% endfor %}
+
+<div class="two-cols">
+  <section class="card" id="suppliers">
+    <h2>{{ tr('Suppliers') }}</h2>
+    <table>
+      <tr><th>{{ tr('Supplier') }}</th><th>{{ tr('Phone') }}</th><th class="num-col">{{ tr('Days to deliver') }}</th><th class="num-col">{{ tr('Products') }}</th></tr>
+      {% for s in suppliers %}
+        <tr><td>{{ s.name }}</td><td class="nowrap">{{ s.phone|phone if s.phone else '–' }}</td><td class="num-col">{{ s.lead_days }}</td><td class="num-col">{{ s.products }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">{{ tr('No suppliers yet.') }}</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="card">
+    <h2>{{ tr('Add a supplier') }}</h2>
+    <form method="post" action="{{ url_for('purchases.add_supplier') }}">
+      <label>{{ tr('Name') }} <input name="name" maxlength="100" required placeholder="Almaty Flower Market"></label>
+      <label>{{ tr('Phone') }} <input name="phone" maxlength="16" placeholder="+77017001001"></label>
+      <label>{{ tr('Days to deliver') }} <input name="lead_days" type="number" min="1" max="60" value="3" required></label>
+      <div class="buttons"><button class="btn">{{ tr('Add') }}</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="card" id="costs">
+  <details {{ 'open' if no_cost }}>
+    <summary><h2 style="display: inline;">{{ tr('Cost prices and suppliers of products') }}</h2>
+      {% if no_cost %}<span class="stock-tag low">{{ tr('{n} without a cost price', n=no_cost) }}</span>{% endif %}</summary>
+    <p class="muted small">{{ tr('The cost price is what we pay the supplier: the Profit report uses it. The database checks it: more than 0, and the supplier must work with this business.') }}</p>
+    <div class="scroll">
+    <table>
+      <tr><th>{{ tr('Product') }}</th><th class="num-col">{{ tr('Price') }}</th><th>{{ tr('Cost price') }} / {{ tr('Supplier') }}</th><th class="num-col">{{ tr('Margin') }}</th></tr>
+      {% for p in products %}
+        <tr><td>{{ p.product_name }}</td><td class="num-col nowrap">{{ p.price|money }}</td>
+          <td><form method="post" action="{{ url_for('purchases.save_product', product_id=p.product_id) }}" class="buttons cost-form">
+            <input name="cost_price" value="{{ '%.0f'|format(p.cost_price) if p.cost_price else '' }}" inputmode="decimal" placeholder="–" aria-label="{{ tr('Cost price') }}">
+            <select name="supplier_id" aria-label="{{ tr('Supplier') }}"><option value="">–</option>
+              {% for s in suppliers %}<option value="{{ s.supplier_id }}" {{ 'selected' if s.supplier_id == p.supplier_id }}>{{ s.name }}</option>{% endfor %}</select>
+            <button class="btn btn-small btn-outline">{{ tr('Save') }}</button></form></td>
+          <td class="num-col">{% if p.cost_price %}{{ ((p.price - p.cost_price) / p.price * 100)|round|int }}%{% else %}–{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    </div>
+  </details>
+</section>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Draw the 3 diagrams for docs/: ER diagram (database 2.9), use-case diagram, architecture. Output: SVG files."""
+"""Draw the 3 diagrams for docs/: ER diagram (database 3.0), use-case diagram, architecture. Output: SVG files."""
 import sys
 from html import escape
 
@@ -34,11 +34,13 @@ def text(x, y, s, size=28, anchor="middle", weight="normal", fill="#111", italic
 
 # ------------------------------------------------------------------ ER diagram
 TABLES = {
-    "BUSINESSES": ["_business_id (PK)", "name", "created_at"],
+    "BUSINESSES": ["_business_id (PK)", "name", "created_at", "vat_payer"],
     "BUSINESS_MEMBERS": ["_business_id (PK, FK)", "_user_id (PK, FK)", "role"],
     "USERS": ["_user_id (PK)", "full_name", "email", "phone", "role", "password_hash", "email_confirmed_at"],
     "PASSWORD_RESETS": ["_reset_id (PK)", "user_id (FK)", "token_hash", "created_at", "expires_at", "used_at"],
-    "PRODUCTS": ["_product_id (PK)", "business_id (FK)", "product_name", "price", "stock_quantity", "barcode"],
+    "PRODUCTS": ["_product_id (PK)", "business_id (FK)", "supplier_id (FK)", "product_name", "price", "cost_price",
+                 "stock_quantity", "barcode"],
+    "SUPPLIERS": ["_supplier_id (PK)", "business_id (FK)", "name", "phone", "lead_days"],
     "CLIENTS": ["_client_id (PK)", "business_id (FK)", "assigned_user_id (FK)", "full_name", "company_name",
                 "bin", "phone", "email", "password_hash", "created_at", "deleted_at"],
     "TASKS": ["_task_id (PK)", "client_id (FK)", "user_id (FK)", "title", "due_time", "status"],
@@ -57,7 +59,7 @@ TABLES = {
 GRID = [["BUSINESSES", "BUSINESS_MEMBERS", "USERS", "PASSWORD_RESETS"],
         ["PRODUCTS", "CLIENTS", "TASKS", "TASK_DEPENDENCIES"],
         ["ORDER_ITEMS", "ORDERS", "ORDER_STATUS_HISTORY", "ACCOUNT_TOKENS"],
-        ["AUDIT_LOG", "ACCOUNT_ARCHIVE", "PAYMENTS", None]]
+        ["SUPPLIERS", "ACCOUNT_ARCHIVE", "PAYMENTS", "AUDIT_LOG"]]
 BW, HEAD, ROW, GAPX, GAPY, MX, MY = 560, 58, 44, 230, 170, 120, 150
 
 
@@ -70,7 +72,7 @@ def er_diagram():
             if name:
                 pos[name] = (MX + c * (BW + GAPX), y, BW, heights[name])
         y += row_h[r] + GAPY
-    W, H = MX * 2 + 4 * BW + 3 * GAPX, y - GAPY + MY
+    W, H = MX * 2 + 4 * BW + 3 * GAPX, y - GAPY + MY + 60
 
     def side(name, where, k=0.5):
         x, y, w, h = pos[name]
@@ -99,6 +101,8 @@ def er_diagram():
         (side("ORDERS", "right", .5), side("ORDER_STATUS_HISTORY", "left", .3), []),
         (side("USERS", "right", .8), side("ORDER_STATUS_HISTORY", "right", .5), "users-history"),
         (side("ORDERS", "bottom", .85), side("PAYMENTS", "top", .3), "orders-payments"),
+        (side("BUSINESSES", "left", .5), side("SUPPLIERS", "left", .7), "lane-50"),     # along the left edge
+        (side("SUPPLIERS", "left", .3), side("PRODUCTS", "left", .5), "lane-85"),
     ]
     body = []
     for parent, child, via in links:
@@ -115,6 +119,9 @@ def er_diagram():
             pts = [child, (gx + 40, child[1]), (gx + 40, parent[1])]
         elif via == "orders-payments":        # down into the gap, then right to PAYMENTS
             pts += [(child[0], parent[1] + GAPY / 2), (parent[0], parent[1] + GAPY / 2)]
+        elif isinstance(via, str) and via.startswith("lane-"):  # out to the left margin, along it, back in
+            lx = int(via.split("-")[1])
+            pts += [(lx, child[1]), (lx, parent[1])]
         elif via:
             pass
         pts.append(parent)
@@ -134,7 +141,7 @@ def er_diagram():
                             f'{key}</tspan> {escape(rest)}</text>')
             else:
                 body.append(f'<text x="{x + 18}" y="{ty}" font-size="26" fill="#111">{escape(col)}</text>')
-    body.append(text(W / 2, 70, "Connecta CRM – ER diagram (database version 2.9, 15 tables)", 40, weight="bold"))
+    body.append(text(W / 2, 70, "Connecta CRM – ER diagram (database version 3.0, 16 tables)", 40, weight="bold"))
     x, y, w, h = pos["ACCOUNT_TOKENS"]
     body.append(text(x, y + h + 40, "no FOREIGN KEY: kind + account_id", 24, "start", fill="#555", italic=True))
     body.append(text(x, y + h + 70, "point to USERS or CLIENTS", 24, "start", fill="#555", italic=True))
@@ -144,7 +151,10 @@ def er_diagram():
     x, y, w, h = pos["PAYMENTS"]
     body.append(text(x, y + h + 40, "user_id → USERS (who recorded it);", 24, "start", fill="#555", italic=True))
     body.append(text(x, y + h + 70, "owed = total_amount − SUM(amount)", 24, "start", fill="#555", italic=True))
-    lx, ly = MX + 3 * (BW + GAPX), pos["AUDIT_LOG"][1] + 40
+    x, y, w, h = pos["SUPPLIERS"]
+    body.append(text(x, y + h + 40, "a product gets a supplier only of its", 24, "start", fill="#555", italic=True))
+    body.append(text(x, y + h + 70, "own business (TRIGGER)", 24, "start", fill="#555", italic=True))
+    lx, ly = MX + BW + GAPX, pos["ACCOUNT_ARCHIVE"][1] + pos["ACCOUNT_ARCHIVE"][3] + 50
     body.append(text(lx, ly, "How to read the lines:", 26, "start", weight="bold"))
     body.append(f'<path d="M{lx + 20},{ly + 50} L{lx + 220},{ly + 50}" stroke="#333" stroke-width="3" '
                 f'marker-start="url(#one)" marker-end="url(#many)"/>')
@@ -166,7 +176,8 @@ def use_case_diagram():
     bx, by, bw, bh = 520, 110, 1360, 1540
     cases = ["Log in / change password", "Create an order", "Change order status",
              "Search and manage clients", "Plan and close tasks", "Download an invoice (Word / txt)",
-             "Manage products and deliveries", "Find a product by barcode", "See the sales report",
+             "Manage products, suppliers, what to buy", "Find a product by barcode",
+             "See reports: sales, ABC, profit, CSV",
              "Manage businesses and invite people", "See the audit log and bans", "Make and restore backups",
              "Sign up and confirm e-mail", "See my orders"]
     cy = {c: by + 110 + i * 103 for i, c in enumerate(cases)}
@@ -175,7 +186,7 @@ def use_case_diagram():
               "Client": (2150, 1180)}
     uses = {
         "Manager": cases[:6],
-        "Owner (Admin)": [cases[0], cases[8], cases[9], cases[10], cases[11], cases[1], cases[3]],
+        "Owner (Admin)": [cases[0], cases[8], cases[9], cases[10], cases[11], cases[1], cases[3], cases[6]],
         "Warehouse worker": [cases[0], cases[6], cases[7]],
         "Client": [cases[0], cases[12], cases[13], cases[5]],
     }
@@ -230,14 +241,14 @@ def architecture():
                      "wsgi.py – entry point for the server"]))
     body.append(box(960, 840, 400, 250, "db.py", ["connection, SQL with ?", "parameters, transactions",
                                                    "chooses SQLite or", "PostgreSQL (.env)"]))
-    body.append(box(1440, 840, 400, 250, "SQLite", ["connecta.db (one file,", "made from seed/), 15 tables,",
-                                                    "20 triggers, 3 views, 16 indexes"], "#e9f7ef"))
+    body.append(box(1440, 840, 400, 250, "SQLite", ["connecta.db (one file,", "made from seed/), 16 tables,",
+                                                    "22 triggers, 3 views, 18 indexes"], "#e9f7ef"))
     body.append(box(2000, 840, 330, 250, "PostgreSQL", ["optional (cloud", "or local server)", "via db_pg.py"], "#e9f7ef"))
     body.append(box(2000, 300, 330, 260, "Gmail SMTP", ["real e-mails:", "confirm, reset,", "order news", "(features/mail.py)"],
                     "#fdecea"))
     body.append(box(100, 840, 600, 250, "GitHub", ["code of all 6 students", "each from his own account",
                                                    "uploaded to the server"], "#f3e8fd"))
-    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["269 automatic tests (fake mail server,", "a fresh test database for every test)"],
+    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["289 automatic tests (fake mail server,", "a fresh test database for every test)"],
                     "#eef2f7"))
     body.append(arrow(700, 300, 960, 300, "HTTPS request", both=False, lx=720, ly=285))
     body.append(arrow(960, 420, 700, 420, "HTML page", lx=740, ly=455))

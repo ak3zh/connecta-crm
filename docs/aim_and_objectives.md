@@ -22,7 +22,7 @@ Each objective can be checked on the working site or in the tests.
 2. Every role sees only its pages: owner (admin), manager, warehouse worker, client
    (check: log in with each demo account, tests in `tests/test_access.py`).
 3. The database itself keeps the data correct: CHECK, UNIQUE, FOREIGN KEY rules and triggers stop bad data
-   (check: page **Rule tests** and **DB check**, 15 tables and 20 triggers in `seed/connecta_crm.sql`).
+   (check: page **Rule tests** and **DB check**, 16 tables and 22 triggers in `seed/connecta_crm.sql`).
 4. A manager can search clients, tasks and products (by name, phone or barcode) and the owner can see a sales report
    (check: pages **Clients**, **Tasks**, **Warehouse**, **Reports**).
 5. The system works on the internet and sends real e-mails (sign-up confirmation, password reset, order news)

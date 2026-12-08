@@ -104,7 +104,7 @@ def test_rule_tests_page_shows_real_ids(client):
 
 def test_built_rule_tests_are_rejected(client):
     built = [test for test in crm.RULE_TESTS if test.get("ready", True)]
-    assert [test["key"] for test in built] == ["pk", "fk", "dates", "bin", "pay"]   # 3 tests are not built yet
+    assert [test["key"] for test in built] == ["pk", "fk", "dates", "bin", "pay", "supplier"]   # 3 tests are not built yet
     for test in built:
         result = crm.run_rule_test(test)
         assert result["rejected"], test["key"]
@@ -113,7 +113,7 @@ def test_built_rule_tests_are_rejected(client):
     assert count("SELECT COUNT(*) FROM clients WHERE bin = '180340012346'") == 1
     assert count("SELECT COUNT(*) FROM payments WHERE order_id = 5001") == 1
     page = client.post("/tests", data={"test": "all"}).get_data(as_text=True)
-    assert page.count("Rejected ✓") == 5 and "5 of 5 rejected" in page and "3 tests not built yet" in page
+    assert page.count("Rejected ✓") == 6 and "6 of 6 rejected" in page and "3 tests not built yet" in page
     # a test that is not built yet does not run
     page = client.post("/tests", data={"test": "stock"}).get_data(as_text=True)
     assert "Rejected ✓" not in page

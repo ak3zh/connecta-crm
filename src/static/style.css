@@ -627,3 +627,29 @@ tr.picked td { background: var(--green-bg); }
 .pay-form input, .pay-form select { margin: 0; min-width: 120px; }
 .pay-form input[name="amount"] { max-width: 150px; }
 .counter .num.num-money { white-space: nowrap; font-size: clamp(1.6rem, 3.2vw, 2.4rem); }
+
+/* ---------- Database 3.0: ABC analysis, profit, for the accountant, what to buy ---------- */
+.stock-tag.ok-tag { color: var(--green-tx); border-color: var(--green-bd); background: var(--green-bg); }
+.report-tabs { margin: 2px 0 12px; }
+.abc-tag { display: inline-block; min-width: 24px; text-align: center; font-weight: 700; border-radius: 6px; padding: 1px 6px; border: 1px solid; }
+.abc-tag.abc-A, .abc-box.abc-A { color: var(--green-tx); border-color: var(--green-bd); background: var(--green-bg); }
+.abc-tag.abc-B, .abc-box.abc-B { color: var(--amber-tx); border-color: var(--amber-bd); background: var(--amber-bg); }
+.abc-tag.abc-C, .abc-box.abc-C { color: var(--red-tx); border-color: var(--red-bd); background: var(--red-bg); }
+.abc-fill-A { background: var(--green-tx); }
+.abc-fill-B { background: var(--amber-tx); }
+.abc-fill-C { background: var(--red-tx); }
+.abc-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.abc-box { display: flex; gap: 10px; align-items: center; border: 1px solid; border-radius: 12px; padding: 8px 12px; }
+.abc-box .muted { color: inherit; opacity: 0.8; }
+.abc-letter { font-size: 1.6em; font-weight: 800; }
+.export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.export-card { display: flex; flex-direction: column; }
+.export-card .btn { margin-top: auto; align-self: flex-start; }
+.card-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.card-head h2 { margin-bottom: 6px; }
+.cost-form { flex-wrap: nowrap; }
+.cost-form input { max-width: 110px; margin: 0; }
+.cost-form select { max-width: 200px; margin: 0; }
+details > summary { cursor: pointer; }
+.vat-choice label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0 12px 0 0; }
+.vat-choice input[type="radio"] { width: auto; margin: 0; }

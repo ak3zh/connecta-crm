@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar, icon %}
+{% block title %}{{ tr('Profit') }}{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block body_class %}hover-outline{% endblock %}
+{% block content %}
+<h1>{{ icon('wallet', 26) }} {{ tr('Profit') }}</h1>
+{% include "_report_tabs.html" %}
+<p class="muted">{{ tr('Revenue shows how much money came in; profit shows how much stays with us. Profit = sale price − cost price (what we pay the supplier), for every product sold. The cost price is the one saved now (What to buy page).') }}</p>
+{% include "_period.html" %}
+
+<div class="counters">
+  <div class="counter"><div class="num num-money">{{ totals.revenue|money }}</div><div class="label">{{ tr('Revenue') }}</div></div>
+  <div class="counter"><div class="num num-money">{{ totals.cost|money }}</div><div class="label">{{ tr('Cost of the goods') }}</div></div>
+  <div class="counter"><div class="num gold num-money">{{ totals.profit|money }}</div><div class="label">{{ tr('Profit') }}</div></div>
+  <div class="counter"><div class="num">{{ totals.margin|round|int }}%</div><div class="label">{{ tr('Margin') }}</div></div>
+</div>
+{% if no_cost.revenue %}
+  <p class="msg msg-error">{{ tr('Not counted: {sum} of revenue from products without a cost price', sum=no_cost.revenue|money) }} ({{ no_cost.products|join(', ') }}).
+    {% if can_open is not defined or can_open('purchases.page') %}<a href="{{ url_for('purchases.page') }}#costs">{{ tr('Add the cost price') }}</a>{% endif %}</p>
+{% endif %}
+
+<section class="card">
+  <h2>{{ tr('Profit per product') }}</h2>
+  {% if products %}
+  <div class="scroll">
+  <table>
+    <tr><th>{{ tr('Product') }}</th><th class="num-col">{{ tr('Sold') }}</th><th class="num-col">{{ tr('Revenue') }}</th><th class="num-col">{{ tr('Cost') }}</th>
+        <th class="num-col">{{ tr('Profit') }}</th><th class="num-col">{{ tr('Margin') }}</th><th style="min-width: 140px;"></th></tr>
+    {% for p in products %}
+      <tr><td>{{ p.name }}</td><td class="num-col">{{ p.quantity }}</td><td class="num-col nowrap">{{ p.revenue|money }}</td>
+        <td class="num-col nowrap">{{ p.cost|money }}</td><td class="num-col nowrap"><strong>{{ p.profit|money }}</strong></td>
+        <td class="num-col"><span class="stock-tag {{ 'ok-tag' if p.margin >= 25 else 'low' if p.margin >= 15 else 'out' }}">{{ p.margin|round|int }}%</span></td>
+        <td><div class="bar"><div class="bar-fill bar-Paid" style="--w: {{ ([p.profit, 0]|max / top_profit * 100)|round(1) }}%"></div></div></td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<div class="empty"><div class="empty-icon">📊</div><strong>{{ tr('No sales in this period') }}</strong></div>{% endif %}
+</section>
+
+<section class="card">
+  <h2>{{ tr('The most profitable clients') }}</h2>
+  {% if clients %}
+  <div class="scroll">
+  <table>
+    <tr><th>{{ tr('Client') }}</th><th class="num-col">{{ tr('Revenue') }}</th><th class="num-col">{{ tr('Profit') }}</th><th class="num-col">{{ tr('Margin') }}</th></tr>
+    {% for c in clients %}
+      <tr><td class="nowrap">{{ avatar(c.name) }} {{ c.name }}{% if c.company %}<div class="muted small">{{ c.company }}</div>{% endif %}</td>
+        <td class="num-col nowrap">{{ c.revenue|money }}</td><td class="num-col nowrap"><strong>{{ c.profit|money }}</strong></td>
+        <td class="num-col">{{ c.margin|round|int }}%</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<p class="muted">{{ tr('No sales in this period') }}</p>{% endif %}
+</section>
+{% endblock %}
