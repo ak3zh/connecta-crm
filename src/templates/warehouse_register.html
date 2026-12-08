@@ -5,7 +5,7 @@
 <h1>Register a warehouse employee</h1>
 {% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
 
-<div class="two-cols">
+<div class="narrow">
   <form class="card" method="post">
     <label>Full name <input name="full_name" value="{{ form.full_name }}"></label>
     <label>Email <input name="email" value="{{ form.email }}" autocomplete="username"></label>
@@ -16,13 +16,5 @@
     </div>
   </form>
 
-  <section class="card">
-    <h2>What is saved</h2>
-    <pre class="sql">INSERT INTO users (user_id, full_name, email, role, password_hash)
-VALUES (5, 'New Employee', 'new@example.kz', 'Warehouse',
-        'scrypt:32768:8:1$salt$hash...');</pre>
-    <p class="muted">The password itself is never saved, only its hash.
-      The email is UNIQUE and must look like <code>name@domain.kz</code> (CHECK rule).</p>
-  </section>
 </div>
 {% endblock %}

@@ -5,8 +5,8 @@
 {% block body_class %}hover-outline{% endblock %}
 {% block content %}
 <h1>Sales report</h1>
-<p class="muted">Money from orders: per manager and month, top products and top clients. Every number comes from a
-  <strong>VIEW</strong> saved in the database. Cancelled orders are not sales and are left out.</p>
+<p class="muted">Money from orders: per manager and month, top products and top clients.
+  Cancelled orders are not sales and are left out.</p>
 
 <form method="get" action="{{ url_for('reports.sales') }}" class="toolbar">
   <label class="muted small" for="from">From</label>
@@ -87,45 +87,7 @@
   </section>
 </div>
 
-<section class="card">
-  <h2>Views in the database</h2>
-  <p class="muted">A VIEW is a saved SELECT. It keeps no copy of the data, so the report is always up to date,
-    and the long JOIN + GROUP BY is written only once – in <code>connecta_crm.sql</code>.</p>
-  {% for v in views %}
-    <p class="label-small">{{ v.name }}</p>
-    <pre class="sql">{{ v.sql }}</pre>
-  {% endfor %}
-</section>
 
-<section class="card">
-  <h2>Indexes on the foreign keys</h2>
-  <p class="muted">SQLite makes an index for every PRIMARY KEY and UNIQUE column by itself, but <strong>not</strong>
-    for foreign keys. Without an index the database reads the whole table (<code>SCAN</code>); with an index it jumps
-    straight to the right rows (<code>SEARCH … USING INDEX</code>) – like the index at the back of a book.</p>
-  <div style="overflow-x: auto;">
-  <table>
-    <tr><th>What we ask</th><th>With the index</th><th>Without it (NOT INDEXED)</th></tr>
-    {% for p in plans %}
-      <tr>
-        <td><strong>{{ p.title }}</strong><div class="muted small"><code>{{ p.sql }}</code></div></td>
-        <td><span class="stock-tag ok-tag">{{ p.with }}</span></td>
-        <td><span class="stock-tag out">{{ p.without }}</span></td>
-      </tr>
-    {% endfor %}
-  </table>
-  </div>
-  <p class="muted small">The plans come live from <code>EXPLAIN QUERY PLAN</code>. With 4 sample orders both are fast;
-    with 100,000 orders SCAN reads 100,000 rows and SEARCH only a few.</p>
-  <details>
-    <summary>All {{ indexes|length }} indexes</summary>
-    <div style="overflow-x: auto;">
-    <table>
-      <tr><th>Table</th><th>Index</th><th>SQL</th></tr>
-      {% for i in indexes %}<tr><td>{{ i.tbl_name }}</td><td><code>{{ i.name }}</code></td><td><code>{{ i.sql }}</code></td></tr>{% endfor %}
-    </table>
-    </div>
-  </details>
-</section>
 <style>
   .report-bar { grid-template-columns: 150px 1fr; }
   .stock-tag.ok-tag { color: var(--green-tx); border-color: var(--green-bd); background: var(--green-bg); }

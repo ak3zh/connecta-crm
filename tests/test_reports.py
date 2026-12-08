@@ -77,8 +77,17 @@ def test_indexes_and_query_plans(client):
         "EXPLAIN QUERY PLAN SELECT * FROM orders NOT INDEXED WHERE client_id = 101"))
     conn.close()
     assert "USING INDEX idx_orders_client" in with_index and without.startswith("SCAN orders")
-    html = page(client)
-    assert "SEARCH orders USING INDEX idx_orders_client (client_id=?)" in html and "SCAN orders" in html
+    assert "SQL used" not in page(client) and "EXPLAIN" not in page(client)     # the page shows no SQL
+
+
+def test_plan_uses_the_indexes(client):
+    """features/reports.py plan(): every example query uses an index, and with NOT INDEXED it reads the table."""
+    from features.reports import PLAN_EXAMPLES, plan
+    conn = db.connect()
+    for title, sql in PLAN_EXAMPLES:
+        with_index, without = plan(conn, sql.format(hint="")), plan(conn, sql.format(hint=" NOT INDEXED"))
+        assert "index" in with_index.lower() and "index" not in without.lower(), (title, with_index, without)
+    conn.close()
 
 
 def test_only_the_owner_sees_the_report(client, monkeypatch):

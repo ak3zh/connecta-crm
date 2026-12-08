@@ -5,7 +5,7 @@
 <h1>Add client</h1>
 {% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
 
-<div class="two-cols">
+<div class="narrow">
   <form method="post" class="card">
     <label>Full name <input name="full_name" value="{{ form.full_name }}"></label>
     <label>Phone <input name="phone" value="{{ form.phone }}" placeholder="+77010000005"></label>
@@ -21,13 +21,6 @@
     <div class="buttons"><button class="btn">Save client</button></div>
   </form>
 
-  <section class="card">
-    <h2>Why a warning?</h2>
-    <p>Two managers can add the same client twice. Then the order history is split in two.</p>
-    <p class="muted">Before saving we search for the same phone or the same name:</p>
-    <pre class="sql">{{ duplicates_sql }}</pre>
-    <p class="muted">The warning is for people. The database still protects itself: <code>phone UNIQUE</code>.</p>
-  </section>
 </div>
 
 {% if duplicates %}

@@ -10,8 +10,9 @@ Cancelled orders are not sales, so the views leave them out.
 
 Several businesses (Database 2.9): every view has business_id, the page shows only the chosen business.
 
-Indexes: the page lists the indexes on the foreign keys and shows the query plan of the database
-(EXPLAIN QUERY PLAN) with the index ("SEARCH ... USING INDEX") and without it ("SCAN" = read every row).
+Indexes: plan() gives the query plan of the database (EXPLAIN QUERY PLAN) with the index
+("SEARCH ... USING INDEX") and without it ("SCAN" = read every row); tests/test_reports.py uses it to check
+that the indexes on the foreign keys work. The page itself shows no SQL.
 """
 import re
 
@@ -104,22 +105,10 @@ def sales():
     products = conn.execute(products_sql, params).fetchall()
     clients = conn.execute(clients_sql, params).fetchall()
 
-    views = conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'view' ORDER BY name").fetchall()
-    indexes = conn.execute("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL "
-                           "ORDER BY tbl_name, name").fetchall()
-    plans = [{"title": title, "sql": sql.format(hint=""), "with": plan(conn, sql.format(hint="")),
-              "without": plan(conn, sql.format(hint=" NOT INDEXED"))} for title, sql in PLAN_EXAMPLES]
     conn.close()
-
-    shown = lambda sql: (sql.replace("?", str(biz), 1).replace("?", f"'{first}'", 1)
-                         .replace("?", f"'{last}'", 1))                            # real values in the SQL box
     return render_template(
         "reports.html", months_all=months_all, first=first, last=last, months=months, managers=managers,
         month_totals=month_totals, revenue=revenue, orders=orders, cancelled=cancelled,
         average=round(revenue / orders) if orders else 0, products=products, clients=clients,
         top_manager=max((line["revenue"] for line in managers.values()), default=0),
-        top_product=max((p["revenue"] for p in products), default=0), vip_from=VIP_FROM,
-        manager_sql=shown(f"SELECT manager, month, orders, revenue\nFROM v_sales_by_manager_month {where}\n"
-                          f"ORDER BY manager, month;"),
-        products_sql=shown(products_sql), clients_sql=shown(clients_sql),
-        views=views, indexes=indexes, plans=plans)
+        top_product=max((p["revenue"] for p in products), default=0), vip_from=VIP_FROM)

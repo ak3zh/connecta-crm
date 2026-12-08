@@ -14,7 +14,7 @@
   </div>
 {% endif %}
 
-<div class="two-cols">
+<div>
   <form method="post" class="card" id="order-form" onsubmit="saveOnce(this)">
     <h2>{{ tr('Order') }}</h2>
     <div class="row">
@@ -62,35 +62,10 @@
       <span class="muted">{{ tr('Total:') }} <strong class="gold" id="total">0 ₸</strong></span>
     </div>
     <div class="buttons form-actions">
-      <span class="muted small">{{ tr('Each line = 1 row in ORDER_ITEMS') }}</span>
       <button class="btn btn-big">{{ tr('Save order') }}</button>
     </div>
   </form>
 
-  <section class="card">
-    <h2>{{ tr('What happens on "Save"') }}</h2>
-    <p>{{ tr('Everything runs in <strong>one transaction</strong>:') }}</p>
-    <pre class="sql">BEGIN;
--- 1) the order
-INSERT INTO orders
-  VALUES (max+1, client, manager,
-          order_date, delivery_date,
-          'New', total);
--- 2) one row PER LINE
-INSERT INTO order_items
-  VALUES (..., quantity, unit_price);
--- 3) PER LINE: take products from stock
-UPDATE products
-   SET stock_quantity = stock_quantity - qty
- WHERE product_id = ...;
--- 4) history: the order was created
-INSERT INTO order_status_history
-  VALUES (..., order_id, NULL, 'New', now, who);
-COMMIT;   -- any error: ROLLBACK</pre>
-    <p class="muted">{{ tr('Python does <strong>not</strong> check stock or dates. The database CHECK rules do it:') }} <code>stock_quantity &gt;= 0</code>, <code>delivery_date &gt;= order_date</code>,
-      <code>quantity &gt; 0</code>.</p>
-    <p class="muted">{{ tr('Try it: order 10 × Gift box (stock 8), or a delivery date before the order date. With 2 lines, if line 2 fails, line 1 is undone too.') }}</p>
-  </section>
 </div>
 
 <script>

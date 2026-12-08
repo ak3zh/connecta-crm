@@ -156,9 +156,11 @@ def test_report_filter_ignores_bad_values(client):
 
 def test_no_sql_blocks_and_team_in_the_team_menu(client):
     log_in(client, "user", 1, "Aida Owner", "Admin")
-    for url in ("/", "/orders/5001", "/tasks", "/clients", "/reports", "/business", "/audit/bans"):
+    for url in ("/", "/orders", "/orders/5001", "/orders/new", "/tasks", "/clients", "/clients/new", "/products/new",
+                "/reports", "/business", "/audit/bans", "/login", "/warehouse/register"):
         page = text(client.get(url))
-        assert "SQL used" not in page, url                           # the "SQL used" blocks were removed
+        assert "SQL used" not in page and '<pre class="sql' not in page, url    # no SQL code on these pages
+        assert "joined with" not in page, url                                   # and no technical captions
     page = text(client.get("/"))
     assert "team-avatars" not in page                                # no team avatars on Home ...
     menu = page.split('class="nav-menu"')[1].split("</details>")[0]

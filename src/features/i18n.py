@@ -98,6 +98,7 @@ WORDS = {
     "Done": ("Выполнена", "Орындалды"),
     "Overdue": ("Просрочена", "Мерзімі өтті"),
     # orders
+    "Click an order to open it.": ("Нажмите на заказ, чтобы открыть его.", "Тапсырысты ашу үшін оны басыңыз."),
     "ORDERS joined with CLIENTS (client name) and USERS (manager name). Click an order to open it.": (
         "ORDERS соединена с CLIENTS (имя клиента) и USERS (имя менеджера). Нажмите на заказ, чтобы открыть его.",
         "ORDERS кестесі CLIENTS (клиент аты) және USERS (менеджер аты) кестелерімен біріктірілген. "
@@ -180,12 +181,12 @@ WORDS = {
         "Құпиясөздер сақталмайды. Дерекқорда тек <code>password_hash</code> сақталады."),
     "Demo password for every sample account:": ("Пароль всех демо-аккаунтов:", "Барлық демо аккаунттың құпиясөзі:"),
     "Administration (staff)": ("Администрация (сотрудники)", "Әкімшілік (қызметкерлер)"),
-    "Email (from USERS)": ("E-mail (из USERS)", "E-mail (USERS кестесінен)"),
-    "E-mail or phone (from USERS)": ("E-mail или телефон (из USERS)", "E-mail немесе телефон (USERS кестесінен)"),
+    "Email": ("E-mail", "E-mail"),
+    "E-mail or phone": ("E-mail или телефон", "E-mail немесе телефон"),
     "Password": ("Пароль", "Құпиясөз"),
     "Log in as staff": ("Войти как сотрудник", "Қызметкер ретінде кіру"),
     "Forgot password?": ("Забыли пароль?", "Құпиясөзді ұмыттыңыз ба?"),
-    "Phone or e-mail (from CLIENTS)": ("Телефон или e-mail (из CLIENTS)", "Телефон немесе e-mail (CLIENTS кестесінен)"),
+    "Phone or e-mail": ("Телефон или e-mail", "Телефон немесе e-mail"),
     "Log in as client": ("Войти как клиент", "Клиент ретінде кіру"),
     "Create an account": ("Создать аккаунт", "Аккаунт ашу"),
     "The phone and the e-mail are UNIQUE, so they find exactly one client.": (

@@ -6,7 +6,7 @@
 
 {% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
 
-<div class="two-cols">
+<div class="narrow">
   <form method="post" class="card">
     <h2>New product</h2>
     <label>Product name <input name="product_name" value="{{ form.product_name }}"></label>
@@ -18,11 +18,5 @@
     <div class="buttons"><button class="btn">Save product</button></div>
   </form>
 
-  <section class="card">
-    <h2>The rule</h2>
-    <pre class="sql">price DECIMAL(10,2) NOT NULL CHECK (price &gt; 0)</pre>
-    <p class="muted">Try price <code>0</code> or <code>-100</code>: the database rejects it and nothing is saved.
-      A real price like <code>5000</code> is saved and you see it on the Warehouse page.</p>
-  </section>
 </div>
 {% endblock %}
