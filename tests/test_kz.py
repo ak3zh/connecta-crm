@@ -118,10 +118,13 @@ def test_invoice_has_the_sum_in_words_and_the_qr(client):
     assert "image/png" in word.read("[Content_Types].xml").decode()
 
 
-def test_rule_test_wrong_bin_is_rejected(client):
-    test = next(t for t in crm.RULE_TESTS if t["key"] == "bin")
-    result = crm.run_rule_test(test)
-    assert result["rejected"] and "clients_bin_check" in result["error"]
+def test_database_rejects_a_wrong_bin(client):
+    conn = db.connect()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="clients_bin_check"):
+            conn.execute("UPDATE clients SET bin = '180340012347' WHERE client_id = 101")
+    finally:
+        conn.close()
     assert count("SELECT COUNT(*) FROM clients WHERE bin = '180340012346'") == 1     # ROLLBACK: nothing changed
 
 

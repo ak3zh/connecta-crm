@@ -216,11 +216,6 @@ def test_database_rules_of_suppliers(client):
     assert count("SELECT supplier_id FROM products WHERE product_id = 50") == 4
 
 
-def test_rule_tests_page_has_the_supplier_rule(client):
-    page = client.get("/tests").get_data(as_text=True)
-    assert "Supplier of another business" in page
-
-
 # ---------- a working database gets the new part ----------
 
 def old_database():

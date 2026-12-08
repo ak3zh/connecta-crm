@@ -34,7 +34,7 @@ Roles: **Owner (Admin)**, **Manager**, **Warehouse worker**, **Client** – ever
 | 5 or more functions | Works | Orders with several products and statuses; clients and client card; tasks; warehouse with barcodes; sales report, ABC analysis and profit; files for the accountant (CSV); what to buy (suppliers); invoice (.docx / .txt) with VAT; sign up and e-mail confirmation; password reset; several businesses; backups |
 | Multi-language | Works | English, Russian, Kazakh: the switch **EN / RU / KZ** at the top of every page (`?lang=en`, `?lang=ru`, `?lang=kk`); the site remembers the choice. Translated: menu, home, orders, new order, order page, login. Code: `src/features/i18n.py`, tests: `tests/test_i18n.py` |
 | Search | Works | Clients (name, company, phone), tasks (text, manager, status), warehouse (name, barcode by scanner / camera / typed) |
-| Admin panel | Works | Owner only: SQL, Audit log, Bans, Reports (sales, ABC analysis, profit, for the accountant), Backups, Mail, Invite, My businesses |
+| Admin panel | Works | Owner only: Audit log, Bans, Reports (sales, ABC analysis, profit, for the accountant), Backups, Mail, Invite, My businesses |
 
 ## Made for Kazakhstan
 
@@ -46,9 +46,9 @@ What makes Connecta different from a usual CRM (code: `src/kz.py`, tests: `tests
 | WhatsApp texts in Russian and Kazakh | One click opens WhatsApp with a ready message: about the order (the text depends on its status) or "time to order again" | Order page, Home page |
 | Sum in words | "Пятьдесят шесть тысяч девятьсот тенге 00 тиын" / "Елу алты мың тоғыз жүз теңге 00 тиын", as on real invoices | Order page, invoice (.docx / .txt) |
 | Kaspi QR (demo) | A QR code with the invoice number and the sum, made with the Python standard library only. A real Kaspi QR is given to a shop by Kaspi Pay after it connects | Order page, Word invoice |
-| BIN / IIN check | 12 digits, the last one is a check digit (weights 1..11, mod 11). The form says it first; the database CHECK rule `clients_bin_check` has the last word | Add client, client card, invoice, Rule tests |
+| BIN / IIN check | 12 digits, the last one is a check digit (weights 1..11, mod 11). The form says it first; the database CHECK rule `clients_bin_check` has the last word | Add client, client card, invoice |
 | VAT 16% (НДС) | From 1 January 2026 VAT in Kazakhstan is 16% (it was 12%). The owner marks the business as a VAT payer (`businesses.vat_payer`); prices include VAT, so the order page and the invoice show "including VAT 16%" = total × 16 / 116 (`db.vat_in`) | For the accountant page, order page, invoice (.docx / .txt), orders CSV |
-| Client debts ("в долг") | A wholesale client often gets the goods first and pays later, in parts (cash, Kaspi, bank transfer). New → Delivered = on credit; the table `payments` keeps every payment; owed = total − paid. TRIGGERS: no payment for a cancelled order, payments never more than the order total. The "Paid" status pays the rest | Debts page (biggest debts first, WhatsApp reminder RU / KZ), order page, client card, Rule tests |
+| Client debts ("в долг") | A wholesale client often gets the goods first and pays later, in parts (cash, Kaspi, bank transfer). New → Delivered = on credit; the table `payments` keeps every payment; owed = total − paid. TRIGGERS: no payment for a cancelled order, payments never more than the order total. The "Paid" status pays the rest | Debts page (biggest debts first, WhatsApp reminder RU / KZ), order page, client card |
 
 ## Business analytics (Database 3.0)
 
@@ -62,7 +62,7 @@ tests: `tests/test_purchases.py`.
 | Profit | Profit = sale price − cost price (`products.cost_price`) for every product sold, per product and per client, with the margin. Products without a cost price are not counted, and the page says how much revenue that is | Reports → Profit |
 | Files for the accountant | Orders, payments (for a month) and debts (today) as CSV for Excel: `;` between columns, a BOM for Cyrillic letters, a comma in sums; the orders file has the VAT column for a VAT payer | Reports → For the accountant |
 | What to buy | Sales of the last 30 days → sold per day → how many days the stock lasts. A product is listed when it ends before the supplier can bring a new delivery (`suppliers.lead_days`) + 3 days; buy enough for the delivery time + 14 days. Grouped by supplier with the sum and a ready WhatsApp order in Russian / Kazakh | What to buy |
-| Suppliers | Table `suppliers` (name, phone, days to deliver). TRIGGER `business_product_supplier`: a product gets a supplier only of its own business. CHECK: cost price > 0, days 1..60 | What to buy, Rule tests |
+| Suppliers | Table `suppliers` (name, phone, days to deliver). TRIGGER `business_product_supplier`: a product gets a supplier only of its own business. CHECK: cost price > 0, days 1..60 | What to buy |
 
 ## How to run
 

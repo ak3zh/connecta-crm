@@ -235,7 +235,7 @@ def architecture():
                 f'stroke-dasharray="14,10" rx="18"/>')
     body.append(text(1400, 175, "Server: PythonAnywhere (free plan, HTTPS)", 30, weight="bold"))
     body.append(box(960, 210, 880, 420, "Backend: Python + Flask",
-                    ["src/app.py – home, orders, tables, SQL page", "src/features/*.py – one file per part (Blueprint):",
+                    ["src/app.py – home, orders, order page, database", "src/features/*.py – one file per part (Blueprint):",
                      "access, login, business, flow (clients), tasks,", "warehouse, products, reports, invoice, reorder,",
                      "accounts, password_reset, mail, backup,", "security, i18n (EN / RU / KZ); roles checked",
                      "wsgi.py – entry point for the server"]))
@@ -248,7 +248,7 @@ def architecture():
                     "#fdecea"))
     body.append(box(100, 840, 600, 250, "GitHub", ["code of all 6 students", "each from his own account",
                                                    "uploaded to the server"], "#f3e8fd"))
-    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["289 automatic tests (fake mail server,", "a fresh test database for every test)"],
+    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["286 automatic tests (fake mail server,", "a fresh test database for every test)"],
                     "#eef2f7"))
     body.append(arrow(700, 300, 960, 300, "HTTPS request", both=False, lx=720, ly=285))
     body.append(arrow(960, 420, 700, 420, "HTML page", lx=740, ly=455))

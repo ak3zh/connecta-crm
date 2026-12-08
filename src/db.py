@@ -1,7 +1,6 @@
 """Database helpers for Connecta CRM.
 
 connect()          - normal connection (foreign keys ON)
-connect_readonly() - read-only connection for the live SQL box
 reset_db()         - delete connecta.db and rebuild it from connecta_crm.sql
 add_history(), change_order_status() - order status rules used by app.py and by features
 create_order()                     - save a new order in ONE transaction (New order page, Repeat order)
@@ -75,18 +74,6 @@ def connect():
     conn = sqlite3.connect(DB_PATH, isolation_level=None)
     conn.row_factory = sqlite3.Row                   # rows can be read like dicts: row["phone"]
     conn.execute("PRAGMA foreign_keys = ON;")        # SQLite has foreign keys OFF by default
-    return conn
-
-
-def connect_readonly():
-    """Open the database in read-only mode (file:connecta.db?mode=ro). Any write fails."""
-    if using_postgres():
-        import db_pg
-        return db_pg.Connection(DATABASE_URL, readonly=True)
-    uri = "file:" + quote(DB_PATH) + "?mode=ro"     # quote() makes spaces in the path safe
-    conn = sqlite3.connect(uri, uri=True)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
 

@@ -10,7 +10,7 @@ def log_in(client, kind, id_, name, role):
 
 def test_demo_mode_guest_sees_pages_but_not_admin_ones(client):
     # The tests run in demo mode (conftest.py): a guest may open the normal pages ...
-    for path in ["/orders", "/orders/5003", "/database", "/sql"]:
+    for path in ["/orders", "/orders/5003", "/database"]:
         assert client.get(path).status_code == 200, path
     # ... but the database check and the account archive are only for the Admin
     assert client.get("/check").status_code == 403
@@ -20,7 +20,7 @@ def test_demo_mode_guest_sees_pages_but_not_admin_ones(client):
 def test_anonymous_requests_require_login_outside_demo_mode(client, monkeypatch):
     from app import app as crm_app
     monkeypatch.setitem(crm_app.config, "DEMO_MODE", False)         # the real site: a login is needed
-    for path in ["/", "/orders", "/orders/new", "/clients/new", "/tasks", "/sql", "/check"]:
+    for path in ["/", "/orders", "/orders/new", "/clients/new", "/tasks", "/check"]:
         response = client.get(path)
         assert response.status_code == 302 and response.location.endswith("/login"), path
     for path in ["/login", "/warehouse/login", "/warehouse/register"]:

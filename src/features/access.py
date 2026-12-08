@@ -29,7 +29,7 @@ from features.check import account_state
 bp = Blueprint("access", __name__)
 NAV = [("access.audit", "Audit")]
 
-MANAGER_CLOSED = {"sql_page", "access.audit"}
+MANAGER_CLOSED = {"access.audit"}
 SIGN_IN_ENDPOINTS = {"login.staff_login", "login.client_login", "warehouse.login"}
 CLIENT_OPEN = {"access.my_orders", "order_page", "static",
                "login.login_page", "login.staff_login", "login.client_login", "login.logout"}
@@ -42,7 +42,7 @@ OWNER_COLUMN = {"client": "client_id"}
 STAFF_OPEN = set()
 ANY_LOGIN = set()                                    # every logged-in person, clients too (change password)
 WAREHOUSE_OPEN = set()                               # pages of other parts a storekeeper may open too ("What to buy")
-SYSTEM_PAGES = {"sql_page", "access.audit", "reset"}
+SYSTEM_PAGES = {"access.audit", "reset"}
 SYSTEM_PREFIXES = ("check.", "backup.", "security.", "mail.")
 SYNC_LOGIN = []                                      # functions (conn, login) -> login, e.g. features/business.py
 

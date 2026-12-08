@@ -67,7 +67,7 @@ def test_the_admin_of_his_own_business_does_not_see_the_system_pages(client):
                  "WHERE b.name = 'Dana Flowers' AND m.user_id = 2 AND m.role = 'Admin'") == 1
     with client.session_transaction() as s:
         assert s["login"]["role"] == "Admin"
-    for url in ("/sql", "/audit", "/backups", "/check", "/mail"):
+    for url in ("/audit", "/backups", "/check", "/mail"):
         assert client.get(url).status_code == 403, url            # data of every business: only the owner
     assert client.get("/accounts/invite").status_code == 200       # but she can invite people to HER business
 

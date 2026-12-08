@@ -30,7 +30,7 @@ try:
 except ImportError:
     pass
 
-VIP_FROM = 100000                                    # the VIP line from the SQL page
+VIP_FROM = 100000                                    # a client who bought for more is VIP
 MONTH = re.compile(r"^\d{4}-\d{2}$")                 # 2026-10; anything else in the address is ignored
 
 # Query plans: with the index, and the same query with NOT INDEXED (the database must read every row)

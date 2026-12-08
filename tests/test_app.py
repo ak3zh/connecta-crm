@@ -3,6 +3,7 @@
 Every test uses its own temporary copy of the database, so connecta.db is never touched.
 """
 import os
+import sqlite3
 import sys
 
 import pytest
@@ -35,11 +36,10 @@ ORDER_FORM = {"client_id": "104", "user_id": "3", "order_date": "2026-10-29", "d
 
 
 def test_every_page_returns_200(client):
-    for url in ["/", "/orders/new", "/orders", "/orders/5001", "/database",
-                "/sql", "/tests", "/next", "/static/erd.png", "/static/style.css"]:
+    for url in ["/", "/orders/new", "/orders", "/orders/5001", "/database", "/static/erd.png", "/static/style.css"]:
         assert client.get(url).status_code == 200, url
-    assert client.get("/tables").status_code == 404              # the Tables page was removed
-    assert client.post("/tests", data={"test": "all"}).status_code == 200
+    for url in ["/tables", "/sql", "/tests", "/next"]:             # these pages were removed
+        assert client.get(url).status_code == 404, url
     assert client.get("/orders/9999").status_code == 404
 
 
@@ -97,34 +97,22 @@ def test_bad_quantity_saves_nothing(client):
     assert count("SELECT COUNT(*) FROM orders") == 4 and stock(4) == 25
 
 
-def test_rule_tests_page_shows_real_ids(client):
-    page = client.get("/tests").get_data(as_text=True)
-    assert "{order_id}" not in page and "{client_id}" not in page and "(5005, 777," in page
-
-
-def test_built_rule_tests_are_rejected(client):
-    built = [test for test in crm.RULE_TESTS if test.get("ready", True)]
-    assert [test["key"] for test in built] == ["pk", "fk", "dates", "bin", "pay", "supplier"]   # 3 tests are not built yet
-    for test in built:
-        result = crm.run_rule_test(test)
-        assert result["rejected"], test["key"]
-        assert result["error"].startswith("sqlite3.IntegrityError")
-    assert count("SELECT COUNT(*) FROM orders") == 4                     # ROLLBACK: nothing changed
-    assert count("SELECT COUNT(*) FROM clients WHERE bin = '180340012346'") == 1
-    assert count("SELECT COUNT(*) FROM payments WHERE order_id = 5001") == 1
-    page = client.post("/tests", data={"test": "all"}).get_data(as_text=True)
-    assert page.count("Rejected ✓") == 6 and "6 of 6 rejected" in page and "3 tests not built yet" in page
-    # a test that is not built yet does not run
-    page = client.post("/tests", data={"test": "stock"}).get_data(as_text=True)
-    assert "Rejected ✓" not in page
-
-
-def test_sql_vip_query_returns_only_order_5002(client):
-    result = crm.run_select(crm.VIP_SQL)
-    assert result["error"] is None
-    assert [tuple(row) for row in result["rows"]] == [(5002, 102, 126000)]
-    page = client.get("/sql").get_data(as_text=True)
-    assert "126000" in page and "Nurlan Auto" in page and "Business decision" in page
+def test_database_rejects_bad_rows(client):
+    # The rules live in the database: CHECK, UNIQUE, FOREIGN KEY and TRIGGERS reject bad rows by themselves
+    conn = db.connect()
+    try:
+        for sql, message in (
+                ("INSERT INTO orders VALUES (5001, 101, 2, '2026-10-29', '2026-10-30', 'New', 12500)", "UNIQUE|duplicate"),
+                ("INSERT INTO orders VALUES (5005, 777, 2, '2026-10-29', '2026-10-30', 'New', 12500)", "FOREIGN KEY|foreign key"),
+                ("INSERT INTO orders VALUES (5005, 101, 2, '2026-10-29', '2026-10-20', 'New', 12500)", "delivery_date|check"),
+                ("INSERT INTO payments (payment_id, order_id, amount, paid_at, method) "
+                 "VALUES (99, 5001, 1000, '2026-12-01', 'Cash')", "more than the order still owes"),
+                ("UPDATE products SET supplier_id = 4 WHERE product_id = 1", "another business")):
+            with pytest.raises(sqlite3.IntegrityError, match=message):
+                conn.execute(sql)
+    finally:
+        conn.close()
+    assert count("SELECT COUNT(*) FROM orders") == 4 and count("SELECT COUNT(*) FROM payments WHERE order_id = 5001") == 1
 
 
 def status(order_id):
