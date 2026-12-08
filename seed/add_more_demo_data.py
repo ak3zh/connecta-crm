@@ -1,0 +1,94 @@
+"""Add the bigger demo data (seed/more_demo_data.sql) to a database that is ALREADY in use – e.g. the working site –
+without building it again: changed passwords and everything made on the site stay as they are.
+
+    python seed/add_more_demo_data.py                  (run from the project folder; SQLite or DATABASE_URL from .env)
+    python seed/add_more_demo_data.py --demo-passwords (a local copy: new employees keep the password demo1234)
+
+- It stops and changes nothing if any id of the new data is already used (e.g. it was added before).
+- SQLite: a copy of connecta.db is saved first (connecta.db.before_more_demo_data).
+- Everything is added in ONE transaction: one error -> nothing is added.
+- On the working site the new employees get a long random password that nobody knows (the demo password
+  demo1234 is public in README); the owner sees business 3 anyway, and a password can be set with "Forgot password"."""
+import os
+import secrets
+import shutil
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+import db  # noqa: E402
+from werkzeug.security import generate_password_hash  # noqa: E402
+
+# table -> (id column, first id, last id) of the new rows in more_demo_data.sql
+NEW_IDS = {
+    "businesses": ("business_id", 3, 3),
+    "users": ("user_id", 11, 15),
+    "clients": ("client_id", 201, 250),
+    "products": ("product_id", 101, 160),
+    "orders": ("order_id", 6001, 6150),
+    "order_items": ("order_item_id", 1001, 1999),
+    "order_status_history": ("history_id", 1001, 1999),
+    "tasks": ("task_id", 101, 199),
+}
+NEW_STAFF = (11, 12, 13, 14, 15)
+
+
+def statements(script):
+    """The file has only INSERTs; ; ends a statement (no ; inside the texts), -- lines are comments."""
+    lines = [line for line in script.splitlines() if not line.lstrip().startswith("--")]
+    return [s.strip() for s in "\n".join(lines).split(";\n") if s.strip().rstrip(";")]
+
+
+def used_ids(conn):
+    """Ids of the new data that the database already has, e.g. ['clients 201'] (empty list = free to add)."""
+    found = []
+    for table, (column, first, last) in NEW_IDS.items():
+        for row in conn.execute(f"SELECT {column} FROM {table} WHERE {column} BETWEEN ? AND ? ORDER BY 1 LIMIT 3",
+                                (first, last)).fetchall():
+            found.append(f"{table} {row[0]}")
+    for email in ("aliya@example.kz", "marat@example.kz", "saule@example.kz", "daniyar@example.kz", "bolat@example.kz"):
+        if conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            found.append(f"users {email}")
+    return found
+
+
+def add(demo_passwords=False, backup=True):
+    """Add the data. Returns the number of statements run; raises SystemExit with a message if it cannot."""
+    with open(db.MORE_SQL_FILE, encoding="utf-8") as f:
+        script = f.read()
+    conn = db.connect()
+    try:
+        taken = used_ids(conn)
+        if taken:
+            raise SystemExit("Nothing added: these ids are already used – " + ", ".join(taken[:6]) +
+                             ". The bigger demo data is probably there already.")
+        if backup and not db.using_postgres() and os.path.exists(db.DB_PATH):
+            shutil.copy2(db.DB_PATH, db.DB_PATH + ".before_more_demo_data")
+        parts = statements(script)
+        run = getattr(conn, "execute_raw", conn.execute)     # PostgreSQL: the SQL exactly as written
+        conn.execute("BEGIN")                                 # connect() works without automatic transactions
+        for sql in parts:
+            run(sql)
+        if not demo_passwords:
+            for user_id in NEW_STAFF:
+                conn.execute("UPDATE users SET password_hash = ? WHERE user_id = ?",
+                             (generate_password_hash(secrets.token_urlsafe(32)), user_id))
+        conn.commit()
+        return len(parts)
+    except SystemExit:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    n = add(demo_passwords="--demo-passwords" in sys.argv)
+    conn = db.connect()
+    counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("businesses", "clients", "products",
+                                                                                   "orders", "tasks")}
+    conn.close()
+    print(f"ok: {n} INSERT statements; now in the database: " + ", ".join(f"{k} {v}" for k, v in counts.items()))

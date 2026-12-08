@@ -15,6 +15,10 @@ sys.path.insert(1, ROOT)                          # wsgi.py is in the project fo
 import app as crm  # noqa: E402
 import db  # noqa: E402
 
+# The tests check the small sample data of connecta_crm.sql (4 clients, orders 5001-5004 ...);
+# the bigger demo data (seed/more_demo_data.sql) has its own tests in tests/test_more_demo_data.py.
+db.MORE_DEMO_DATA = False
+
 
 @pytest.fixture(autouse=True)
 def no_real_mail(tmp_path, monkeypatch):

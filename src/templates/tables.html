@@ -20,7 +20,8 @@
 {% for t in tables %}
 <section class="card" id="{{ t.name }}">
   <h2>{{ t.name|upper }} <span class="muted small">({{ t.rows|length }} rows)</span></h2>
-  <div class="scroll">
+  {# a long table scrolls inside its card, the column names stay on top #}
+  <div class="scroll{{ ' scroll-tall' if t.rows|length > 15 }}">
   <table>
     <tr>
       {% for c in t.columns %}

@@ -60,9 +60,10 @@ were changed – ask the team lead):
 | Who | Login |
 |---|---|
 | Owner (Admin) | `owner@example.kz` or `+77010000100` |
-| Manager | `dana@example.kz`, `timur@example.kz` |
+| Manager | `dana@example.kz`, `timur@example.kz`, `aliya@example.kz`, `marat@example.kz` |
 | Warehouse | `store@example.kz` |
 | Client | `+77010000001` or `aru@example.kz` |
+| Dala Electronics (3rd business) | managers `saule@example.kz`, `daniyar@example.kz`; warehouse `bolat@example.kz` |
 
 For a class demo without login: `DEMO_MODE=1 bash run.sh`.
 
@@ -83,8 +84,16 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
 - **`.env.example`** lists every setting with a placeholder value (`your-16-letter-app-password`, `paste-the-random-text-here` …);
   all lines are commented out. Without `.env` the site works: SQLite file `connecta.db`, e-mails saved in `outbox/`.
 - **Seed data:** `seed/connecta_crm.sql` (SQLite) and `seed/connecta_crm_pg.sql` (PostgreSQL) – the schema (14 tables, 18 triggers,
-  3 views, 15 indexes) and fictional demo data: 2 businesses, 4 employees, 4 clients, 4 products, 4 orders, 3 tasks.
-  `run.sh` / `run.bat` build `connecta.db` from it on the first start; the owner's button **Reset demo data** builds it again.
+  3 views, 15 indexes) and a small fictional sample: 2 businesses, 4 employees, 4 clients, 4 products, 4 orders, 3 tasks.
+- **Bigger demo data:** `seed/more_demo_data.sql` adds a 3rd business (Dala Electronics), 5 employees, 50 clients, 60 products
+  (with EAN-13 barcodes), 150 orders with 354 order lines and status history (September – December 2026) and 32 tasks.
+  It is made by `seed/make_more_demo_data.py` (fixed random seed, so the file is the same every time) and loaded after the sample
+  data, so all database rules (triggers) check it too. `run.sh` / `run.bat` build `connecta.db` from both files on the first start;
+  the owner's button **Reset demo data** builds it again. The tests use only the small sample (`tests/conftest.py`),
+  except `tests/test_more_demo_data.py`.
+- **Adding it to a working database** without losing changes: `python seed/add_more_demo_data.py` – it adds only new rows,
+  stops if any of its IDs or e-mails are already used, makes a backup copy of `connecta.db` first and gives the new employees
+  random passwords (add `--demo-passwords` for `demo1234`).
 - **Demo passwords:** all sample accounts use `demo1234`; the database keeps only its scrypt hash (`password_hash`).
   On the working site on the internet these passwords were changed.
 - Automatic test: `tests/test_deploy.py::test_no_secrets_in_git` checks that `.env` is ignored and not in git and that `.env.example` has no real values.
@@ -94,7 +103,7 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
 | Folder / file | What is inside |
 |---|---|
 | `src/` | The code: `app.py`, `db.py`, `db_pg.py`, `features/`, `templates/`, `static/` (every file in `src/features/` is one part of the system and is connected automatically) |
-| `seed/` | Database schema and the demo data: `connecta_crm.sql` (SQLite), `connecta_crm_pg.sql` (PostgreSQL) |
+| `seed/` | Database schema and the demo data: `connecta_crm.sql` (SQLite), `connecta_crm_pg.sql` (PostgreSQL); bigger demo data `more_demo_data.sql` with its generator and loader |
 | `tests/` | Automatic tests (pytest) |
 | `docs/` | Aim and objectives, competitors, SWOT, use-case, ER and architecture diagrams; `docs/guides/` – step-by-step guides (start, Gmail, hosting) |
 | `AI_USAGE.md` | Which AI tools we used and what we checked |

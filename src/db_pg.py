@@ -328,8 +328,9 @@ def catalog_rows(script):
     return rows
 
 
-def reset(url, sql_file):
-    """Delete everything in the PostgreSQL database and build it again from connecta_crm_pg.sql."""
+def reset(url, sql_file, more_file=None):
+    """Delete everything in the PostgreSQL database and build it again from connecta_crm_pg.sql
+    (and the bigger demo data more_demo_data.sql, if given – plain INSERTs, the same file as for SQLite)."""
     with open(sql_file, encoding="utf-8") as f:
         script = f.read()
     conn = Connection(url)
@@ -339,6 +340,10 @@ def reset(url, sql_file):
         conn.execute_raw("BEGIN")
         for statement in statements(script):
             conn.execute_raw(statement)
+        if more_file:
+            with open(more_file, encoding="utf-8") as f:
+                for statement in statements(f.read()):
+                    conn.execute_raw(statement)
         conn.execute_raw("CREATE TABLE schema_catalog (type TEXT, name TEXT, tbl_name TEXT, sql TEXT)")
         for row in catalog_rows(script):
             conn.raw.execute("INSERT INTO schema_catalog VALUES ($1, $2, $3, $4)", row)

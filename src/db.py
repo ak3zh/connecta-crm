@@ -25,6 +25,10 @@ ROOT = os.path.dirname(HERE)                        # the project folder: .env, 
 SQL_FILE = os.path.join(ROOT, "seed", "connecta_crm.sql")   # source of truth: schema + sample data
 DB_PATH = os.path.join(ROOT, "connecta.db")         # tests change this to a temp file
 PG_SQL_FILE = os.path.join(ROOT, "seed", "connecta_crm_pg.sql")
+# The bigger demo data (3rd business, ~50 clients, ~60 products, ~150 orders): plain INSERTs for SQLite and PostgreSQL,
+# loaded after the small sample data. The tests switch it off (tests/conftest.py): they check the small sample data.
+MORE_SQL_FILE = os.path.join(ROOT, "seed", "more_demo_data.sql")
+MORE_DEMO_DATA = True
 ENV_FILE = os.path.join(ROOT, ".env")              # local settings with passwords: NOT in git (.gitignore)
 
 
@@ -84,7 +88,7 @@ def reset_db():
     """Rebuild connecta.db from connecta_crm.sql (all demo changes are lost)."""
     if using_postgres():
         import db_pg
-        db_pg.reset(DATABASE_URL, PG_SQL_FILE)
+        db_pg.reset(DATABASE_URL, PG_SQL_FILE, more_demo_file())
         return
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
@@ -92,7 +96,15 @@ def reset_db():
         script = f.read()
     conn = connect()
     conn.executescript(script)
+    if more_demo_file():
+        with open(MORE_SQL_FILE, encoding="utf-8") as f:
+            conn.executescript(f.read())
     conn.close()
+
+
+def more_demo_file():
+    """seed/more_demo_data.sql if the bigger demo data is on and the file is there, else None."""
+    return MORE_SQL_FILE if MORE_DEMO_DATA and os.path.exists(MORE_SQL_FILE) else None
 
 
 NEWEST = ("password_resets", "archive_cleanup_users", "v_client_sales", "account_tokens", "business_members")

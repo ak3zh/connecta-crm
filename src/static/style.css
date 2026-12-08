@@ -222,6 +222,9 @@ html.spotlight-on body::before { opacity: 1; }
 .home-grid { grid-template-columns: 1fr 1.6fr; }     /* the tasks table needs more room than the chart */
 @media (max-width: 900px) { .two-cols { grid-template-columns: 1fr; } }
 .scroll { overflow-x: auto; }
+/* Tables page: a table with many rows scrolls inside its card; the header row stays visible */
+.scroll-tall { max-height: 560px; overflow-y: auto; }
+.scroll-tall th { position: sticky; top: 0; z-index: 1; background: linear-gradient(var(--hover), var(--hover)), var(--card); }
 .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; align-items: center; }
 

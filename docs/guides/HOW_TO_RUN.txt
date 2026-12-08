@@ -77,9 +77,14 @@
 - Пароль для ВСЕХ демо-аккаунтов на вашем компьютере:  demo1234
   (это вымышленные демо-данные; на живом сайте в интернете пароли другие)
     owner@example.kz   – Admin (видит всё, в т.ч. Audit)
-    dana@example.kz, timur@example.kz – Manager (только свои заказы)
+    dana@example.kz, timur@example.kz, aliya@example.kz, marat@example.kz
+                       – Manager (только свои заказы)
     store@example.kz   – Warehouse (только страница склада)
     клиенты по телефону: +77010000001, +77010000002, +77010000003
+    третий бизнес Dala Electronics: saule@example.kz, daniyar@example.kz
+                       (Manager), bolat@example.kz (Warehouse)
+  Кроме маленького примера в базе есть большие демо-данные
+  (seed/more_demo_data.sql): 50 клиентов, 60 товаров, 150 заказов.
   В базе хранится только хеш пароля (password_hash), сам пароль – нигде.
 - Если сайт перезапустить, все выходят из аккаунтов (это нормально).
 - Чтобы показать ROLLBACK: на странице New order выберите «Gift box»
