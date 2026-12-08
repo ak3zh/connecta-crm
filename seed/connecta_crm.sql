@@ -388,6 +388,37 @@ CREATE INDEX idx_clients_business      ON clients(business_id);        -- 2.9: e
 CREATE INDEX idx_products_business     ON products(business_id);
 CREATE INDEX idx_members_user          ON business_members(user_id);   -- "my businesses" for the switcher
 
+-- PAYMENTS begin (client debts): added to a working database by db.add_new_tables(), so keep this block whole.
+-- An order can be paid in parts (Cash, Kaspi, a bank transfer). Paid = SUM(amount); still owed = total_amount - paid.
+-- A Delivered order that is not fully paid = a debt of the client ("в долг"). The "Paid" status pays the rest
+-- ('Paid button'). Orders paid before this table existed get one payment of their total (db.fill_payments()).
+CREATE TABLE payments (
+    payment_id  INTEGER PRIMARY KEY,
+    order_id    INTEGER       NOT NULL,
+    amount      DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+    paid_at     DATE          NOT NULL,
+    method      VARCHAR(20)   NOT NULL CHECK (method IN ('Cash', 'Kaspi', 'Bank transfer', 'Paid button')),
+    user_id     INTEGER,                         -- who recorded it; NULL = demo mode
+    FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE RESTRICT,
+    FOREIGN KEY (user_id)  REFERENCES users(user_id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_payments_order ON payments(order_id);
+
+-- A cancelled order takes no money; all payments of an order together are never more than its total.
+CREATE TRIGGER no_payment_for_cancelled_order BEFORE INSERT ON payments
+WHEN (SELECT status FROM orders WHERE order_id = NEW.order_id) = 'Cancelled'
+BEGIN
+    SELECT RAISE(ABORT, 'payment rule: the order is cancelled');
+END;
+
+CREATE TRIGGER payment_not_more_than_owed BEFORE INSERT ON payments
+WHEN NEW.amount + (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = NEW.order_id)
+     > (SELECT total_amount FROM orders WHERE order_id = NEW.order_id)
+BEGIN
+    SELECT RAISE(ABORT, 'payment rule: more than the order still owes');
+END;
+-- PAYMENTS end
+
 -- ---------- Views for the sales report (Akezhan) ----------
 -- A VIEW is a saved SELECT: it keeps no copy of the data, so it is always up to date.
 -- Cancelled orders are not sales, so every view leaves them out. "month" lets the page choose a period.

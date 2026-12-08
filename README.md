@@ -47,6 +47,7 @@ What makes Connecta different from a usual CRM (code: `src/kz.py`, tests: `tests
 | Sum in words | "Пятьдесят шесть тысяч девятьсот тенге 00 тиын" / "Елу алты мың тоғыз жүз теңге 00 тиын", as on real invoices | Order page, invoice (.docx / .txt) |
 | Kaspi QR (demo) | A QR code with the invoice number and the sum, made with the Python standard library only. A real Kaspi QR is given to a shop by Kaspi Pay after it connects | Order page, Word invoice |
 | BIN / IIN check | 12 digits, the last one is a check digit (weights 1..11, mod 11). The form says it first; the database CHECK rule `clients_bin_check` has the last word | Add client, client card, invoice, Rule tests |
+| Client debts ("в долг") | A wholesale client often gets the goods first and pays later, in parts (cash, Kaspi, bank transfer). New → Delivered = on credit; the table `payments` keeps every payment; owed = total − paid. TRIGGERS: no payment for a cancelled order, payments never more than the order total. The "Paid" status pays the rest | Debts page (biggest debts first, WhatsApp reminder RU / KZ), order page, client card, Rule tests |
 
 ## How to run
 
@@ -95,10 +96,14 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
   which is in `.gitignore`. `.env` and the database file `connecta.db` were never committed – check: `git log --all -- .env connecta.db` prints nothing.
 - **`.env.example`** lists every setting with a placeholder value (`your-16-letter-app-password`, `paste-the-random-text-here` …);
   all lines are commented out. Without `.env` the site works: SQLite file `connecta.db`, e-mails saved in `outbox/`.
-- **Seed data:** `seed/connecta_crm.sql` (SQLite) and `seed/connecta_crm_pg.sql` (PostgreSQL) – the schema (14 tables, 18 triggers,
-  3 views, 15 indexes) and a small fictional sample: 2 businesses, 4 employees, 4 clients, 4 products, 4 orders, 3 tasks.
+- **Seed data:** `seed/connecta_crm.sql` (SQLite) and `seed/connecta_crm_pg.sql` (PostgreSQL) – the schema (15 tables, 20 triggers,
+  3 views, 16 indexes) and a small fictional sample: 2 businesses, 4 employees, 4 clients, 4 products, 4 orders, 3 tasks.
   The column `clients.bin` (BIN / IIN) is added to an older working database by `ALTER TABLE` on start (`db.add_new_columns`),
   so its data stays; `python seed/add_more_demo_data.py --bins` fills in the demo BINs there.
+  The same way the table `payments` (client debts) is added on start (`db.add_new_tables`, the block between
+  `-- PAYMENTS begin` and `-- PAYMENTS end` of the schema file): every order that was already paid gets one payment of its total.
+  `seed/demo_debts.sql` has 8 demo orders delivered on credit (orders 7001–7008, some paid in part); it is loaded with the
+  bigger demo data, and `python seed/add_more_demo_data.py --debts` adds it to a working database.
 - **Bigger demo data:** `seed/more_demo_data.sql` adds a 3rd business (Dala Electronics), 5 employees, 50 clients, 60 products
   (with EAN-13 barcodes), 150 orders with 354 order lines and status history (September – December 2026) and 32 tasks.
   It is made by `seed/make_more_demo_data.py` (fixed random seed, so the file is the same every time) and loaded after the sample

@@ -8,6 +8,8 @@ The same file every time (random.seed). What is inside:
   - a NEW business 3, Dala Electronics (a shop of electronics in Almaty): 2 managers, a storekeeper,
     15 clients, 20 products, 40 orders, tasks
   - Aida Print House (business 2) stays EMPTY on purpose (the demo of a new business).
+  - seed/demo_debts.sql: 8 more orders DELIVERED ON CREDIT ("в долг", orders 7001-7008), some paid in part –
+    the Client debts page (PAYMENTS). Its own random numbers: more_demo_data.sql stays the same.
 The ids start far from the small sample data (clients 201, products 101, orders 6001 ...), so the file can be
 added to a database that is already in use (seed/add_more_demo_data.py) without touching its rows.
 Plain INSERTs only: the same file works on SQLite and on PostgreSQL."""
@@ -21,6 +23,7 @@ import kz  # noqa: E402  (bin_is_valid: the BIN check digit)
 
 random.seed(2026)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "more_demo_data.sql")
+DEBTS_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo_debts.sql")
 DEMO_HASH = ("scrypt:32768:8:1$SD7rn0n3Vx9kB2rj$fd41e74ab185433f6e32369ac9aad9a7516cc1431a8a7e895be051ec6b4fb73a6117"
              "42e4052a025d8b6ede399009074b22f8ac30791de3a46da6962005f7bffb")    # = demo1234 (as in connecta_crm.sql)
 
@@ -121,6 +124,56 @@ def make_bin(created):
         for last in "0123456789":
             if kz.bin_is_valid(start + last):
                 return start + last
+
+
+DEBT_RANDOM = random.Random(99)                      # its own random numbers, like BIN_RANDOM
+# (business, share already paid) of each order on credit: 0 = nothing paid yet
+DEBT_PLAN = [(1, 0), (1, 0.3), (1, 0.5), (1, 0), (1, 0.6), (1, 0.25), (3, 0), (3, 0.4)]
+
+
+def make_debts(clients, products):
+    """Orders delivered on credit: New -> Delivered (no Paid step), a part of them paid in cash / Kaspi / transfer."""
+    orders, items, history, payments = [], [], [], []
+    oid, iid, hid, pay_id = 7001, 3001, 3001, 9001
+    today = dt.date(2026, 12, 8)
+    used = set()
+    for business, share in DEBT_PLAN:
+        companies = [c for c in clients if c[7] == business and c[3] and c[0] not in used]
+        client = DEBT_RANDOM.choice(companies)
+        used.add(client[0])
+        manager = client[4]
+        when = dt.date(2026, 10, 15) + dt.timedelta(days=DEBT_RANDOM.randint(0, 45))
+        delivery = when + dt.timedelta(days=DEBT_RANDOM.randint(1, 4))
+        goods = [p for p in products if p[5] == business]
+        total = 0
+        for product in DEBT_RANDOM.sample(goods, DEBT_RANDOM.randint(2, 4) if business == 1 else 2):
+            qty = DEBT_RANDOM.randint(5, 20) if business == 1 else DEBT_RANDOM.randint(1, 3)
+            items.append((iid, oid, product[0], qty, product[2]))
+            total += qty * product[2]
+            iid += 1
+        orders.append((oid, client[0], manager, when.isoformat(), delivery.isoformat(), "Delivered", total))
+        history.append((hid, oid, None, "New", f"{when.isoformat()} 10:{DEBT_RANDOM.choice(['00', '15', '30'])}", manager))
+        history.append((hid + 1, oid, "New", "Delivered", f"{delivery.isoformat()} 15:00", manager))
+        hid += 2
+        if share:
+            paid = max(1000, round(total * share / 1000) * 1000)
+            day = delivery + dt.timedelta(days=DEBT_RANDOM.randint(1, max(1, (today - delivery).days - 1)))
+            payments.append((pay_id, oid, paid, min(day, today).isoformat(),
+                             DEBT_RANDOM.choice(["Cash", "Kaspi", "Bank transfer"]), manager))
+            pay_id += 1
+        oid += 1
+    out = ["-- Demo orders delivered ON CREDIT (\"в долг\") for the Client debts page. Made by seed/make_more_demo_data.py.",
+           "-- Loaded after more_demo_data.sql by db.reset_db(); added to a working database by",
+           "-- python seed/add_more_demo_data.py --debts. All names are fictional.", ""]
+    out.append(insert("orders", ["order_id", "client_id", "user_id", "order_date", "delivery_date", "status",
+                                 "total_amount"], orders))
+    out.append(insert("order_items", ["order_item_id", "order_id", "product_id", "quantity", "unit_price"], items))
+    out.append(insert("order_status_history", ["history_id", "order_id", "old_status", "new_status", "changed_at",
+                                               "changed_by"], history))
+    out.append(insert("payments", ["payment_id", "order_id", "amount", "paid_at", "method", "user_id"], payments))
+    with open(DEBTS_OUT, "w", encoding="utf-8") as f:
+        f.write("\n".join(out))
+    print(f"{DEBTS_OUT}: {len(orders)} orders on credit, {len(payments)} part payments")
 
 
 def slug(name):
@@ -234,6 +287,7 @@ def main():
         f.write("\n".join(out))
     print(f"{OUT}: {len(clients)} clients, {len(products)} products, {len(orders)} orders, "
           f"{len(items)} order lines, {len(tasks)} tasks, {len(deps)} task links")
+    make_debts(clients, products)
 
 
 if __name__ == "__main__":

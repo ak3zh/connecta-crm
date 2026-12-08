@@ -2,7 +2,7 @@
 
   - bin_is_valid(): the BIN / IIN of a company or a person: 12 digits, the last one is a check digit;
   - amount_in_words(): "Пятьдесят шесть тысяч девятьсот тенге 00 тиын" – the sum in words, as on real invoices in Kazakhstan;
-  - order_message() / call_message(): ready WhatsApp texts in Russian and Kazakh;
+  - order_message() / call_message() / debt_message(): ready WhatsApp texts in Russian and Kazakh;
   - qr_svg() / qr_png(): a QR code made with the Python standard library only (no new library to install).
 """
 import struct
@@ -135,6 +135,14 @@ CALL_TEXTS = {
 }
 
 
+DEBT_TEXTS = {
+    "ru": "Здравствуйте, {name}! Напоминаем об оплате за доставленный товар: осталось {owed} (заказы {orders}). "
+          "Оплатить можно через Kaspi или наличными. Спасибо!",
+    "kk": "Сәлеметсіз бе, {name}! Жеткізілген тауардың төлемі туралы еске саламыз: {owed} қалды (тапсырыстар {orders}). "
+          "Kaspi арқылы немесе қолма-қол төлеуге болады. Рахмет!",
+}
+
+
 def signed(text, business):
     return f"{text} — {business}" if business else text
 
@@ -146,6 +154,12 @@ def order_message(lang, status, name, order_id, total, delivery, business=""):
 
 def call_message(lang, name, business=""):
     return signed(CALL_TEXTS[lang].format(name=name), business)
+
+
+def debt_message(lang, name, owed, order_ids, business=""):
+    """A polite payment reminder for the Client debts page: how much is left and for which orders."""
+    orders = ", ".join(f"№{oid}" for oid in order_ids)
+    return signed(DEBT_TEXTS[lang].format(name=name, owed=money(owed), orders=orders), business)
 
 
 def kaspi_demo_text(seller, order_id, total):

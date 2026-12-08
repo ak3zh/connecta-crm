@@ -9,6 +9,7 @@ business_id()                      - the business chosen by the logged-in person
 ORDER_LISTENERS                    - functions called after an order is saved or its status changed
                                      (features/mail.py sends the e-mail to the client)
 ean13_ok(), new_barcode()           - EAN-13 barcodes of products
+add_payment(), money_of(), debts() - client debts: payments of an order, what is still owed (PAYMENTS)
 
 Two databases, the same pages:
   - no DATABASE_URL            -> SQLite, the file connecta.db (class demo, tests, no internet needed);
@@ -29,6 +30,8 @@ PG_SQL_FILE = os.path.join(ROOT, "seed", "connecta_crm_pg.sql")
 # loaded after the small sample data. The tests switch it off (tests/conftest.py): they check the small sample data.
 MORE_SQL_FILE = os.path.join(ROOT, "seed", "more_demo_data.sql")
 MORE_DEMO_DATA = True
+# Demo orders delivered on credit ("в долг", some paid in part): made by seed/make_more_demo_data.py too.
+DEBTS_SQL_FILE = os.path.join(ROOT, "seed", "demo_debts.sql")
 ENV_FILE = os.path.join(ROOT, ".env")              # local settings with passwords: NOT in git (.gitignore)
 
 
@@ -88,23 +91,35 @@ def reset_db():
     """Rebuild connecta.db from connecta_crm.sql (all demo changes are lost)."""
     if using_postgres():
         import db_pg
-        db_pg.reset(DATABASE_URL, PG_SQL_FILE, more_demo_file())
-        return
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-    with open(SQL_FILE, encoding="utf-8") as f:
-        script = f.read()
+        db_pg.reset(DATABASE_URL, PG_SQL_FILE, *more_demo_files())
+    else:
+        if os.path.exists(DB_PATH):
+            os.remove(DB_PATH)
+        with open(SQL_FILE, encoding="utf-8") as f:
+            script = f.read()
+        conn = connect()
+        conn.executescript(script)
+        for path in more_demo_files():
+            with open(path, encoding="utf-8") as f:
+                conn.executescript(f.read())
+        conn.close()
     conn = connect()
-    conn.executescript(script)
-    if more_demo_file():
-        with open(MORE_SQL_FILE, encoding="utf-8") as f:
-            conn.executescript(f.read())
-    conn.close()
+    try:
+        fill_payments(conn)                          # the sample orders that are Paid / Delivered are paid in full
+    finally:
+        conn.close()
 
 
 def more_demo_file():
     """seed/more_demo_data.sql if the bigger demo data is on and the file is there, else None."""
     return MORE_SQL_FILE if MORE_DEMO_DATA and os.path.exists(MORE_SQL_FILE) else None
+
+
+def more_demo_files():
+    """The bigger demo data and its orders on credit (both only when the bigger demo data is on)."""
+    if not more_demo_file():
+        return []
+    return [MORE_SQL_FILE] + ([DEBTS_SQL_FILE] if os.path.exists(DEBTS_SQL_FILE) else [])
 
 
 NEWEST = ("password_resets", "archive_cleanup_users", "v_client_sales", "account_tokens", "business_members")
@@ -132,8 +147,8 @@ def ensure_db():
 
 
 def add_new_columns():
-    """New columns are ADDED to a working database (ALTER TABLE), so its data is kept – not rebuilt:
-    CLIENTS.bin – the BIN / IIN with its CHECK rule (kz.py)."""
+    """New columns and tables are ADDED to a working database (ALTER TABLE, CREATE TABLE), so its data is kept –
+    not rebuilt: CLIENTS.bin – the BIN / IIN with its CHECK rule (kz.py); PAYMENTS – client debts."""
     import kz
     conn = connect()
     try:
@@ -144,6 +159,144 @@ def add_new_columns():
                 f"CONSTRAINT clients_bin_check CHECK ({kz.bin_check_sql(using_postgres())})")
     finally:
         conn.close()
+    add_new_tables()
+
+
+def payments_block():
+    """The PAYMENTS part of the schema file (between "-- PAYMENTS begin" and "-- PAYMENTS end"): the same SQL
+    builds a new database and adds the table to a working one."""
+    with open(PG_SQL_FILE if using_postgres() else SQL_FILE, encoding="utf-8") as f:
+        script = f.read()
+    start = script.index("-- PAYMENTS begin")
+    return script[start:script.index("-- PAYMENTS end", start)]
+
+
+def table_exists(conn, name):
+    """True if the table is in the database (SQLite: sqlite_master; PostgreSQL: to_regclass)."""
+    if using_postgres():
+        return conn.raw.execute("SELECT to_regclass($1) IS NOT NULL", (f"public.{name}",)).fetchone()[0]
+    return conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone()[0] > 0
+
+
+def add_new_tables():
+    """PAYMENTS (client debts) for a database made before it existed: the table, its index and triggers in ONE
+    transaction, then every order that was already paid gets one payment of its total."""
+    conn = connect()
+    try:
+        if table_exists(conn, "payments"):
+            return
+        block = payments_block()
+        if using_postgres():
+            import db_pg
+            conn.execute_raw("BEGIN")
+            for statement in db_pg.statements(block):
+                conn.execute_raw(statement)
+            if table_exists(conn, "schema_catalog"):                       # the CREATE texts for the pages
+                for row in db_pg.catalog_rows(block):
+                    conn.raw.execute("INSERT INTO schema_catalog VALUES ($1, $2, $3, $4)", row)
+            conn.execute_raw("COMMIT")
+        else:
+            conn.executescript("BEGIN;\n" + block + "\nCOMMIT;")
+        fill_payments(conn)
+    finally:
+        conn.close()
+
+
+# Orders that were paid before PAYMENTS existed (or in the sample data): the status went to Paid, no payment row
+PAID_WITHOUT_PAYMENT_SQL = """SELECT o.order_id, o.total_amount, h.changed_at, h.changed_by
+FROM orders o JOIN order_status_history h ON h.order_id = o.order_id AND h.new_status = 'Paid'
+WHERE o.status <> 'Cancelled'
+  AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.order_id)
+ORDER BY o.order_id, h.history_id"""
+
+
+def fill_payments(conn):
+    """One payment of the full total (method 'Paid button', on the day of the Paid status) for every order that
+    became Paid but has no payment yet. Orders delivered on credit never had the Paid status: they stay owed.
+    Returns how many payments were added."""
+    rows, seen = [], set()
+    for row in conn.execute(PAID_WITHOUT_PAYMENT_SQL).fetchall():
+        if row["order_id"] not in seen:
+            seen.add(row["order_id"])
+            rows.append(row)
+    if not rows:
+        return 0
+    conn.execute("BEGIN")
+    try:
+        next_payment = conn.execute("SELECT COALESCE(MAX(payment_id), 0) + 1 FROM payments").fetchone()[0]
+        for k, row in enumerate(rows):
+            conn.execute("INSERT INTO payments (payment_id, order_id, amount, paid_at, method, user_id) "
+                         "VALUES (?, ?, ?, ?, 'Paid button', ?)",
+                         (next_payment + k, row["order_id"], row["total_amount"], str(row["changed_at"])[:10],
+                          row["changed_by"]))
+        conn.execute("COMMIT")
+    except sqlite3.IntegrityError:
+        conn.execute("ROLLBACK")
+        raise
+    return len(rows)
+
+
+PAYMENT_METHODS = ("Cash", "Kaspi", "Bank transfer")
+
+
+def money_of(conn, order_id):
+    """(paid, still owed) of one order. A cancelled order owes nothing."""
+    row = conn.execute("SELECT o.total_amount, o.status, COALESCE(SUM(p.amount), 0) AS paid FROM orders o "
+                       "LEFT JOIN payments p ON p.order_id = o.order_id WHERE o.order_id = ? "
+                       "GROUP BY o.order_id, o.total_amount, o.status", (order_id,)).fetchone()
+    if row is None:
+        return 0, 0
+    owed = 0 if row["status"] == "Cancelled" else row["total_amount"] - row["paid"]
+    return row["paid"], owed
+
+
+def add_payment(conn, order_id, amount, method, paid_at, user_id):
+    """Save one payment (ONE transaction). The triggers of PAYMENTS refuse a cancelled order and a payment that is
+    more than the order still owes: sqlite3.IntegrityError goes to the caller after a ROLLBACK."""
+    conn.execute("BEGIN")
+    try:
+        payment_id = conn.execute("SELECT COALESCE(MAX(payment_id), 0) + 1 FROM payments").fetchone()[0]
+        conn.execute("INSERT INTO payments (payment_id, order_id, amount, paid_at, method, user_id) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", (payment_id, order_id, amount, paid_at, method, user_id))
+        conn.execute("COMMIT")
+    except sqlite3.IntegrityError:
+        conn.execute("ROLLBACK")
+        raise
+    return payment_id
+
+
+# Client debts of one business: Delivered orders that are not fully paid ("в долг"), one row per client
+DEBTS_SQL = """SELECT c.client_id, c.full_name, c.company_name, c.phone,
+       COUNT(*) AS orders, SUM(d.owed) AS owed, MIN(d.delivery_date) AS oldest
+FROM (SELECT o.order_id, o.client_id, o.delivery_date,
+             o.total_amount - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.order_id = o.order_id), 0) AS owed
+      FROM orders o WHERE o.status = 'Delivered') d
+JOIN clients c ON c.client_id = d.client_id
+WHERE d.owed > 0 AND c.business_id = ?
+GROUP BY c.client_id, c.full_name, c.company_name, c.phone
+ORDER BY owed DESC"""
+
+# The orders behind one debt (for the reminder text and the client card)
+DEBT_ORDERS_SQL = """SELECT o.order_id, o.delivery_date, o.total_amount,
+       o.total_amount - COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.order_id = o.order_id), 0) AS owed
+FROM orders o
+WHERE o.client_id = ? AND o.status = 'Delivered'
+  AND o.total_amount > COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.order_id = o.order_id), 0)
+ORDER BY o.delivery_date"""
+
+
+def debts(conn, biz, today=None):
+    """Who owes the business how much: [{client_id, full_name, ..., owed, orders, days, order_ids}], biggest first.
+    days = days since the oldest unpaid delivery."""
+    from datetime import date
+    today = today or date.today()
+    result = []
+    for row in conn.execute(DEBTS_SQL, (biz,)).fetchall():
+        item = dict(row)
+        item["order_ids"] = [r["order_id"] for r in conn.execute(DEBT_ORDERS_SQL, (row["client_id"],)).fetchall()]
+        item["days"] = (today - date.fromisoformat(str(row["oldest"])[:10])).days
+        result.append(item)
+    return result
 
 
 def business_id():
@@ -181,11 +334,21 @@ def add_history(conn, order_id, old_status, new_status, changed_by):
 
 
 def change_order_status(conn, order_id, old_status, new_status, changed_by):
-    """ONE transaction: the new status + a history row. "Cancelled" also puts the products back in stock.
+    """ONE transaction: the new status + a history row. "Cancelled" also puts the products back in stock;
+    "Paid" records a payment of what is still owed (PAYMENTS).
     If a database rule fails, everything is undone (ROLLBACK) and the error goes to the caller."""
     conn.execute("BEGIN")
     try:
         conn.execute("UPDATE orders SET status = ? WHERE order_id = ?", (new_status, order_id))
+        if new_status == "Paid":                     # "Paid" = the client paid everything: one payment for the rest
+            row = conn.execute("SELECT o.total_amount - COALESCE((SELECT SUM(amount) FROM payments p "
+                               "WHERE p.order_id = o.order_id), 0) FROM orders o WHERE o.order_id = ?",
+                               (order_id,)).fetchone()
+            if row and row[0] > 0:
+                payment_id = conn.execute("SELECT COALESCE(MAX(payment_id), 0) + 1 FROM payments").fetchone()[0]
+                conn.execute("INSERT INTO payments (payment_id, order_id, amount, paid_at, method, user_id) "
+                             "VALUES (?, ?, ?, ?, 'Paid button', ?)",
+                             (payment_id, order_id, row[0], datetime.now().strftime("%Y-%m-%d"), changed_by))
         if new_status == "Cancelled":
             lines = conn.execute("SELECT product_id, quantity FROM order_items WHERE order_id = ?", (order_id,)).fetchall()
             for line in lines:

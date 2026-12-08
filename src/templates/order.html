@@ -24,7 +24,35 @@
       <dt>{{ tr('Status') }}</dt><dd>{{ tr(order.status) }}</dd>
       <dt>{{ tr('Total') }}</dt><dd class="gold">{{ order.total_amount|money }}</dd>
       <dt>{{ tr('Amount in words') }}</dt><dd>{{ words.ru }}<div class="muted small">{{ words.kk }}</div></dd>
+      {% if order.status != 'Cancelled' %}
+      <dt>{{ tr('Paid so far') }}</dt><dd>{{ paid|money }}</dd>
+      <dt>{{ tr('Still owed') }}</dt><dd>{% if owed > 0 %}<span class="stock-tag {{ 'out' if order.status == 'Delivered' else 'low' }}">{{ owed|money }}</span>{% if order.status == 'Delivered' %} <span class="muted small">{{ tr('delivered on credit') }}</span>{% endif %}{% else %}<span class="muted">0 ₸</span>{% endif %}</dd>
+      {% endif %}
     </dl>
+
+    {# Client debts: payments of this order (PAYMENTS). A payment can be made in parts. #}
+    {% if order.status != 'Cancelled' %}
+    <h3 id="payments">{{ tr('Payments') }}</h3>
+    {% if payments %}
+      <table class="mini-table">
+        <tr><th>{{ tr('Date') }}</th><th>{{ tr('Amount') }}</th><th>{{ tr('Method') }}</th><th>{{ tr('Recorded by') }}</th></tr>
+        {% for p in payments %}
+        <tr><td>{{ p.paid_at }}</td><td>{{ p.amount|money }}</td><td>{{ tr(p.method) }}</td><td>{{ p.recorded_by or '–' }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p class="muted small">{{ tr('No payments yet.') }}</p>
+    {% endif %}
+    {% if can_pay and (can_open is not defined or can_open('add_payment')) %}
+      <form method="post" action="{{ url_for('add_payment', order_id=order.order_id) }}" class="pay-form">
+        <label>{{ tr('Amount, ₸') }} <input name="amount" inputmode="decimal" value="{{ '%.0f' % owed }}" required></label>
+        <label>{{ tr('Method') }} <select name="method">{% for m in methods %}<option value="{{ m }}">{{ tr(m) }}</option>{% endfor %}</select></label>
+        <label>{{ tr('Date') }} <input type="date" name="paid_at" value="{{ today }}"></label>
+        <button class="btn">{{ tr('Record a payment') }}</button>
+      </form>
+      <p class="muted small">{{ tr('A client can pay in parts. The database does not let the payments be more than the order total.') }}</p>
+    {% endif %}
+    {% endif %}
 
     {# A ready WhatsApp message about this order (kz.py): only for staff #}
     {% if can_open is not defined or can_open('change_status') %}
@@ -39,10 +67,11 @@
     {% if next_status %}
       <form method="post" action="{{ url_for('change_status', order_id=order.order_id) }}" class="buttons">
         {% for s in next_status %}
-          <button name="status" value="{{ s }}" class="btn {{ 'btn-danger' if s == 'Cancelled' else '' }}">→ {{ tr(s) }}</button>
+          <button name="status" value="{{ s }}" class="btn {{ 'btn-danger' if s == 'Cancelled' else '' }}{{ ' btn-outline' if order.status == 'New' and s == 'Delivered' else '' }}">→ {{ tr(s) }}{% if order.status == 'New' and s == 'Delivered' %} ({{ tr('on credit') }}){% endif %}</button>
         {% endfor %}
       </form>
-      <p class="muted">{{ tr('New → Paid → Delivered. New or Paid can also be Cancelled.') }}</p>
+      <p class="muted">{{ tr('New → Paid → Delivered. New or Paid can also be Cancelled.') }}
+        {% if order.status == 'New' %}{{ tr('New → Delivered = on credit: the client pays later (Client debts).') }}{% endif %}</p>
     {% else %}
       <p class="muted">{{ tr('{status} is a final status: it cannot be changed.', status=tr(order.status)) }}</p>
     {% endif %}

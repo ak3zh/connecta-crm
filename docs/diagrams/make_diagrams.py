@@ -48,6 +48,7 @@ TABLES = {
                "total_amount"],
     "ORDER_STATUS_HISTORY": ["_history_id (PK)", "order_id (FK)", "changed_by (FK)", "old_status", "new_status",
                              "changed_at"],
+    "PAYMENTS": ["_payment_id (PK)", "order_id (FK)", "user_id (FK)", "amount", "paid_at", "method"],
     "ACCOUNT_TOKENS": ["_token_id (PK)", "kind", "account_id", "purpose", "email", "token_hash", "expires_at",
                        "used_at"],
     "AUDIT_LOG": ["_log_id (PK)", "created_at", "actor_role", "actor_id", "action", "result", "category"],
@@ -56,7 +57,7 @@ TABLES = {
 GRID = [["BUSINESSES", "BUSINESS_MEMBERS", "USERS", "PASSWORD_RESETS"],
         ["PRODUCTS", "CLIENTS", "TASKS", "TASK_DEPENDENCIES"],
         ["ORDER_ITEMS", "ORDERS", "ORDER_STATUS_HISTORY", "ACCOUNT_TOKENS"],
-        ["AUDIT_LOG", "ACCOUNT_ARCHIVE", None, None]]
+        ["AUDIT_LOG", "ACCOUNT_ARCHIVE", "PAYMENTS", None]]
 BW, HEAD, ROW, GAPX, GAPY, MX, MY = 560, 58, 44, 230, 170, 120, 150
 
 
@@ -97,6 +98,7 @@ def er_diagram():
         (side("PRODUCTS", "bottom", .5), side("ORDER_ITEMS", "top", .5), []),
         (side("ORDERS", "right", .5), side("ORDER_STATUS_HISTORY", "left", .3), []),
         (side("USERS", "right", .8), side("ORDER_STATUS_HISTORY", "right", .5), "users-history"),
+        (side("ORDERS", "bottom", .85), side("PAYMENTS", "top", .3), "orders-payments"),
     ]
     body = []
     for parent, child, via in links:
@@ -111,6 +113,8 @@ def er_diagram():
             gx = gap_x(2)
             pts += [(child[0] + 40, child[1]), (gx + 40, child[1]), (gx + 40, parent[1]), ]
             pts = [child, (gx + 40, child[1]), (gx + 40, parent[1])]
+        elif via == "orders-payments":        # down into the gap, then right to PAYMENTS
+            pts += [(child[0], parent[1] + GAPY / 2), (parent[0], parent[1] + GAPY / 2)]
         elif via:
             pass
         pts.append(parent)
@@ -130,14 +134,17 @@ def er_diagram():
                             f'{key}</tspan> {escape(rest)}</text>')
             else:
                 body.append(f'<text x="{x + 18}" y="{ty}" font-size="26" fill="#111">{escape(col)}</text>')
-    body.append(text(W / 2, 70, "Connecta CRM – ER diagram (database version 2.9, 14 tables)", 40, weight="bold"))
+    body.append(text(W / 2, 70, "Connecta CRM – ER diagram (database version 2.9, 15 tables)", 40, weight="bold"))
     x, y, w, h = pos["ACCOUNT_TOKENS"]
     body.append(text(x, y + h + 40, "no FOREIGN KEY: kind + account_id", 24, "start", fill="#555", italic=True))
     body.append(text(x, y + h + 70, "point to USERS or CLIENTS", 24, "start", fill="#555", italic=True))
     x, y, w, h = pos["AUDIT_LOG"]
     body.append(text(x, y + h + 40, "no FOREIGN KEY on purpose: the history", 24, "start", fill="#555", italic=True))
     body.append(text(x, y + h + 70, "stays after a client or user is deleted", 24, "start", fill="#555", italic=True))
-    lx, ly = MX + 2 * (BW + GAPX), pos["AUDIT_LOG"][1] + 40
+    x, y, w, h = pos["PAYMENTS"]
+    body.append(text(x, y + h + 40, "user_id → USERS (who recorded it);", 24, "start", fill="#555", italic=True))
+    body.append(text(x, y + h + 70, "owed = total_amount − SUM(amount)", 24, "start", fill="#555", italic=True))
+    lx, ly = MX + 3 * (BW + GAPX), pos["AUDIT_LOG"][1] + 40
     body.append(text(lx, ly, "How to read the lines:", 26, "start", weight="bold"))
     body.append(f'<path d="M{lx + 20},{ly + 50} L{lx + 220},{ly + 50}" stroke="#333" stroke-width="3" '
                 f'marker-start="url(#one)" marker-end="url(#many)"/>')
@@ -223,14 +230,14 @@ def architecture():
                      "wsgi.py – entry point for the server"]))
     body.append(box(960, 840, 400, 250, "db.py", ["connection, SQL with ?", "parameters, transactions",
                                                    "chooses SQLite or", "PostgreSQL (.env)"]))
-    body.append(box(1440, 840, 400, 250, "SQLite", ["connecta.db (one file,", "made from seed/), 14 tables,",
-                                                    "18 triggers, 3 views, 15 indexes"], "#e9f7ef"))
+    body.append(box(1440, 840, 400, 250, "SQLite", ["connecta.db (one file,", "made from seed/), 15 tables,",
+                                                    "20 triggers, 3 views, 16 indexes"], "#e9f7ef"))
     body.append(box(2000, 840, 330, 250, "PostgreSQL", ["optional (cloud", "or local server)", "via db_pg.py"], "#e9f7ef"))
     body.append(box(2000, 300, 330, 260, "Gmail SMTP", ["real e-mails:", "confirm, reset,", "order news", "(features/mail.py)"],
                     "#fdecea"))
     body.append(box(100, 840, 600, 250, "GitHub", ["code of all 6 students", "each from his own account",
                                                    "uploaded to the server"], "#f3e8fd"))
-    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["255 automatic tests (fake mail server,", "a fresh test database for every test)"],
+    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["269 automatic tests (fake mail server,", "a fresh test database for every test)"],
                     "#eef2f7"))
     body.append(arrow(700, 300, 960, 300, "HTTPS request", both=False, lx=720, ly=285))
     body.append(arrow(960, 420, 700, 420, "HTML page", lx=740, ly=455))

@@ -4,6 +4,7 @@ without building it again: changed passwords and everything made on the site sta
     python seed/add_more_demo_data.py                  (run from the project folder; SQLite or DATABASE_URL from .env)
     python seed/add_more_demo_data.py --demo-passwords (a local copy: new employees keep the password demo1234)
     python seed/add_more_demo_data.py --bins           (data added before CLIENTS.bin existed: fill in the demo BINs)
+    python seed/add_more_demo_data.py --debts          (client debts: add the demo orders on credit, seed/demo_debts.sql)
 
 - It stops and changes nothing if any id of the new data is already used (e.g. it was added before).
 - SQLite: a copy of connecta.db is saved first (connecta.db.before_more_demo_data).
@@ -114,7 +115,48 @@ def add_bins():
         conn.close()
 
 
+# ids of seed/demo_debts.sql (orders on credit)
+DEBT_IDS = {
+    "orders": ("order_id", 7001, 7099),
+    "order_items": ("order_item_id", 3001, 3999),
+    "order_status_history": ("history_id", 3001, 3999),
+    "payments": ("payment_id", 9001, 9999),
+}
+
+
+def add_debts():
+    """Add the demo orders delivered on credit (seed/demo_debts.sql) to a database in use, in ONE transaction.
+    PAYMENTS is created first if needed (the old paid orders get their payment). Returns the number of orders."""
+    db.add_new_columns()
+    with open(db.DEBTS_SQL_FILE, encoding="utf-8") as f:
+        script = f.read()
+    conn = db.connect()
+    try:
+        taken = [f"{table} {row[0]}" for table, (column, first, last) in DEBT_IDS.items()
+                 for row in conn.execute(f"SELECT {column} FROM {table} WHERE {column} BETWEEN ? AND ? LIMIT 3",
+                                         (first, last)).fetchall()]
+        if taken:
+            raise SystemExit("Nothing added: these ids are already used – " + ", ".join(taken[:6]) +
+                             ". The demo orders on credit are probably there already.")
+        run = getattr(conn, "execute_raw", conn.execute)
+        conn.execute("BEGIN")
+        for sql in statements(script):
+            run(sql)
+        conn.commit()
+        return len(re.findall(r"^ \(70\d\d, ", script.split("INSERT INTO order_items")[0], flags=re.M))
+    except SystemExit:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
+    if "--debts" in sys.argv:
+        print(f"ok: {add_debts()} demo orders on credit added (Client debts page)")
+        sys.exit()
     if "--bins" in sys.argv:
         print(f"ok: BIN filled in for {add_bins()} demo companies")
         sys.exit()

@@ -618,3 +618,12 @@ tr.picked td { background: var(--green-bg); }
 .tag-mail.smtp { color: var(--green-tx); background: var(--green-bg); border-color: var(--green-bd); }
 .tag-mail.outbox { color: var(--amber-tx); background: var(--amber-bg); border-color: var(--amber-bd); }
 .tag-mail.error { color: var(--red-tx); background: var(--red-bg); border-color: var(--red-bd); }
+
+/* Client debts: payments of an order and the payment form (order.html) */
+.mini-table { margin: 4px 0 10px; font-size: 0.95em; }
+.mini-table th, .mini-table td { padding: 6px 10px; }
+.pay-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 6px 0; }
+.pay-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9em; color: var(--muted); }
+.pay-form input, .pay-form select { margin: 0; min-width: 120px; }
+.pay-form input[name="amount"] { max-width: 150px; }
+.counter .num.num-money { white-space: nowrap; font-size: clamp(1.6rem, 3.2vw, 2.4rem); }

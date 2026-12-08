@@ -365,6 +365,35 @@ CREATE INDEX idx_clients_business      ON clients(business_id);
 CREATE INDEX idx_products_business     ON products(business_id);
 CREATE INDEX idx_members_user          ON business_members(user_id);
 
+-- PAYMENTS begin (client debts): added to a working database by db.add_new_tables(), so keep this block whole.
+-- The same table and rules as in connecta_crm.sql.
+CREATE TABLE payments (
+    payment_id  INTEGER PRIMARY KEY DEFAULT next_id('payments', 'payment_id'),
+    order_id    INTEGER       NOT NULL,
+    amount      DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+    paid_at     DATE          NOT NULL,
+    method      VARCHAR(20)   NOT NULL CHECK (method IN ('Cash', 'Kaspi', 'Bank transfer', 'Paid button')),
+    user_id     INTEGER,
+    FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE RESTRICT,
+    FOREIGN KEY (user_id)  REFERENCES users(user_id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_payments_order ON payments(order_id);
+
+CREATE FUNCTION payment_rules() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF (SELECT status FROM orders WHERE order_id = NEW.order_id) = 'Cancelled' THEN
+        RAISE EXCEPTION 'payment rule: the order is cancelled';
+    END IF;
+    IF NEW.amount + (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = NEW.order_id)
+       > (SELECT total_amount FROM orders WHERE order_id = NEW.order_id) THEN
+        RAISE EXCEPTION 'payment rule: more than the order still owes';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER payment_not_more_than_owed BEFORE INSERT ON payments
+    FOR EACH ROW EXECUTE FUNCTION payment_rules();
+-- PAYMENTS end
+
 -- ---------- views for the sales report ----------
 CREATE VIEW v_sales_by_manager_month AS
 SELECT c.business_id, u.user_id, u.full_name AS manager, to_char(o.order_date, 'YYYY-MM') AS month,

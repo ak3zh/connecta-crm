@@ -69,7 +69,7 @@ def test_top_products_and_vip_client(client):
 
 @sqlite_only
 def test_indexes_and_query_plans(client):
-    assert count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'") == 15     # 12 + 3 for the businesses (2.9)
+    assert count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%'") == 16     # 12 + 3 for the businesses (2.9) + payments
     conn = db.connect()
     with_index = " ".join(r["detail"] for r in conn.execute(
         "EXPLAIN QUERY PLAN SELECT * FROM orders WHERE client_id = 101"))

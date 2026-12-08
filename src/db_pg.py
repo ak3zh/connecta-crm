@@ -329,9 +329,9 @@ def catalog_rows(script):
     return rows
 
 
-def reset(url, sql_file, more_file=None):
+def reset(url, sql_file, *more_files):
     """Delete everything in the PostgreSQL database and build it again from connecta_crm_pg.sql
-    (and the bigger demo data more_demo_data.sql, if given – plain INSERTs, the same file as for SQLite)."""
+    (and the bigger demo data more_demo_data.sql, demo_debts.sql, if given – plain INSERTs, the same files as for SQLite)."""
     with open(sql_file, encoding="utf-8") as f:
         script = f.read()
     conn = Connection(url)
@@ -341,10 +341,11 @@ def reset(url, sql_file, more_file=None):
         conn.execute_raw("BEGIN")
         for statement in statements(script):
             conn.execute_raw(statement)
-        if more_file:
-            with open(more_file, encoding="utf-8") as f:
-                for statement in statements(f.read()):
-                    conn.execute_raw(statement)
+        for more_file in more_files:
+            if more_file:
+                with open(more_file, encoding="utf-8") as f:
+                    for statement in statements(f.read()):
+                        conn.execute_raw(statement)
         conn.execute_raw("CREATE TABLE schema_catalog (type TEXT, name TEXT, tbl_name TEXT, sql TEXT)")
         for row in catalog_rows(script):
             conn.raw.execute("INSERT INTO schema_catalog VALUES ($1, $2, $3, $4)", row)
@@ -355,11 +356,15 @@ def reset(url, sql_file, more_file=None):
 
 
 def is_current(url, names):
-    """True if the database already has the newest tables / views (else it must be built again)."""
+    """True if the database already has the newest tables / views / triggers (else it must be built again).
+    A trigger is not in pg_class, so pg_trigger is asked too (without it the database was rebuilt on every start)."""
     conn = Connection(url)
     try:
-        found = conn.raw.execute("SELECT COUNT(*) FROM pg_class WHERE relname = ANY($1) "
-                                 "AND relnamespace = 'public'::regnamespace", (list(names),)).fetchone()[0]
+        found = conn.raw.execute("SELECT COUNT(DISTINCT name) FROM ("
+                                 "SELECT relname AS name FROM pg_class WHERE relnamespace = 'public'::regnamespace "
+                                 "UNION ALL SELECT t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                                 "WHERE NOT t.tgisinternal AND c.relnamespace = 'public'::regnamespace) objects "
+                                 "WHERE name = ANY($1)", (list(names),)).fetchone()[0]
         return found == len(names)
     finally:
         conn.close()

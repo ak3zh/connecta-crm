@@ -29,6 +29,7 @@
       <dt>Client since</dt><dd>{{ client.created_at }}</dd>
       <dt>Online account</dt><dd>{{ 'yes' if client.password_hash else 'no' }}</dd>
       <dt>Bought</dt><dd class="gold">{{ spent|money }}</dd>
+      <dt>Owes</dt><dd>{% if owed > 0 %}<span class="stock-tag out">{{ owed|money }}</span>{% if can_open is not defined or can_open('debts') %} <a class="small" href="{{ url_for('debts') }}">Client debts →</a>{% endif %}{% else %}<span class="muted">0 ₸</span>{% endif %}</dd>
     </dl>
   </section>
 

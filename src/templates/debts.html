@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_ui.html" import avatar, icon, wa_texts %}
+{% block title %}{{ tr('Client debts') }}{% endblock %}
+{% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
+{% block content %}
+<h1>{{ icon('wallet', 26) }} {{ tr('Client debts') }}</h1>
+<p class="muted">{{ tr('Goods were delivered, but the client has not paid everything yet ("в долг"). The biggest debts come first. One click opens WhatsApp with a polite reminder.') }}</p>
+
+<div class="counters">
+  <div class="counter"><div class="num gold num-money">{{ total|money }}</div><div class="label">{{ tr('Owed to us in total') }}</div></div>
+  <div class="counter"><div class="num" data-count="{{ debts|length }}">{{ debts|length }}</div><div class="label">{{ tr('Clients with a debt') }}</div></div>
+  {% set n_orders = debts|sum(attribute='orders') %}
+  <div class="counter"><div class="num" data-count="{{ n_orders }}">{{ n_orders }}</div><div class="label">{{ tr('Orders not fully paid') }}</div></div>
+</div>
+
+<section class="card">
+  {% if debts %}
+  <div class="scroll">
+  <table>
+    <tr><th>{{ tr('Client') }}</th><th>{{ tr('Owes') }}</th><th>{{ tr('Orders') }}</th><th>{{ tr('Oldest delivery') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Reminder') }}</th></tr>
+    {% for d in debts %}
+      <tr>
+        <td class="nowrap">{{ avatar(d.full_name) }}
+          {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}<a href="{{ client_card_url(d.client_id) }}">{{ d.full_name }}</a>{% else %}{{ d.full_name }}{% endif %}
+          {% if d.company_name %}<div class="muted small">{{ d.company_name }}</div>{% endif %}</td>
+        <td class="nowrap"><strong>{{ d.owed|money }}</strong></td>
+        <td>{% for oid in d.order_ids %}<a href="{{ url_for('order_page', order_id=oid) }}#payments">№{{ oid }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td><span class="stock-tag {{ 'out' if d.days > 14 else 'low' }}">{{ tr('{n} days ago', n=d.days) }}</span> <span class="muted small">{{ d.oldest }}</span></td>
+        <td class="nowrap">{{ d.phone|phone }}</td>
+        <td>{{ wa_texts(d.wa) }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="muted small">{{ tr('Red: the oldest unpaid delivery was more than 14 days ago. Open an order to record a payment (cash, Kaspi, bank transfer), also in parts.') }}</p>
+  {% else %}
+    <div class="empty"><div class="empty-icon">✅</div><strong>{{ tr('Nobody owes us') }}</strong>
+      <p class="muted">{{ tr('Every delivered order is paid in full.') }}</p></div>
+  {% endif %}
+</section>
+{% endblock %}

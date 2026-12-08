@@ -88,6 +88,11 @@ RULES = [
     ("task order", "Task order rule (TRIGGER): the tasks must be done one after another."),
     ("product belongs to another business", "Business rule (TRIGGER): this product is sold by another business."),
     ("does not work in the business", "Business rule (TRIGGER): this manager does not work in the business of the client."),
+    ("payment rule: the order is cancelled", "Payment rule (TRIGGER): a cancelled order takes no payments."),
+    ("payment rule: more than the order still owes",
+     "Payment rule (TRIGGER): a payment cannot be more than the order still owes."),
+    ("amount > 0", "CHECK rule: a payment must be more than 0."),
+    ("method IN", "CHECK rule: payment method can only be Cash, Kaspi or Bank transfer."),
     ("FOREIGN KEY", "FOREIGN KEY rule: the linked row does not exist (no orphan records)."),
     ("UNIQUE", "PRIMARY KEY / UNIQUE rule: this value already exists."),
 ]
@@ -280,6 +285,8 @@ def order_page(order_id):
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
     history = conn.execute(HISTORY_SQL, (order_id,)).fetchall()
     seller = business_name(conn, db.business_id())
+    payments = conn.execute(PAYMENTS_SQL, (order_id,)).fetchall()
+    paid, owed = db.money_of(conn, order_id)
     conn.close()
     # Made for Kazakhstan (kz.py): WhatsApp texts in Russian and Kazakh, the sum in words, a demo Kaspi QR
     messages = {lang: kz.wa_link(order["phone"], kz.order_message(lang, order["status"], order["client"], order_id,
@@ -287,9 +294,19 @@ def order_page(order_id):
                 for lang in ("ru", "kk")}
     words = {lang: kz.amount_in_words(order["total_amount"], lang) for lang in ("ru", "kk")}
     qr = Markup(kz.qr_svg(kz.kaspi_demo_text(seller, order_id, order["total_amount"]), module=3))
+    # A payment can be added while the order is New (prepayment) or Delivered (a debt); Paid = paid in full
+    can_pay = order["status"] in ("New", "Delivered") and owed > 0
     return render_template("order.html", order=order, lines=lines, history=history,
-                           next_status=NEXT_STATUS[order["status"]], messages=messages, words=words, qr=qr)
+                           next_status=NEXT_STATUS[order["status"]], messages=messages, words=words, qr=qr,
+                           payments=payments, paid=paid, owed=owed, can_pay=can_pay, methods=db.PAYMENT_METHODS,
+                           today=date.today().isoformat())
 
+
+# Payments of one order (client debts); LEFT JOIN: user_id NULL = demo mode
+PAYMENTS_SQL = """SELECT p.payment_id, p.amount, p.paid_at, p.method, u.full_name AS recorded_by
+FROM payments p LEFT JOIN users u ON p.user_id = u.user_id
+WHERE p.order_id = ?
+ORDER BY p.paid_at, p.payment_id;"""
 
 # LEFT JOIN: a row with changed_by = NULL (demo mode) is still shown
 HISTORY_SQL = """SELECT h.changed_at, h.old_status, h.new_status, u.full_name AS changed_by
@@ -299,8 +316,9 @@ ORDER BY h.history_id;"""
 
 
 # Order life: New -> Paid -> Delivered. New or Paid can also be Cancelled.
+# New -> Delivered = delivered ON CREDIT ("в долг"): the client pays later, in parts (PAYMENTS, Client debts page).
 # Delivered and Cancelled are final: no buttons.
-NEXT_STATUS = {"New": ["Paid", "Cancelled"], "Paid": ["Delivered", "Cancelled"],
+NEXT_STATUS = {"New": ["Paid", "Delivered", "Cancelled"], "Paid": ["Delivered", "Cancelled"],
                "Delivered": [], "Cancelled": []}
 
 
@@ -322,13 +340,73 @@ def change_status(order_id):
             # New status + history row (+ products back in stock for Cancelled) in one transaction.
             # An unknown status (for example 'Lost') is rejected by the CHECK rule in the database.
             db.change_order_status(conn, order_id, row["status"], new_status, who_is_working())
+            extra = {"Cancelled": "; products returned to stock", "Paid": "; the rest is recorded as paid"}
+            on_credit = row["status"] == "New" and new_status == "Delivered"
             flash(f"Order {order_id}: status changed from {row['status']} to {new_status} "
-                  f"(UPDATE orders + 1 row in ORDER_STATUS_HISTORY"
-                  f"{'; products returned to stock' if new_status == 'Cancelled' else ''}).", "ok")
+                  f"(UPDATE orders + 1 row in ORDER_STATUS_HISTORY{extra.get(new_status, '')})."
+                  + (" Delivered on credit: the client owes the whole sum (Client debts)." if on_credit else ""), "ok")
         except sqlite3.IntegrityError as error:
             flash(f"{explain(error)} Nothing was changed (ROLLBACK).", "error")
     conn.close()
     return redirect(url_for("order_page", order_id=order_id))
+
+
+def parse_amount(text):
+    """'15 000' or '15000.50' -> 15000.5; anything else -> None."""
+    try:
+        value = float((text or "").replace(" ", "").replace("\u00a0", "").replace(",", "."))
+    except ValueError:
+        return None
+    return round(value, 2)
+
+
+@app.route("/orders/<int:order_id>/payments", methods=["POST"])
+def add_payment(order_id):
+    """Client debts: record a payment (cash, Kaspi, bank transfer). The database triggers check the rules."""
+    conn = db.connect()
+    row = conn.execute("SELECT o.status FROM orders o JOIN clients c ON c.client_id = o.client_id "
+                       "WHERE o.order_id = ? AND c.business_id = ?", (order_id, db.business_id())).fetchone()
+    if row is None:
+        conn.close()
+        abort(404)
+    amount = parse_amount(request.form.get("amount"))
+    method = request.form.get("method", "")
+    paid_at = request.form.get("paid_at") or date.today().isoformat()
+    try:
+        date.fromisoformat(paid_at)
+    except ValueError:
+        paid_at = None
+    if amount is None or paid_at is None:
+        flash("Write the amount as a number (for example 15000) and a date. Nothing was saved.", "error")
+    elif row["status"] == "Paid":
+        flash("This order is already paid in full.", "error")
+    elif method not in db.PAYMENT_METHODS:
+        flash("CHECK rule: payment method can only be Cash, Kaspi or Bank transfer. Nothing was saved.", "error")
+    else:
+        try:
+            db.add_payment(conn, order_id, amount, method, paid_at, who_is_working())
+            paid, owed = db.money_of(conn, order_id)
+            flash(f"Order {order_id}: payment {kz.money(amount)} ({method}) saved. "
+                  + (f"Still owed: {kz.money(owed)}." if owed > 0 else "The order is paid in full."), "ok")
+        except sqlite3.IntegrityError as error:
+            flash(f"{explain(error)} Nothing was saved (ROLLBACK).", "error")
+    conn.close()
+    return redirect(url_for("order_page", order_id=order_id) + "#payments")
+
+
+@app.route("/debts")
+def debts():
+    """Client debts: who got the goods but has not paid everything yet, with a WhatsApp reminder in RU / KZ."""
+    conn = db.connect()
+    biz = db.business_id()
+    rows = db.debts(conn, biz)
+    seller = business_name(conn, biz)
+    conn.close()
+    for r in rows:
+        r["wa"] = {lang: kz.wa_link(r["phone"], kz.debt_message(lang, r["full_name"], r["owed"], r["order_ids"], seller))
+                   for lang in ("ru", "kk")}
+    total = sum(r["owed"] for r in rows)
+    return render_template("debts.html", debts=rows, total=total)
 
 
 # ---------- 5. Database ----------
@@ -356,6 +434,10 @@ PLAN = [
      "delivery_date ≥ order_date; status only New / Paid / Delivered / Cancelled; total_amount DECIMAL(10,2) > 0"),
     ("order_items", "Bridge table: products inside each order (M:N)", "quantity, unit_price",
      "quantity INTEGER > 0; unit_price DECIMAL(10,2) > 0; valid FK required"),
+    ("payments", "Money received for an order, also in parts (client debts)", "amount, paid_at, method",
+     "amount DECIMAL(10,2) > 0; method only Cash / Kaspi / Bank transfer / Paid button; user_id NULL = demo mode; "
+     "TRIGGERS: no payment for a cancelled order; all payments of an order ≤ its total_amount; "
+     "owed = total_amount − SUM(amount), a Delivered order with owed > 0 = a debt"),
     ("order_status_history", "Every status change of an order: from what, to what, when, who",
      "old_status, new_status, changed_at, changed_by",
      "old_status NULL = order created; both statuses only New / Paid / Delivered / Cancelled; "
@@ -391,6 +473,7 @@ RELATIONSHIPS = [
     ("ORDERS", "M : N", "PRODUCTS", "via the bridge table ORDER_ITEMS (order_id + product_id)"),
     ("CLIENTS", "1 : M", "TASKS", "one client can have many tasks (tasks.client_id)"),
     ("USERS", "1 : M", "TASKS", "one manager can have many tasks (tasks.user_id)"),
+    ("ORDERS", "1 : M", "PAYMENTS", "one order can be paid in several parts (payments.order_id)"),
     ("ORDERS", "1 : M", "ORDER_STATUS_HISTORY", "one order has many status changes (order_status_history.order_id)"),
     ("USERS", "1 : M", "ORDER_STATUS_HISTORY", "one user can change many statuses (order_status_history.changed_by)"),
     ("TASKS", "M : N", "TASKS", "via TASK_DEPENDENCIES: a task can wait for several tasks and be waited for by several"),
@@ -465,6 +548,10 @@ RULE_TESTS = [
     {"key": "bin", "title": "Wrong BIN of a company", "rule": "CHECK (BIN / IIN check digit)",
      "idea": "Aru Flowers LLP has BIN 180340012346. The same number with the last digit 7 is not a real BIN.",
      "sql": ["UPDATE clients SET bin = '180340012347' WHERE client_id = 101;"]},
+    {"key": "pay", "title": "Payment bigger than the debt", "rule": "TRIGGER (payments ≤ total_amount)",
+     "idea": "Order 5001 (28 000 ₸) is already paid in full. One more payment of 1 000 ₸ would be too much.",
+     "sql": ["INSERT INTO payments (payment_id, order_id, amount, paid_at, method) "
+             "VALUES ({payment_id}, 5001, 1000, '2026-12-01', 'Cash');"]},
     {"key": "stock", "ready": False, "title": "Transaction with not enough stock", "rule": "CHECK (stock_quantity >= 0) + ROLLBACK",
      "idea": "Order 10 × Gift box, but stock is only 8 (sample data). Step 3 fails, so steps 1–2 are undone too.",
      "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-30', 'New', 30000);",
@@ -480,7 +567,8 @@ def gift_box_stock(conn):
 def free_ids(conn):
     """Next free id in each table, used in the test SQL instead of {order_id} etc."""
     return {"order_id": next_id(conn, "orders", "order_id"), "item_id": next_id(conn, "order_items", "order_item_id"),
-            "product_id": next_id(conn, "products", "product_id"), "client_id": next_id(conn, "clients", "client_id")}
+            "product_id": next_id(conn, "products", "product_id"), "client_id": next_id(conn, "clients", "client_id"),
+            "payment_id": next_id(conn, "payments", "payment_id")}
 
 
 def run_rule_test(test):

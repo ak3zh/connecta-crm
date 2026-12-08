@@ -104,15 +104,16 @@ def test_rule_tests_page_shows_real_ids(client):
 
 def test_built_rule_tests_are_rejected(client):
     built = [test for test in crm.RULE_TESTS if test.get("ready", True)]
-    assert [test["key"] for test in built] == ["pk", "fk", "dates", "bin"]   # 3 tests are not built yet
+    assert [test["key"] for test in built] == ["pk", "fk", "dates", "bin", "pay"]   # 3 tests are not built yet
     for test in built:
         result = crm.run_rule_test(test)
         assert result["rejected"], test["key"]
         assert result["error"].startswith("sqlite3.IntegrityError")
     assert count("SELECT COUNT(*) FROM orders") == 4                     # ROLLBACK: nothing changed
     assert count("SELECT COUNT(*) FROM clients WHERE bin = '180340012346'") == 1
+    assert count("SELECT COUNT(*) FROM payments WHERE order_id = 5001") == 1
     page = client.post("/tests", data={"test": "all"}).get_data(as_text=True)
-    assert page.count("Rejected ✓") == 4 and "4 of 4 rejected" in page and "3 tests not built yet" in page
+    assert page.count("Rejected ✓") == 5 and "5 of 5 rejected" in page and "3 tests not built yet" in page
     # a test that is not built yet does not run
     page = client.post("/tests", data={"test": "stock"}).get_data(as_text=True)
     assert "Rejected ✓" not in page
@@ -135,7 +136,7 @@ def status(order_id):
 
 def test_order_status_buttons(client):
     page = client.get("/orders/5003").get_data(as_text=True)           # 5003 is New in the sample data
-    assert 'value="Paid"' in page and 'value="Cancelled"' in page and 'value="Delivered"' not in page
+    assert 'value="Paid"' in page and 'value="Cancelled"' in page and 'value="Delivered"' in page   # Delivered = on credit
 
     page = client.post("/orders/5003/status", data={"status": "Paid"}, follow_redirects=True).get_data(as_text=True)
     assert status(5003) == "Paid" and "status changed from New to Paid" in page
@@ -146,9 +147,9 @@ def test_order_status_buttons(client):
 
 
 def test_wrong_status_change_is_refused(client):
-    # wrong step: a New order cannot jump straight to Delivered
-    page = client.post("/orders/5003/status", data={"status": "Delivered"}, follow_redirects=True).get_data(as_text=True)
-    assert "Not allowed" in page and status(5003) == "New"
+    # wrong step: a Paid order cannot go back to New (New -> Delivered is allowed: delivered on credit)
+    page = client.post("/orders/5002/status", data={"status": "New"}, follow_redirects=True).get_data(as_text=True)
+    assert "Not allowed" in page and status(5002) == "Paid"
     # unknown status: the CHECK rule in the database rejects it
     page = client.post("/orders/5003/status", data={"status": "Lost"}, follow_redirects=True).get_data(as_text=True)
     assert "status can only be one of the allowed values" in page and status(5003) == "New"

@@ -40,7 +40,7 @@ except ImportError:
 HERE = db.ROOT                                      # the project folder (backups/ is next to src/)
 KEEP = 30
 # The order of the tables: a row comes after the rows it points to (FOREIGN KEY)
-TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
+TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "payments", "order_status_history", "tasks",
           "task_dependencies", "password_resets", "account_tokens", "account_archive", "audit_log"]
 NAME = re.compile(r"^connecta_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d(_\d+)?\.sql$")   # only our own files can be opened
 
@@ -157,7 +157,18 @@ def old_backup_rows(rows):
 
 
 def restore(text):
-    """Build the database again and put the rows of the backup back. Returns the number of rows."""
+    """Build the database again and put the rows of the backup back. Returns the number of rows.
+    A backup made before PAYMENTS existed: its paid orders get one payment of their total (db.fill_payments)."""
+    n = restore_rows(text)
+    conn = db.connect()
+    try:
+        db.fill_payments(conn)
+    finally:
+        conn.close()
+    return n
+
+
+def restore_rows(text):
     rows = old_backup_rows(inserts(text))
     if db.using_postgres():
         import db_pg

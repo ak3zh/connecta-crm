@@ -31,7 +31,7 @@ def test_bigger_data_is_loaded(big):
     assert count("SELECT COUNT(*) FROM businesses") == 3
     assert count("SELECT COUNT(*) FROM clients") == 54
     assert count("SELECT COUNT(*) FROM products") == 64
-    assert count("SELECT COUNT(*) FROM orders") == 154
+    assert count("SELECT COUNT(*) FROM orders") == 162          # 154 + 8 orders on credit (seed/demo_debts.sql)
     assert count("SELECT COUNT(*) FROM order_items") >= 300
 
 

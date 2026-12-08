@@ -29,7 +29,9 @@ def test_backup_has_every_row(admin):
         count("SELECT COUNT(*) FROM orders") + count("SELECT COUNT(*) FROM order_items") + \
         count("SELECT COUNT(*) FROM users") + count("SELECT COUNT(*) FROM clients") + \
         count("SELECT COUNT(*) FROM products") + count("SELECT COUNT(*) FROM order_status_history") + \
-        count("SELECT COUNT(*) FROM tasks") + count("SELECT COUNT(*) FROM audit_log")
+        count("SELECT COUNT(*) FROM tasks") + count("SELECT COUNT(*) FROM audit_log") + \
+        count("SELECT COUNT(*) FROM payments")
+    assert "INSERT INTO payments (payment_id, order_id" in text
     assert "INSERT INTO orders (order_id, client_id" in text and "'Aru Flowers'" in text
 
 

@@ -74,11 +74,12 @@ def client_card(client_id):
     managers = conn.execute("SELECT u.user_id, u.full_name FROM users u JOIN business_members m ON m.user_id = u.user_id "
                             "WHERE m.business_id = ? AND m.role IN ('Manager', 'Admin') ORDER BY m.role DESC, u.full_name",
                             (db.business_id(),)).fetchall()
+    owed = sum(r["owed"] for r in conn.execute(db.DEBT_ORDERS_SQL, (client_id,)).fetchall())   # client debts
     conn.close()
     spent = sum(o["total_amount"] for o in orders if o["status"] != "Cancelled")
     login = session.get("login") or {}
     return render_template("client_card.html", client=client, orders=orders, tasks=tasks, managers=managers,
-                           spent=spent, me=login.get("id") if login.get("kind") == "user" else None,
+                           spent=spent, owed=owed, me=login.get("id") if login.get("kind") == "user" else None,
                            can_task="tasks.new_task" in current_app.view_functions)
 
 
