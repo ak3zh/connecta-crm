@@ -25,6 +25,7 @@ CHECK_TEXT = {
     "clients_phone_check": "phone GLOB '+7[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
     "users_phone_check": "phone GLOB '+7[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'",
     "products_barcode_check": "length(barcode) = 13 AND barcode NOT GLOB '*[^0-9]*'",
+    "clients_bin_check": "clients_bin_check",           # the same words as SQLite: the name of the rule (kz.py)
 }
 _checks = {}                                   # constraint name -> its rule, read once from the catalog
 

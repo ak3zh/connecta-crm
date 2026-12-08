@@ -199,6 +199,29 @@ WORDS = {
         "Случайная соль делает хэш разным, даже если у двух людей одинаковый пароль.",
         "Хэш бір бағытты: <code>scrypt:32768:8:1$salt$…</code> ішінен құпиясөзді қайта алу мүмкін емес. "
         "Кездейсоқ тұз (salt) екі адамның құпиясөзі бірдей болса да, хэшті әртүрлі етеді."),
+    # Home: who to call today, WhatsApp texts (kz.py)
+    "Who to call today": ("Кому позвонить сегодня", "Бүгін кімге қоңырау шалу керек"),
+    "These clients order regularly, but the next order is late. One click opens WhatsApp with a ready message.": (
+        "Эти клиенты заказывают регулярно, но следующий заказ запаздывает. Один клик открывает WhatsApp с готовым сообщением.",
+        "Бұл клиенттер тұрақты тапсырыс береді, бірақ келесі тапсырыс кешігіп жатыр. Бір басу WhatsApp-ты дайын хабарламамен ашады."),
+    "Usually orders": ("Обычно заказывает", "Әдетте тапсырыс береді"),
+    "Last order": ("Последний заказ", "Соңғы тапсырыс"),
+    "Message": ("Сообщение", "Хабарлама"),
+    "every {n} days": ("раз в {n} дн.", "{n} күнде бір рет"),
+    "orders: {n}": ("заказов: {n}", "тапсырыс: {n}"),
+    "{n} days ago": ("{n} дн. назад", "{n} күн бұрын"),
+    "No one is late": ("Никто не опаздывает", "Ешкім кешікпейді"),
+    "Every regular client ordered on time.": ("Все постоянные клиенты заказали вовремя.", "Барлық тұрақты клиенттер уақытында тапсырыс берді."),
+    "WhatsApp message in this language": ("Сообщение в WhatsApp на этом языке", "Осы тілдегі WhatsApp хабарламасы"),
+    "Message the client": ("Написать клиенту", "Клиентке жазу"),
+    "A ready WhatsApp message about this order, in Russian or Kazakh.": (
+        "Готовое сообщение в WhatsApp об этом заказе, на русском или казахском.",
+        "Осы тапсырыс туралы дайын WhatsApp хабарламасы, орыс немесе қазақ тілінде."),
+    "Amount in words": ("Сумма прописью", "Сома жазбаша"),
+    "Pay with Kaspi QR (demo)": ("Оплата через Kaspi QR (демо)", "Kaspi QR арқылы төлеу (демо)"),
+    "Demo: a real Kaspi QR is given to the shop by Kaspi Pay after it connects. This code only shows the invoice and the sum.": (
+        "Демо: настоящий Kaspi QR магазин получает в Kaspi Pay после подключения. Этот код только показывает счёт и сумму.",
+        "Демо: нақты Kaspi QR-ды дүкен Kaspi Pay-ге қосылғаннан кейін алады. Бұл код тек шот пен соманы көрсетеді."),
 }
 
 

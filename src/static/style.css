@@ -304,6 +304,15 @@ main > :nth-child(n+5) { animation-delay: 240ms; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td .avatar, td .wa { margin: -4px 0; }
+/* Two WhatsApp buttons with a ready text (RU / KZ): kz.py + the wa_texts macro in _ui.html */
+.wa-texts { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.wa-text { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+  font-size: 0.85em; font-weight: 600; color: #fff; background: #25d366; text-decoration: none; transition: transform 120ms ease-out; }
+.wa-text:hover { transform: translateY(-1px); color: #fff; }
+/* Demo Kaspi QR on the order page (kz.qr_svg) */
+.kaspi-qr { display: flex; gap: 14px; align-items: center; margin-top: 10px; padding: 10px; border: 1px solid var(--line);
+  border-radius: var(--r-md); }
+.kaspi-qr .qr svg { display: block; width: 120px; height: 120px; border-radius: 6px; }
 th { color: var(--muted); font-weight: 600; background: var(--hover); border-bottom: 1px solid var(--line); }
 tr:first-child > th:first-child { border-top-left-radius: var(--r-md); }
 tr:first-child > th:last-child { border-top-right-radius: var(--r-md); }

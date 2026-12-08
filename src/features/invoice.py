@@ -5,7 +5,8 @@ On the order page: two buttons
   - "Invoice (text)"  -> invoice_5001.txt: a plain text file (any editor, can be printed or sent in a chat).
 What is inside: the number and date, the seller (the business of the order), the buyer (client, company, phone),
 the manager, a table of the order lines (product, quantity, price, sum), the total, the status, and lines for
-the signatures "Given by" / "Received by".
+the signatures "Given by" / "Received by". Made for Kazakhstan (kz.py): the total in words in Russian and Kazakh
+("Пятьдесят шесть тысяч девятьсот тенге 00 тиын"), and in the Word file a demo Kaspi QR picture with the sum.
 
 Everything comes from the database: ORDERS + CLIENTS + USERS + ORDER_ITEMS + PRODUCTS (+ BUSINESSES, 2.9),
 the same numbers as on the order page. Nothing is saved: the file is made at the moment of the click.
@@ -22,6 +23,7 @@ from xml.sax.saxutils import escape
 from flask import Blueprint, abort, Response, session, url_for
 
 import db
+import kz
 
 bp = Blueprint("invoice", __name__)
 
@@ -32,7 +34,7 @@ except (ImportError, AttributeError):
     pass
 
 ORDER_SQL = """SELECT o.order_id, o.order_date, o.delivery_date, o.status, o.total_amount, o.client_id,
-       c.full_name AS client, c.company_name, c.phone, c.email, c.business_id,
+       c.full_name AS client, c.company_name, c.phone, c.email, c.business_id, c.bin,
        u.full_name AS manager, u.email AS manager_email
 FROM orders o
 JOIN clients c ON c.client_id = o.client_id
@@ -91,7 +93,7 @@ def as_text(order, lines, seller):
             f"from {order['order_date']}".center(width), "",
             f"Seller:    {seller}",
             f"Buyer:     {order['client']}" + (f" ({order['company_name']})" if order["company_name"] else ""),
-            f"Phone:     {phone(order['phone'])}",
+            f"Phone:     {phone(order['phone'])}" + (f"        BIN/IIN: {order['bin']}" if order["bin"] else ""),
             f"Manager:   {order['manager']}",
             f"Delivery:  {order['delivery_date']}        Status: {order['status']}", "",
             "-" * width,
@@ -102,6 +104,9 @@ def as_text(order, lines, seller):
                     f"{money(line['unit_price']):>15}{money(line['line_total']):>17}")
     rows += ["-" * width, f"{'TOTAL:':>58}{money(order['total_amount']):>20}",
              f"Items: {sum(line['quantity'] for line in lines)}, lines: {len(lines)}", "",
+             "Amount in words / Сумма прописью / Сома жазбаша:",
+             "  " + kz.amount_in_words(order["total_amount"], "ru"),
+             "  " + kz.amount_in_words(order["total_amount"], "kk"), "",
              "Given by:    ____________________        Received by: ____________________", "",
              f"Made by Connecta CRM on {date.today():%d.%m.%Y}"]
     return "\r\n".join(rows) + "\r\n"                # \r\n: opens well in Windows Notepad too
@@ -159,24 +164,47 @@ def table(lines, total):
             f"</w:tblPr><w:tblGrid>{grid}</w:tblGrid>{''.join(rows)}</w:tbl>")
 
 
+QR_SIZE = 1097280                                   # 1.2 inch in EMU (914400 EMU = 1 inch)
+
+
+def picture(rel_id, size):
+    """A picture in the text (word/media/...): the standard DrawingML of Word."""
+    return (f'<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{size}" cy="{size}"/>'
+            f'<wp:docPr id="1" name="Kaspi QR"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="kaspi_qr.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+            f'<pic:blipFill><a:blip r:embed="{rel_id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{size}" cy="{size}"/></a:xfrm>'
+            f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>'
+            f'</wp:inline></w:drawing></w:r></w:p>')
+
+
 def as_docx(order, lines, seller):
     buyer = order["client"] + (f" ({order['company_name']})" if order["company_name"] else "")
     body = [paragraph(f"INVOICE (DELIVERY NOTE) No. {order['order_id']}", bold=True, size=32, align="center"),
             paragraph(f"from {order['order_date']}", align="center", space_after=240),
             paragraph(f"Seller: {seller}", bold=True),
-            paragraph(f"Buyer: {buyer}"),
+            paragraph(f"Buyer: {buyer}" + (f"    BIN / IIN: {order['bin']}" if order["bin"] else "")),
             paragraph(f"Phone: {phone(order['phone'])}" + (f"    E-mail: {order['email']}" if order["email"] else "")),
             paragraph(f"Manager: {order['manager']}"),
             paragraph(f"Delivery date: {order['delivery_date']}    Status: {order['status']}", space_after=240),
             table(lines, order["total_amount"]),
             paragraph("", space_after=120),
             paragraph(f"Items: {sum(line['quantity'] for line in lines)}, lines: {len(lines)}. "
-                      f"Total to pay: {money(order['total_amount'])}.", bold=True, space_after=480),
+                      f"Total to pay: {money(order['total_amount'])}.", bold=True),
+            paragraph("Amount in words: " + kz.amount_in_words(order["total_amount"], "ru"), space_after=0),
+            paragraph("Сома жазбаша: " + kz.amount_in_words(order["total_amount"], "kk"), space_after=240),
+            picture("rId2", QR_SIZE),
+            paragraph("Kaspi QR (DEMO): a real Kaspi QR is given to the shop by Kaspi Pay. This code shows the "
+                      "invoice number and the sum.", size=16, space_after=480),
             paragraph("Given by: ______________________            Received by: ______________________",
                       space_after=480),
             paragraph(f"Made by Connecta CRM on {date.today():%d.%m.%Y}", size=16)]
     document = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+                ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+                ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+                ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+                ' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'
                 + "".join(body) +
                 '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'          # A4
                 '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/>'
@@ -189,6 +217,7 @@ def as_docx(order, lines, seller):
                      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                      '<Default Extension="xml" ContentType="application/xml"/>'
+                     '<Default Extension="png" ContentType="image/png"/>'
                      '<Override PartName="/word/document.xml" '
                      'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
                      '<Override PartName="/word/styles.xml" '
@@ -201,7 +230,9 @@ def as_docx(order, lines, seller):
     doc_rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
-                'Target="styles.xml"/></Relationships>')
+                'Target="styles.xml"/>'
+                '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+                'Target="media/kaspi_qr.png"/></Relationships>')
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", content_types)
@@ -209,6 +240,7 @@ def as_docx(order, lines, seller):
         z.writestr("word/document.xml", document)
         z.writestr("word/styles.xml", styles)
         z.writestr("word/_rels/document.xml.rels", doc_rels)
+        z.writestr("word/media/kaspi_qr.png", kz.qr_png(kz.kaspi_demo_text(seller, order["order_id"], order["total_amount"])))
     return buffer.getvalue()
 
 

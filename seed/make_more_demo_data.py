@@ -14,6 +14,10 @@ Plain INSERTs only: the same file works on SQLite and on PostgreSQL."""
 import datetime as dt
 import os
 import random
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import kz  # noqa: E402  (bin_is_valid: the BIN check digit)
 
 random.seed(2026)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "more_demo_data.sql")
@@ -106,6 +110,19 @@ def insert(table, columns, rows):
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES\n{lines};\n"
 
 
+BIN_RANDOM = random.Random(77)                       # its own random numbers: the rest of the file stays the same
+
+
+def make_bin(created):
+    """A fictional BIN of a company: YYMM of registration + 4 (a legal entity) + 0 + 5 digits + the check digit."""
+    while True:
+        year = BIN_RANDOM.randint(2010, 2025) % 100
+        start = f"{year:02d}{BIN_RANDOM.randint(1, 12):02d}40{BIN_RANDOM.randint(0, 99999):05d}"
+        for last in "0123456789":
+            if kz.bin_is_valid(start + last):
+                return start + last
+
+
 def slug(name):
     return "".join(ch for ch in name.lower().replace(" ", ".") if ch.isalnum() or ch == ".").strip(".")
 
@@ -126,10 +143,10 @@ def main():
             created = dt.date(2026, 9, 1) + dt.timedelta(days=random.randint(0, 45))
             email = f"{slug(name)}@example.kz" if random.random() < 0.45 else None
             clients.append((cid, name, f"+77020{cid:06d}"[:12], company, random.choice(MANAGERS[business]),
-                            created.isoformat(), email, business))
+                            created.isoformat(), email, business, make_bin(created) if company else None))
             cid += 1
     out.append(insert("clients", ["client_id", "full_name", "phone", "company_name", "assigned_user_id", "created_at",
-                                  "email", "business_id"], clients))
+                                  "email", "business_id", "bin"], clients))
 
     products, pid = [], 101
     for business, items, prefix in ((1, WHOLESALE_PRODUCTS, "48701231"), (3, ELECTRONICS_PRODUCTS, "48709872")):

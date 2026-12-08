@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, avatar, whatsapp %}
+{% from "_ui.html" import icon, avatar, whatsapp, wa_texts %}
 {% block title %}{{ tr('Home') }}{% endblock %}
 {% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
 {% block body_class %}hover-outline{% endblock %}
@@ -34,6 +34,32 @@
     <div class="counter"><div class="num" data-count="{{ value }}">{{ value }}</div><div class="label">{{ tr(label) }}</div></div>
   {% endfor %}
 </div>
+
+{# Who to call today (app.py clients_to_call): regular clients who are late with their next order #}
+<section class="card call-today">
+  <h2>{{ icon('phone') }} {{ tr('Who to call today') }}</h2>
+  <p class="muted">{{ tr('These clients order regularly, but the next order is late. One click opens WhatsApp with a ready message.') }}</p>
+  {% if to_call %}
+  <div class="scroll">
+  <table>
+    <tr><th>{{ tr('Client') }}</th><th>{{ tr('Usually orders') }}</th><th>{{ tr('Last order') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Message') }}</th></tr>
+    {% for c in to_call %}
+      <tr>
+        <td class="nowrap">{{ avatar(c.name) }}
+          {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}<a href="{{ client_card_url(c.client_id) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</td>
+        <td>{{ tr('every {n} days', n=c.usual) }} <span class="muted small">· {{ tr('orders: {n}', n=c.orders) }}</span></td>
+        <td><span class="stock-tag {{ 'out' if c.ratio >= 2 else 'low' }}">{{ tr('{n} days ago', n=c.since) }}</span> <span class="muted small">{{ c.last }}</span></td>
+        <td class="nowrap">{{ c.phone|phone }}</td>
+        <td>{{ wa_texts(c.wa) }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">📞</div><strong>{{ tr('No one is late') }}</strong>
+      <p class="muted">{{ tr('Every regular client ordered on time.') }}</p></div>
+  {% endif %}
+</section>
 
 <div class="two-cols home-grid">
   <section class="card">

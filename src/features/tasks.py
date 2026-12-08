@@ -21,6 +21,7 @@ from datetime import date
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 import db
+import kz
 
 bp = Blueprint("tasks", __name__)
 NAV = [("tasks.tasks_page", "Tasks"), ("tasks.new_client", "Add client")]
@@ -284,14 +285,18 @@ def new_client():
     conn = db.connect()
     if request.method == "POST":
         phone, name = form.get("phone", "").strip(), form.get("full_name", "").strip()
+        bin_ = form.get("bin", "").strip() or None
         duplicates = conn.execute(DUPLICATES_SQL, (phone, name, db.business_id())).fetchall()
-        if not duplicates or form.get("confirm") == "yes":
+        if bin_ and not kz.bin_is_valid(bin_):           # a clear message first; the CHECK of the database is the last word
+            duplicates, error = [], ("BIN / IIN is not valid: it must be 12 digits and the last digit is a check digit "
+                                     "(like 180340012346). Nothing was saved.")
+        elif not duplicates or form.get("confirm") == "yes":
             client_id = conn.execute("SELECT COALESCE(MAX(client_id), 0) + 1 FROM clients").fetchone()[0]
             try:
                 conn.execute("INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id, created_at, "
-                             "business_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                             "business_id, bin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                              (client_id, name or None, phone or None, form.get("company_name", "").strip() or None,
-                              form.get("assigned_user_id") or None, date.today().isoformat(), db.business_id()))
+                              form.get("assigned_user_id") or None, date.today().isoformat(), db.business_id(), bin_))
                 conn.close()
                 flash(f"Client {client_id} '{name}' saved: 1 row in CLIENTS. What next? Create the first order "
                       f"or a follow-up task right on this page.", "ok")
@@ -305,6 +310,8 @@ def new_client():
                     error = "UNIQUE rule: a client with this phone already exists."
                 elif "phone GLOB" in str(e):
                     error = "CHECK rule: phone must look like +7XXXXXXXXXX."
+                elif "clients_bin_check" in str(e):
+                    error = "CHECK rule: BIN / IIN must be 12 digits with a correct check digit."
                 elif "does not work in the business" in str(e):
                     error = "Business rule (TRIGGER): this manager does not work in the chosen business."
                 else:

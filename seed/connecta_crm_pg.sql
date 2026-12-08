@@ -76,6 +76,12 @@ CREATE TABLE clients (
     email             VARCHAR(100) UNIQUE CONSTRAINT clients_email_check CHECK (email LIKE '_%@_%._%'),
     email_confirmed_at TIMESTAMP(0),              -- NULL = not confirmed (a client who registered online cannot log in yet)
     business_id       INTEGER      NOT NULL DEFAULT 1,   -- 2.9
+    -- BIN of a company / IIN of a person: 12 digits, the last one is a check digit (weights 1..11, mod 11); NULL = not given
+    bin               VARCHAR(12)  CONSTRAINT clients_bin_check CHECK (bin IS NULL OR CASE WHEN bin ~ '^[0-9]{12}$' THEN
+                        CASE (1*CAST(substr(bin, 1, 1) AS INTEGER) + 2*CAST(substr(bin, 2, 1) AS INTEGER) + 3*CAST(substr(bin, 3, 1) AS INTEGER) + 4*CAST(substr(bin, 4, 1) AS INTEGER) + 5*CAST(substr(bin, 5, 1) AS INTEGER) + 6*CAST(substr(bin, 6, 1) AS INTEGER) + 7*CAST(substr(bin, 7, 1) AS INTEGER) + 8*CAST(substr(bin, 8, 1) AS INTEGER) + 9*CAST(substr(bin, 9, 1) AS INTEGER) + 10*CAST(substr(bin, 10, 1) AS INTEGER) + 11*CAST(substr(bin, 11, 1) AS INTEGER)) % 11
+                        WHEN 10 THEN (3*CAST(substr(bin, 1, 1) AS INTEGER) + 4*CAST(substr(bin, 2, 1) AS INTEGER) + 5*CAST(substr(bin, 3, 1) AS INTEGER) + 6*CAST(substr(bin, 4, 1) AS INTEGER) + 7*CAST(substr(bin, 5, 1) AS INTEGER) + 8*CAST(substr(bin, 6, 1) AS INTEGER) + 9*CAST(substr(bin, 7, 1) AS INTEGER) + 10*CAST(substr(bin, 8, 1) AS INTEGER) + 11*CAST(substr(bin, 9, 1) AS INTEGER) + 1*CAST(substr(bin, 10, 1) AS INTEGER) + 2*CAST(substr(bin, 11, 1) AS INTEGER)) % 11 = CAST(substr(bin, 12, 1) AS INTEGER)
+                        WHEN CAST(substr(bin, 12, 1) AS INTEGER) THEN TRUE ELSE FALSE END
+                        ELSE FALSE END),
     FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT,
     FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT
 );
@@ -420,6 +426,11 @@ INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id
   'sunny@example.kz', '2026-09-10 09:00'),
  (104, 'Green Market',      '+77010000004', NULL,               3, '2026-09-20',
   NULL, NULL, NULL);
+
+-- BIN of the three companies (12 digits, the last one is the check digit: see the CHECK rule clients_bin_check)
+UPDATE clients SET bin = '180340012346' WHERE client_id = 101;
+UPDATE clients SET bin = '151140025675' WHERE client_id = 102;
+UPDATE clients SET bin = '200640038911' WHERE client_id = 103;
 
 INSERT INTO products (product_id, product_name, price, stock_quantity, barcode) VALUES
  (1, 'Roses (pack of 25)',   12500, 40, '4870123000012'),

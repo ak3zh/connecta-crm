@@ -40,7 +40,7 @@ TABLES = {
     "PASSWORD_RESETS": ["_reset_id (PK)", "user_id (FK)", "token_hash", "created_at", "expires_at", "used_at"],
     "PRODUCTS": ["_product_id (PK)", "business_id (FK)", "product_name", "price", "stock_quantity", "barcode"],
     "CLIENTS": ["_client_id (PK)", "business_id (FK)", "assigned_user_id (FK)", "full_name", "company_name",
-                "phone", "email", "password_hash", "created_at", "deleted_at"],
+                "bin", "phone", "email", "password_hash", "created_at", "deleted_at"],
     "TASKS": ["_task_id (PK)", "client_id (FK)", "user_id (FK)", "title", "due_time", "status"],
     "TASK_DEPENDENCIES": ["_task_id (PK, FK)", "_depends_on_task_id (PK, FK)"],
     "ORDER_ITEMS": ["_order_item_id (PK)", "order_id (FK)", "product_id (FK)", "quantity", "unit_price"],
@@ -230,7 +230,7 @@ def architecture():
                     "#fdecea"))
     body.append(box(100, 840, 600, 250, "GitHub", ["code of all 6 students", "each from his own account",
                                                    "uploaded to the server"], "#f3e8fd"))
-    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["239 automatic tests (fake mail server,", "a fresh test database for every test)"],
+    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["255 automatic tests (fake mail server,", "a fresh test database for every test)"],
                     "#eef2f7"))
     body.append(arrow(700, 300, 960, 300, "HTTPS request", both=False, lx=720, ly=285))
     body.append(arrow(960, 420, 700, 420, "HTML page", lx=740, ly=455))

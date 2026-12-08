@@ -36,6 +36,18 @@ Roles: **Owner (Admin)**, **Manager**, **Warehouse worker**, **Client** – ever
 | Search | Works | Clients (name, company, phone), tasks (text, manager, status), warehouse (name, barcode by scanner / camera / typed) |
 | Admin panel | Works | Owner only: SQL, Audit log, Bans, Reports, Backups, Mail, Invite, My businesses |
 
+## Made for Kazakhstan
+
+What makes Connecta different from a usual CRM (code: `src/kz.py`, tests: `tests/test_kz.py`):
+
+| Feature | What it does | Where |
+|---|---|---|
+| Who to call today | The system finds regular clients whose next order is late: usual gap = (last order − first order) / (orders − 1); late = 1.25 × the usual gap and 3+ days more | Home page |
+| WhatsApp texts in Russian and Kazakh | One click opens WhatsApp with a ready message: about the order (the text depends on its status) or "time to order again" | Order page, Home page |
+| Sum in words | "Пятьдесят шесть тысяч девятьсот тенге 00 тиын" / "Елу алты мың тоғыз жүз теңге 00 тиын", as on real invoices | Order page, invoice (.docx / .txt) |
+| Kaspi QR (demo) | A QR code with the invoice number and the sum, made with the Python standard library only. A real Kaspi QR is given to a shop by Kaspi Pay after it connects | Order page, Word invoice |
+| BIN / IIN check | 12 digits, the last one is a check digit (weights 1..11, mod 11). The form says it first; the database CHECK rule `clients_bin_check` has the last word | Add client, client card, invoice, Rule tests |
+
 ## How to run
 
 You need **Python 3** (we use Python 3.13) and internet once, to install Flask.
@@ -85,6 +97,8 @@ For a class demo without login: `DEMO_MODE=1 bash run.sh`.
   all lines are commented out. Without `.env` the site works: SQLite file `connecta.db`, e-mails saved in `outbox/`.
 - **Seed data:** `seed/connecta_crm.sql` (SQLite) and `seed/connecta_crm_pg.sql` (PostgreSQL) – the schema (14 tables, 18 triggers,
   3 views, 15 indexes) and a small fictional sample: 2 businesses, 4 employees, 4 clients, 4 products, 4 orders, 3 tasks.
+  The column `clients.bin` (BIN / IIN) is added to an older working database by `ALTER TABLE` on start (`db.add_new_columns`),
+  so its data stays; `python seed/add_more_demo_data.py --bins` fills in the demo BINs there.
 - **Bigger demo data:** `seed/more_demo_data.sql` adds a 3rd business (Dala Electronics), 5 employees, 50 clients, 60 products
   (with EAN-13 barcodes), 150 orders with 354 order lines and status history (September – December 2026) and 32 tasks.
   It is made by `seed/make_more_demo_data.py` (fixed random seed, so the file is the same every time) and loaded after the sample

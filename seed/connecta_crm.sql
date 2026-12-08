@@ -65,6 +65,12 @@ CREATE TABLE clients (
     email             VARCHAR(100) UNIQUE CHECK (email LIKE '_%@_%._%'),   -- NULL = no e-mail (log in by phone)
     email_confirmed_at TIMESTAMP,                 -- NULL = not confirmed: a client who signed up online cannot log in yet
     business_id       INTEGER      NOT NULL DEFAULT 1,   -- the business this client buys from (2.9)
+    -- BIN of a company / IIN of a person: 12 digits, the last one is a check digit (weights 1..11, mod 11); NULL = not given
+    bin               VARCHAR(12)  CONSTRAINT clients_bin_check CHECK (bin IS NULL OR CASE WHEN length(bin) = 12 AND bin NOT GLOB '*[^0-9]*' THEN
+                        CASE (1*CAST(substr(bin, 1, 1) AS INTEGER) + 2*CAST(substr(bin, 2, 1) AS INTEGER) + 3*CAST(substr(bin, 3, 1) AS INTEGER) + 4*CAST(substr(bin, 4, 1) AS INTEGER) + 5*CAST(substr(bin, 5, 1) AS INTEGER) + 6*CAST(substr(bin, 6, 1) AS INTEGER) + 7*CAST(substr(bin, 7, 1) AS INTEGER) + 8*CAST(substr(bin, 8, 1) AS INTEGER) + 9*CAST(substr(bin, 9, 1) AS INTEGER) + 10*CAST(substr(bin, 10, 1) AS INTEGER) + 11*CAST(substr(bin, 11, 1) AS INTEGER)) % 11
+                        WHEN 10 THEN (3*CAST(substr(bin, 1, 1) AS INTEGER) + 4*CAST(substr(bin, 2, 1) AS INTEGER) + 5*CAST(substr(bin, 3, 1) AS INTEGER) + 6*CAST(substr(bin, 4, 1) AS INTEGER) + 7*CAST(substr(bin, 5, 1) AS INTEGER) + 8*CAST(substr(bin, 6, 1) AS INTEGER) + 9*CAST(substr(bin, 7, 1) AS INTEGER) + 10*CAST(substr(bin, 8, 1) AS INTEGER) + 11*CAST(substr(bin, 9, 1) AS INTEGER) + 1*CAST(substr(bin, 10, 1) AS INTEGER) + 2*CAST(substr(bin, 11, 1) AS INTEGER)) % 11 = CAST(substr(bin, 12, 1) AS INTEGER)
+                        WHEN CAST(substr(bin, 12, 1) AS INTEGER) THEN TRUE ELSE FALSE END
+                        ELSE FALSE END),
     FOREIGN KEY (assigned_user_id) REFERENCES users(user_id) ON DELETE RESTRICT,
     FOREIGN KEY (business_id) REFERENCES businesses(business_id) ON DELETE RESTRICT
 );
@@ -446,6 +452,11 @@ INSERT INTO clients (client_id, full_name, phone, company_name, assigned_user_id
   'scrypt:32768:8:1$zvzKc5uOyXiuImLi$c0888d243e07046c2cee55dbe6bc7b7b054c85ef48232561804747bd9b5e4309d53760c953050d47706e43d23983dca4cd645b2665415590bff5123846361fa6', 'sunny@example.kz'),
  (104, 'Green Market',      '+77010000004', NULL,               3, '2026-09-20',
   NULL, NULL);   -- Green Market has no online account
+
+-- BIN of the three companies (12 digits, the last one is the check digit: see the CHECK rule clients_bin_check)
+UPDATE clients SET bin = '180340012346' WHERE client_id = 101;
+UPDATE clients SET bin = '151140025675' WHERE client_id = 102;
+UPDATE clients SET bin = '200640038911' WHERE client_id = 103;
 
 -- The sample accounts were made by the Admin, so their e-mails count as confirmed
 UPDATE users SET email_confirmed_at = '2026-09-01 09:00';

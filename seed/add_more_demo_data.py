@@ -3,6 +3,7 @@ without building it again: changed passwords and everything made on the site sta
 
     python seed/add_more_demo_data.py                  (run from the project folder; SQLite or DATABASE_URL from .env)
     python seed/add_more_demo_data.py --demo-passwords (a local copy: new employees keep the password demo1234)
+    python seed/add_more_demo_data.py --bins           (data added before CLIENTS.bin existed: fill in the demo BINs)
 
 - It stops and changes nothing if any id of the new data is already used (e.g. it was added before).
 - SQLite: a copy of connecta.db is saved first (connecta.db.before_more_demo_data).
@@ -10,6 +11,7 @@ without building it again: changed passwords and everything made on the site sta
 - On the working site the new employees get a long random password that nobody knows (the demo password
   demo1234 is public in README); the owner sees business 3 anyway, and a password can be set with "Forgot password"."""
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -85,7 +87,37 @@ def add(demo_passwords=False, backup=True):
         conn.close()
 
 
+def demo_bins():
+    """(client_id, bin) of the demo companies: from connecta_crm.sql (UPDATE ... SET bin) and more_demo_data.sql."""
+    pairs = []
+    with open(os.path.join(ROOT, "seed", "connecta_crm.sql"), encoding="utf-8") as f:
+        pairs += [(int(c), b) for b, c in re.findall(r"UPDATE clients SET bin = '(\d{12})' WHERE client_id = (\d+);", f.read())]
+    with open(db.MORE_SQL_FILE, encoding="utf-8") as f:
+        pairs += [(int(c), b) for c, b in re.findall(r"^ \((\d+), .*, '(\d{12})'\)[,;]$", f.read(), flags=re.M)]
+    return pairs
+
+
+def add_bins():
+    """Fill in CLIENTS.bin of the demo companies where it is still empty (nothing else changes). Returns how many."""
+    db.add_new_columns()                                      # the column and its CHECK rule, if not there yet
+    conn = db.connect()
+    try:
+        conn.execute("BEGIN")
+        changed = sum(conn.execute("UPDATE clients SET bin = ? WHERE client_id = ? AND bin IS NULL", (b, c)).rowcount
+                      for c, b in demo_bins())
+        conn.commit()
+        return changed
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
+    if "--bins" in sys.argv:
+        print(f"ok: BIN filled in for {add_bins()} demo companies")
+        sys.exit()
     n = add(demo_passwords="--demo-passwords" in sys.argv)
     conn = db.connect()
     counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("businesses", "clients", "products",

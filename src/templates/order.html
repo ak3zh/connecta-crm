@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import avatar, whatsapp, steps, icon %}
+{% from "_ui.html" import avatar, whatsapp, steps, icon, wa_texts %}
 {% block title %}{{ tr('Order') }} {{ order.order_id }}{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
@@ -23,7 +23,15 @@
       <dt>{{ tr('Delivery date') }}</dt><dd>{{ order.delivery_date }}</dd>
       <dt>{{ tr('Status') }}</dt><dd>{{ tr(order.status) }}</dd>
       <dt>{{ tr('Total') }}</dt><dd class="gold">{{ order.total_amount|money }}</dd>
+      <dt>{{ tr('Amount in words') }}</dt><dd>{{ words.ru }}<div class="muted small">{{ words.kk }}</div></dd>
     </dl>
+
+    {# A ready WhatsApp message about this order (kz.py): only for staff #}
+    {% if can_open is not defined or can_open('change_status') %}
+      <h3>{{ tr('Message the client') }}</h3>
+      <p class="muted small">{{ tr('A ready WhatsApp message about this order, in Russian or Kazakh.') }}</p>
+      <p>{{ wa_texts(messages) }}</p>
+    {% endif %}
 
     {# Only people who may change the status see the buttons (a client may not: features/access.py) #}
     {% if can_open is not defined or can_open('change_status') %}
@@ -52,6 +60,11 @@
         <a class="btn" href="{{ invoice_url(order.order_id, 'docx') }}">{{ icon('file', 16) }} {{ tr('Download for Word (.docx)') }}</a>
         <a class="btn btn-outline" href="{{ invoice_url(order.order_id, 'txt') }}">{{ icon('file', 16) }} {{ tr('Text file (.txt)') }}</a>
       </p>
+      <div class="kaspi-qr">
+        <div class="qr">{{ qr }}</div>
+        <div><strong>{{ tr('Pay with Kaspi QR (demo)') }}</strong> <span class="gold">{{ order.total_amount|money }}</span>
+          <p class="muted small">{{ tr('Demo: a real Kaspi QR is given to the shop by Kaspi Pay after it connects. This code only shows the invoice and the sum.') }}</p></div>
+      </div>
     {% endif %}
 
     {# What next? (features/flow.py, Assylbek) – only for staff #}

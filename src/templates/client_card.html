@@ -23,6 +23,7 @@
     <h2>Contacts</h2>
     <dl class="details">
       <dt>Phone</dt><dd>{{ client.phone|phone }}</dd>
+      {% if client.bin %}<dt>BIN / IIN</dt><dd><code>{{ client.bin }}</code> <span class="stock-tag ok-tag">✓ check digit</span></dd>{% endif %}
       <dt>E-mail</dt><dd>{{ client.email or '–' }}{% if client.email and not client.email_confirmed_at %} <span class="muted small">(not confirmed)</span>{% endif %}</dd>
       <dt>Manager</dt><dd>{{ avatar(client.manager) }} {{ client.manager }}</dd>
       <dt>Client since</dt><dd>{{ client.created_at }}</dd>

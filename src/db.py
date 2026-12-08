@@ -118,6 +118,7 @@ def ensure_db():
         import db_pg
         if not db_pg.is_current(DATABASE_URL, NEWEST):
             reset_db()
+        add_new_columns()
         return
     if os.path.exists(DB_PATH):
         conn = connect()
@@ -125,8 +126,24 @@ def ensure_db():
                               NEWEST).fetchone()[0] == len(NEWEST)
         conn.close()
         if is_new:
+            add_new_columns()
             return
     reset_db()
+
+
+def add_new_columns():
+    """New columns are ADDED to a working database (ALTER TABLE), so its data is kept – not rebuilt:
+    CLIENTS.bin – the BIN / IIN with its CHECK rule (kz.py)."""
+    import kz
+    conn = connect()
+    try:
+        columns = [col["name"] for col in conn.execute("PRAGMA table_info(clients)")]
+        if "bin" not in columns:
+            run = getattr(conn, "execute_raw", conn.execute)          # PostgreSQL: the SQL exactly as written
+            run(f"ALTER TABLE clients ADD COLUMN bin VARCHAR(12) "
+                f"CONSTRAINT clients_bin_check CHECK ({kz.bin_check_sql(using_postgres())})")
+    finally:
+        conn.close()
 
 
 def business_id():

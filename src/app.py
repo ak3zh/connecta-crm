@@ -15,6 +15,7 @@ from markupsafe import Markup
 
 import db
 import features
+import kz
 
 app = Flask(__name__)
 # Signs the session cookie (login + flash messages). On a server: SECRET_KEY in .env (a long random text,
@@ -121,6 +122,40 @@ MANAGERS_SQL = """SELECT u.user_id, u.full_name FROM users u
 JOIN business_members m ON m.user_id = u.user_id
 WHERE m.business_id = ? AND m.role = 'Manager' ORDER BY u.user_id"""
 
+# "Who to call today": every order date of the active clients of the business (cancelled orders are not counted)
+RHYTHM_SQL = """SELECT c.client_id, c.full_name, c.company_name, c.phone, o.order_date
+FROM orders o JOIN clients c ON c.client_id = o.client_id
+WHERE c.business_id = ? AND c.deleted_at IS NULL AND o.status <> 'Cancelled'
+ORDER BY c.client_id, o.order_date"""
+
+
+def clients_to_call(conn, biz, today=None, limit=6):
+    """Clients who order regularly but are late now. For every client with 2 or more orders:
+    usual gap = (last order - first order) / (orders - 1) days. A client is late when the days since the last
+    order are 1.25 times the usual gap and at least 3 days more. The most late (by that ratio) come first."""
+    today = today or date.today()
+    by_client = {}
+    for row in conn.execute(RHYTHM_SQL, (biz,)).fetchall():
+        by_client.setdefault(row["client_id"], [row, []])[1].append(date.fromisoformat(str(row["order_date"])[:10]))
+    late = []
+    for row, dates in by_client.values():
+        if len(dates) < 2:
+            continue
+        usual = max(1, round((dates[-1] - dates[0]).days / (len(dates) - 1)))
+        since = (today - dates[-1]).days
+        if since >= usual * 1.25 and since - usual >= 3:
+            late.append({"client_id": row["client_id"], "name": row["full_name"], "company": row["company_name"],
+                         "phone": row["phone"], "orders": len(dates), "usual": usual, "since": since,
+                         "last": dates[-1].isoformat(), "ratio": since / usual})
+    late.sort(key=lambda c: c["ratio"], reverse=True)
+    return late[:limit]
+
+
+def business_name(conn, biz):
+    row = conn.execute("SELECT name FROM businesses WHERE business_id = ?", (biz,)).fetchone()
+    return row["name"] if row else ""
+
+
 TEAM = ["Akezhan Bekov", "Zhengilmes Aslanbek", "Bekberdiuly Almas",
         "Zhumash Assylbek", "Kozlov Danil", "Jamalov Dias"]
 app.jinja_env.globals["TEAM"] = TEAM            # shown at the top of the "Team" menu (base.html)
@@ -141,9 +176,14 @@ def home():
     }
     tasks = conn.execute(OPEN_TASKS_SQL, (biz,)).fetchall()
     by_status = conn.execute(STATUS_SQL, (biz,)).fetchall()
+    to_call = clients_to_call(conn, biz)
+    seller = business_name(conn, biz)
     conn.close()
+    for c in to_call:                                # ready WhatsApp texts: Russian and Kazakh
+        c["wa"] = {lang: kz.wa_link(c["phone"], kz.call_message(lang, c["name"], seller)) for lang in ("ru", "kk")}
     biggest = max([row["revenue"] for row in by_status] or [1])        # the longest bar = 100%
-    return render_template("home.html", counts=counts, tasks=tasks, by_status=by_status, biggest=biggest)
+    return render_template("home.html", counts=counts, tasks=tasks, by_status=by_status, biggest=biggest,
+                           to_call=to_call)
 
 
 # ---------- 2. New order (THE MAIN ACTION) ----------
@@ -239,9 +279,16 @@ def order_page(order_id):
         abort(404)
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
     history = conn.execute(HISTORY_SQL, (order_id,)).fetchall()
+    seller = business_name(conn, db.business_id())
     conn.close()
-    return render_template("order.html", order=order, lines=lines,
-                           history=history, next_status=NEXT_STATUS[order["status"]])
+    # Made for Kazakhstan (kz.py): WhatsApp texts in Russian and Kazakh, the sum in words, a demo Kaspi QR
+    messages = {lang: kz.wa_link(order["phone"], kz.order_message(lang, order["status"], order["client"], order_id,
+                                                                   order["total_amount"], order["delivery_date"], seller))
+                for lang in ("ru", "kk")}
+    words = {lang: kz.amount_in_words(order["total_amount"], lang) for lang in ("ru", "kk")}
+    qr = Markup(kz.qr_svg(kz.kaspi_demo_text(seller, order_id, order["total_amount"]), module=3))
+    return render_template("order.html", order=order, lines=lines, history=history,
+                           next_status=NEXT_STATUS[order["status"]], messages=messages, words=words, qr=qr)
 
 
 # LEFT JOIN: a row with changed_by = NULL (demo mode) is still shown
@@ -297,8 +344,9 @@ PLAN = [
     ("users", "Owner, managers and warehouse staff who work in the CRM", "full_name, email, role, password_hash",
      "INTEGER id; email VARCHAR(100) required, UNIQUE, format name@domain; "
      "role only Admin / Manager / Warehouse / User; password_hash required (never the password itself)"),
-    ("clients", "Each client stored once", "full_name, phone, company_name, created_at, password_hash, business_id",
+    ("clients", "Each client stored once", "full_name, phone, company_name, bin, created_at, password_hash, business_id",
      "phone VARCHAR(12) required, UNIQUE, CHECK format +7XXXXXXXXXX; company_name may be NULL; "
+     "bin (BIN / IIN) may be NULL, else CHECK: 12 digits with a correct check digit; "
      "password_hash NULL = no online account; deleted_at NULL = active, a date = soft deleted (can be restored); "
      "a hard DELETE is blocked while it has orders or tasks (ON DELETE RESTRICT)"),
     ("products", "What the business sells", "product_name, price, stock_quantity, barcode, business_id",
@@ -414,6 +462,9 @@ RULE_TESTS = [
      "idea": "Phone +77010000001 already belongs to Aru Flowers.",
      "sql": ["INSERT INTO clients (client_id, full_name, phone, assigned_user_id, created_at) "
              "VALUES ({client_id}, 'Aru Flowers copy', '+77010000001', 2, '2026-10-29');"]},
+    {"key": "bin", "title": "Wrong BIN of a company", "rule": "CHECK (BIN / IIN check digit)",
+     "idea": "Aru Flowers LLP has BIN 180340012346. The same number with the last digit 7 is not a real BIN.",
+     "sql": ["UPDATE clients SET bin = '180340012347' WHERE client_id = 101;"]},
     {"key": "stock", "ready": False, "title": "Transaction with not enough stock", "rule": "CHECK (stock_quantity >= 0) + ROLLBACK",
      "idea": "Order 10 × Gift box, but stock is only 8 (sample data). Step 3 fails, so steps 1–2 are undone too.",
      "sql": ["INSERT INTO orders VALUES ({order_id}, 101, 2, '2026-10-29', '2026-10-30', 'New', 30000);",
