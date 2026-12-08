@@ -24,8 +24,6 @@
         </tr>
       {% endfor %}
     </table>
-    <p class="label-small">SQL used</p>
-    <pre class="sql">{{ mine_sql }}</pre>
   </section>
 
   <section class="card">
@@ -78,7 +76,5 @@
   <p class="muted">The database keeps the rules (TRIGGERS): a business always keeps at least one Admin, and a person
     who still has clients here cannot be removed.</p>
   {% endif %}
-  <p class="label-small">SQL used</p>
-  <pre class="sql">{{ members_sql | replace('?', business.business_id|string if business else '?') }}</pre>
 </section>
 {% endblock %}

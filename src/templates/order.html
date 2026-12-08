@@ -99,8 +99,6 @@
     {% endfor %}
     <tr class="total-row"><td colspan="4">{{ tr('Total') }} (orders.total_amount)</td><td class="num-col">{{ order.total_amount|money }}</td></tr>
   </table>
-  <p class="label-small">{{ tr('SQL used') }} (JOIN order_items + products)</p>
-  <pre class="sql">{{ lines_sql | replace('?', order.order_id|string) }}</pre>
 </section>
 
 <section class="card">
@@ -119,7 +117,5 @@
       </tr>
     {% endfor %}
   </table>
-  <p class="label-small">{{ tr('SQL used') }} (ORDER_STATUS_HISTORY LEFT JOIN USERS)</p>
-  <pre class="sql">{{ history_sql | replace('?', order.order_id|string) }}</pre>
 </section>
 {% endblock %}

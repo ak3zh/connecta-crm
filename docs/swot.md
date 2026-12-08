@@ -7,7 +7,7 @@
 | Free; works on SQLite with no extra server, or on PostgreSQL | Free hosting: the site must be extended every month and is not very fast |
 | Data rules inside the database (CHECK, UNIQUE, FOREIGN KEY, 18 triggers) | No integration with WhatsApp, Kaspi or 1C yet |
 | Roles, audit log, ban for too many requests, backups | Small team of students: support after the course is not planned |
-| 237 automatic tests; three languages (English, Russian, Kazakh) | Not every page is translated yet (admin pages stay in English) |
+| 238 automatic tests; three languages (English, Russian, Kazakh) | Not every page is translated yet (admin pages stay in English) |
 | **Opportunities** | **Threats** |
 | Many small businesses in Kazakhstan still work in Excel and WhatsApp | Big systems (Bitrix24, amoCRM) are well known and have free plans |
 | Add Kaspi payments, WhatsApp messages and a mobile app | Users may not trust a new system with their client data |

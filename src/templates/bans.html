@@ -76,8 +76,6 @@
 {% endif %}
 
 <section class="card">
-  <p class="label-small">SQL used (AUDIT_LOG joined with USERS and CLIENTS for the name)</p>
-  <pre class="sql">{{ sql }}</pre>
   <p class="muted small">Every ban is one row in <code>AUDIT_LOG</code> (action <code>BAN …</code> or <code>LOCK …</code>,
     result <code>Banned</code>), so this report is still here after the server restarts.
     The full log: <a href="{{ url_for('access.audit') }}">Audit</a>. Only the Admin can open both pages.</p>

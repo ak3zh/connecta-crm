@@ -5,8 +5,6 @@
 {% block body_class %}hover-outline{% endblock %}
 {% block content %}
 <section class="hero">
-  {# The 6 students who made the project #}
-  <div class="team-avatars">{% for name in team %}{{ avatar(name) }}{% endfor %}</div>
   <h1>{{ tr('hero_before') }}<span class="grad">{{ tr('hero_grad') }}</span>{{ tr('hero_after') }}</h1>
   <p class="lead">{{ tr('Clients, products, orders and tasks in one database.') }}
     <strong>{{ tr('Main action:') }}</strong> {{ tr('a sales manager creates a new order for a client.') }}</p>
@@ -50,8 +48,6 @@
         </div>
       {% endfor %}
     </div>
-    <p class="label-small">{{ tr('SQL used') }} (GROUP BY)</p>
-    <pre class="sql">{{ status_sql }}</pre>
   </section>
 
   <section class="card">
@@ -72,8 +68,6 @@
     {% else %}
       <div class="empty"><div class="empty-icon">🎉</div><strong>{{ tr('All done!') }}</strong><p class="muted">{{ tr('No open tasks right now.') }}</p></div>
     {% endif %}
-    <p class="label-small">{{ tr('SQL used') }}</p>
-    <pre class="sql">{{ tasks_sql }}</pre>
   </section>
 </div>
 {% endblock %}

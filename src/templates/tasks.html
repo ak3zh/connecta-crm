@@ -163,9 +163,5 @@
       <p><strong>No tasks match this filter.</strong></p>
       <p class="muted"><a href="{{ url_for('tasks.tasks_page') }}">Show all tasks</a></p></div>
   {% endif %}
-  <p class="label-small">SQL used now (TASKS joined with CLIENTS and USERS; the filter is the WHERE part)</p>
-  <pre class="sql">{{ tasks_sql }}</pre>
-  {% if sql_params %}<p class="muted small">Values for the <code>?</code> marks: {{ sql_params|join(', ') }}
-    – sent separately, so typed text can never change the SQL.</p>{% endif %}
 </section>
 {% endblock %}

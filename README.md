@@ -34,7 +34,7 @@ Roles: **Owner (Admin)**, **Manager**, **Warehouse worker**, **Client** – ever
 | 5 or more functions | Works | Orders with several products and statuses; clients and client card; tasks; warehouse with barcodes; sales report; invoice (.docx / .txt); sign up and e-mail confirmation; password reset; several businesses; backups |
 | Multi-language | Works | English, Russian, Kazakh: the switch **EN / RU / KZ** at the top of every page (`?lang=en`, `?lang=ru`, `?lang=kk`); the site remembers the choice. Translated: menu, home, orders, new order, order page, login. Code: `src/features/i18n.py`, tests: `tests/test_i18n.py` |
 | Search | Works | Clients (name, company, phone), tasks (text, manager, status), warehouse (name, barcode by scanner / camera / typed) |
-| Admin panel | Works | Owner only: Tables, SQL, Audit log, Bans, Reports, Backups, Mail, Invite, My businesses |
+| Admin panel | Works | Owner only: SQL, Audit log, Bans, Reports, Backups, Mail, Invite, My businesses |
 
 ## How to run
 

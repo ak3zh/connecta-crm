@@ -86,9 +86,9 @@ def test_bad_filter_values_are_ignored(client):
     assert count("SELECT COUNT(*) FROM tasks") == 3
 
 
-def test_sql_on_the_page_shows_the_filter(client):
+def test_tasks_page_shows_no_sql(client):
     page = client.get("/tasks?manager=3&status=Done").get_data(as_text=True)
-    assert "WHERE c.business_id = ? AND t.user_id = ? AND t.status = ?" in page and "1, 3, Done" in page
+    assert "SQL used" not in page and "WHERE c.business_id" not in page   # the SQL blocks were removed
 
 
 def test_filter_stays_after_an_action(client):

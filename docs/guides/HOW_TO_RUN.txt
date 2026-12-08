@@ -71,7 +71,7 @@
 - Внизу каждой страницы есть кнопка «Reset demo data» — она возвращает
   все данные к началу. Нажмите её перед выступлением.
 - Порядок показа на защите:
-  Home → New order (создать заказ) → Orders → Tables → Database (ERD) →
+  Home → New order (создать заказ) → Orders → Database (ERD) →
   SQL → Rule tests (Run all tests) → Log in → Tasks / Add client →
   Warehouse → DB check → Audit → Next steps → Reset demo data.
 - Пароль для ВСЕХ демо-аккаунтов на вашем компьютере:  demo1234

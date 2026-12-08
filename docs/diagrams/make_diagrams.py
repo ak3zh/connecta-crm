@@ -230,7 +230,7 @@ def architecture():
                     "#fdecea"))
     body.append(box(100, 840, 600, 250, "GitHub", ["code of all 6 students", "each from his own account",
                                                    "uploaded to the server"], "#f3e8fd"))
-    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["237 automatic tests (fake mail server,", "a fresh test database for every test)"],
+    body.append(box(960, 1260, 880, 200, "Tests: pytest", ["238 automatic tests (fake mail server,", "a fresh test database for every test)"],
                     "#eef2f7"))
     body.append(arrow(700, 300, 960, 300, "HTTPS request", both=False, lx=720, ly=285))
     body.append(arrow(960, 420, 700, 420, "HTML page", lx=740, ly=455))

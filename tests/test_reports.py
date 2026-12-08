@@ -37,14 +37,12 @@ def test_report_totals_and_managers(client):
     html = page(client)
     assert "210,500 ₸" in html and "52,625 ₸" in html                   # revenue and the average of 4 orders
     assert "191,500 ₸" in html and "19,000 ₸" in html and "2026-10" in html
-    assert ("FROM v_sales_by_manager_month WHERE business_id = 1 AND month BETWEEN &#39;2026-10&#39; AND &#39;2026-10&#39;"
-            in html)                                                    # quotes as HTML; only the chosen business (2.9)
 
 
 def test_cancelled_orders_are_not_sales(client):
     run("UPDATE orders SET status = 'Cancelled' WHERE order_id = 5003")   # Timur's only order
     html = page(client)
-    assert "Timur Manager" not in html.split("Sales per manager")[1].split("SQL used")[0]
+    assert "Timur Manager" not in html.split("Sales per manager")[1].split("Top products")[0]
     assert "191,500 ₸" in html and '<div class="num" data-count="1">1</div><div class="label">Cancelled' in html
 
 

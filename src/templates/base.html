@@ -1,4 +1,4 @@
-{% from "_ui.html" import icon %}
+{% from "_ui.html" import icon, avatar %}
 <!doctype html>
 <html lang="{{ current_lang() if current_lang is defined else 'en' }}">
 <head>
@@ -20,7 +20,7 @@
 
   {# Main pages (in demo order) and the pages of the team features (features/*.py) #}
   {% set MAIN = [('home', 'Home', 'home'), ('new_order', 'New order', 'plus'), ('orders', 'Orders', 'list'),
-                 ('tables', 'Tables', 'table'), ('database', 'Database', 'database'), ('sql_page', 'SQL', 'code'),
+                 ('database', 'Database', 'database'), ('sql_page', 'SQL', 'code'),
                  ('rule_tests', 'Rule tests', 'shield'), ('next_steps', 'Next steps', 'arrow')] %}
   {% set TEAM_ICONS = {'tasks.tasks_page': 'check', 'tasks.new_client': 'user-plus', 'check.check_page': 'search',
                        'warehouse.dashboard': 'box', 'access.audit': 'eye'} %}
@@ -69,6 +69,11 @@
         <details class="nav-more">
           <summary class="{{ 'active' if team_open }}">{{ icon('team', 16) }}{{ tr('Team') }} {{ icon('chevron', 14) }}</summary>
           <div class="nav-menu">
+            {# The 6 students who made the project (TEAM in app.py) #}
+            <div class="nav-team">
+              <p class="label-small">{{ tr('Project team') }}</p>
+              {% for name in TEAM %}<span class="nav-team-person">{{ avatar(name) }} {{ name }}</span>{% endfor %}
+            </div>
             {% for endpoint, label in team_links %}
               <a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint == endpoint }}">
                 {{ icon(TEAM_ICONS.get(endpoint, 'arrow'), 16) }}{{ tr(label) }}

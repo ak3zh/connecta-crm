@@ -48,8 +48,6 @@
   {% else %}
     <div class="empty"><div class="empty-icon">📊</div><strong>No sales in this period</strong></div>
   {% endif %}
-  <p class="label-small">SQL used (from the VIEW v_sales_by_manager_month)</p>
-  <pre class="sql">{{ manager_sql }}</pre>
 </section>
 
 <div class="two-cols">
@@ -66,8 +64,6 @@
       {% endfor %}
     </div>
     {% else %}<p class="muted">No products sold in this period.</p>{% endif %}
-    <p class="label-small">SQL used (from the VIEW v_product_sales)</p>
-    <pre class="sql">{{ products_sql }}</pre>
   </section>
 
   <section class="card">
@@ -88,8 +84,6 @@
     </table>
     </div>
     {% else %}<p class="muted">No clients bought in this period.</p>{% endif %}
-    <p class="label-small">SQL used (from the VIEW v_client_sales)</p>
-    <pre class="sql">{{ clients_sql }}</pre>
   </section>
 </div>
 

@@ -57,7 +57,7 @@ def test_print_house_stays_empty_and_businesses_are_apart(big):
 
 
 def test_pages_work_with_the_bigger_data(big):
-    for url in ("/", "/orders", "/clients", "/tasks", "/reports", "/tables", "/orders/history", "/orders/6001"):
+    for url in ("/", "/orders", "/clients", "/tasks", "/reports", "/orders/history", "/orders/6001"):
         assert big.get(url).status_code == 200, url
 
 

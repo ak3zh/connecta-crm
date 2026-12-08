@@ -35,9 +35,10 @@ ORDER_FORM = {"client_id": "104", "user_id": "3", "order_date": "2026-10-29", "d
 
 
 def test_every_page_returns_200(client):
-    for url in ["/", "/orders/new", "/orders", "/orders/5001", "/tables", "/database",
+    for url in ["/", "/orders/new", "/orders", "/orders/5001", "/database",
                 "/sql", "/tests", "/next", "/static/erd.png", "/static/style.css"]:
         assert client.get(url).status_code == 200, url
+    assert client.get("/tables").status_code == 404              # the Tables page was removed
     assert client.post("/tests", data={"test": "all"}).status_code == 200
     assert client.get("/orders/9999").status_code == 404
 

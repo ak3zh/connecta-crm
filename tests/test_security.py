@@ -50,7 +50,7 @@ def test_only_the_admin_sees_the_audit(client):
 def test_menu_shows_audit_and_bans_only_to_the_admin(client):
     page = text(client.get("/"))                                     # guest
     assert 'href="/audit"' not in page and 'href="/audit/bans"' not in page
-    assert 'href="/tables"' in page                                  # the rest of the demo stays open
+    assert 'href="/database"' in page                                # the rest of the demo stays open
     log_in(client, "user", 1, "Aida Owner", "Admin")
     page = text(client.get("/"))
     assert 'href="/audit"' in page and 'href="/audit/bans"' in page
@@ -151,4 +151,15 @@ def test_admin_unlocks_a_login(client):
 def test_report_filter_ignores_bad_values(client):
     log_in(client, "user", 1, "Aida Owner", "Admin")
     page = text(client.get("/audit/bans?kind=x';DROP TABLE audit_log;--"))
-    assert "No bans yet" in page and "DROP" not in page.split("SQL used")[1]
+    assert "No bans yet" in page and "DROP" not in page
+
+
+def test_no_sql_blocks_and_team_in_the_team_menu(client):
+    log_in(client, "user", 1, "Aida Owner", "Admin")
+    for url in ("/", "/orders/5001", "/tasks", "/clients", "/reports", "/business", "/audit/bans"):
+        page = text(client.get(url))
+        assert "SQL used" not in page, url                           # the "SQL used" blocks were removed
+    page = text(client.get("/"))
+    assert "team-avatars" not in page                                # no team avatars on Home ...
+    menu = page.split('class="nav-menu"')[1].split("</details>")[0]
+    assert "Project team" in menu and "Akezhan Bekov" in menu and "Jamalov Dias" in menu   # ... they are in the Team menu

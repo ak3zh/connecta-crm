@@ -153,6 +153,11 @@ html.spotlight-on body::before { opacity: 1; }
 .nav-menu a { display: flex; width: 100%; }
 .nav-menu .who { margin-left: auto; font-size: 0.85em; color: var(--muted); }
 .nav-menu a.active .who { color: #d1d5db; }
+/* "Team" menu: the 6 students at the top, then the pages of their features */
+.nav-team { padding: 6px 10px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.nav-team .label-small { margin: 2px 0 8px; }
+.nav-team-person { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 0.9em; white-space: nowrap; }
+.nav-team-person .avatar { width: 26px; height: 26px; font-size: 0.7em; }
 
 /* Language: a small button EN ▾ that opens the list of languages */
 .lang-switch > summary {
@@ -222,9 +227,6 @@ html.spotlight-on body::before { opacity: 1; }
 .home-grid { grid-template-columns: 1fr 1.6fr; }     /* the tasks table needs more room than the chart */
 @media (max-width: 900px) { .two-cols { grid-template-columns: 1fr; } }
 .scroll { overflow-x: auto; }
-/* Tables page: a table with many rows scrolls inside its card; the header row stays visible */
-.scroll-tall { max-height: 560px; overflow-y: auto; }
-.scroll-tall th { position: sticky; top: 0; z-index: 1; background: linear-gradient(var(--hover), var(--hover)), var(--card); }
 .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; align-items: center; }
 
@@ -257,9 +259,6 @@ main > :nth-child(n+5) { animation-delay: 240ms; }
 .hero .lead { max-width: 720px; margin: 0 auto 22px; }
 .grad { background: linear-gradient(to right, var(--blue), var(--blue-light), #06b6d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero-buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 14px; }
-.team-avatars { display: flex; justify-content: center; }
-.team-avatars .avatar { width: 38px; height: 38px; font-size: 0.8em; margin-left: -8px; border: 2px solid var(--bg); }
-.team-avatars .avatar:first-child { margin-left: 0; }
 @media (max-width: 700px) { .hero h1 { font-size: 2.3em; } }
 
 .counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 20px 0; }

@@ -31,9 +31,6 @@ app.config["DEMO_MODE"] = os.environ.get("DEMO_MODE") == "1"
 # so the login pages do not show the hint "demo1234" (only a local copy shows it).
 app.config["PUBLIC_SITE"] = os.environ.get("SITE_URL", "").startswith("https://")
 
-TABLES = ["businesses", "users", "business_members", "clients", "products", "orders", "order_items", "order_status_history", "tasks",
-          "task_dependencies", "password_resets", "account_tokens", "account_archive", "audit_log"]
-
 # ---------- small helpers ----------
 
 @app.template_filter("money")
@@ -126,6 +123,7 @@ WHERE m.business_id = ? AND m.role = 'Manager' ORDER BY u.user_id"""
 
 TEAM = ["Akezhan Bekov", "Zhengilmes Aslanbek", "Bekberdiuly Almas",
         "Zhumash Assylbek", "Kozlov Danil", "Jamalov Dias"]
+app.jinja_env.globals["TEAM"] = TEAM            # shown at the top of the "Team" menu (base.html)
 
 
 @app.route("/")
@@ -145,8 +143,7 @@ def home():
     by_status = conn.execute(STATUS_SQL, (biz,)).fetchall()
     conn.close()
     biggest = max([row["revenue"] for row in by_status] or [1])        # the longest bar = 100%
-    return render_template("home.html", counts=counts, tasks=tasks, tasks_sql=OPEN_TASKS_SQL.replace("?", str(biz)),
-                           by_status=by_status, biggest=biggest, status_sql=STATUS_SQL.replace("?", str(biz)), team=TEAM)
+    return render_template("home.html", counts=counts, tasks=tasks, by_status=by_status, biggest=biggest)
 
 
 # ---------- 2. New order (THE MAIN ACTION) ----------
@@ -243,8 +240,8 @@ def order_page(order_id):
     lines = conn.execute(LINES_SQL, (order_id,)).fetchall()
     history = conn.execute(HISTORY_SQL, (order_id,)).fetchall()
     conn.close()
-    return render_template("order.html", order=order, lines=lines, lines_sql=LINES_SQL,
-                           history=history, history_sql=HISTORY_SQL, next_status=NEXT_STATUS[order["status"]])
+    return render_template("order.html", order=order, lines=lines,
+                           history=history, next_status=NEXT_STATUS[order["status"]])
 
 
 # LEFT JOIN: a row with changed_by = NULL (demo mode) is still shown
@@ -285,31 +282,6 @@ def change_status(order_id):
             flash(f"{explain(error)} Nothing was changed (ROLLBACK).", "error")
     conn.close()
     return redirect(url_for("order_page", order_id=order_id))
-
-
-# ---------- 4. Tables ----------
-
-def table_info(conn, name):
-    """Columns (with PK / FK / UNIQUE info) and all rows of one table."""
-    fks = {fk["from"]: fk["table"] for fk in conn.execute(f"PRAGMA foreign_key_list({name})")}
-    unique = set()
-    for index in conn.execute(f"PRAGMA index_list({name})"):
-        if index["unique"] and index["origin"] == "u":        # "u" = UNIQUE written in CREATE TABLE
-            unique.update(col["name"] for col in conn.execute(f'PRAGMA index_info("{index["name"]}")'))
-    columns = [{"name": col["name"], "type": col["type"], "pk": col["pk"] > 0, "fk": fks.get(col["name"]),
-                "unique": col["name"] in unique, "notnull": bool(col["notnull"])}
-               for col in conn.execute(f"PRAGMA table_info({name})")]
-    rows = conn.execute(f"SELECT * FROM {name}").fetchall()
-    return {"name": name, "columns": columns, "rows": rows}
-
-
-@app.route("/tables")
-def tables():
-    conn = db.connect()
-    info = [table_info(conn, name) for name in TABLES]
-    managers = conn.execute("SELECT user_id, full_name FROM users WHERE role = 'Manager'").fetchall()
-    conn.close()
-    return render_template("tables.html", tables=info, managers=managers)
 
 
 # ---------- 5. Database ----------

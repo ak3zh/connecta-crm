@@ -298,7 +298,7 @@ def new_client():
                 # User flow (Assylbek): straight to the card of the new client, with the next steps on it
                 if "flow.client_card" in current_app.view_functions:
                     return redirect(url_for("flow.client_card", client_id=client_id))
-                return redirect(url_for("tables") + "#clients")
+                return redirect(url_for("home"))
             except sqlite3.IntegrityError as e:
                 duplicates = []                          # the database has the last word: show its rule
                 if "UNIQUE" in str(e):

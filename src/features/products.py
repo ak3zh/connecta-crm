@@ -16,17 +16,17 @@ bp = Blueprint("products", __name__)
 
 
 def next_page():
-    """Where to go after saving: Tables (the owner), else the Warehouse page, else Home –
+    """Where to go after saving: the Warehouse page, else Home –
     never a page that would say "Access denied" (user flow)."""
     try:
         from features.access import can_open
         login = session.get("login")
-        for endpoint, anchor in (("tables", "#products"), ("warehouse.dashboard", "")):
+        for endpoint, anchor in (("warehouse.dashboard", ""),):
             if endpoint in current_app.view_functions and can_open(login, endpoint):
                 return url_for(endpoint) + anchor
         return url_for("home")
     except ImportError:
-        return url_for("tables") + "#products"
+        return url_for("home")
 
 
 @bp.route("/products/new", methods=["GET", "POST"])
