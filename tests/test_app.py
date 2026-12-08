@@ -201,8 +201,19 @@ def test_cancel_returns_products_to_stock(client):
     assert count("SELECT COUNT(*) FROM order_status_history WHERE order_id = 5003 AND new_status = 'Cancelled'") == 1
 
 
-def test_home_tasks_can_be_collapsed(client):
+def test_home_tasks_can_be_collapsed(client, monkeypatch):
+    monkeypatch.setitem(crm.app.config, "DEMO_MODE", True)        # no login needed
     page = client.get("/").get_data(as_text=True)
     assert 'aria-controls="tasks-list"' in page and 'id="tasks-list"' in page and "Collapse" in page
     page = client.get("/?lang=ru").get_data(as_text=True)
     assert 'data-closed="Развернуть"' in page and "Свернуть" in page
+
+
+def test_orders_page_has_summary_tabs_and_search(client, monkeypatch):
+    monkeypatch.setitem(crm.app.config, "DEMO_MODE", True)        # no login needed
+    page = client.get("/orders?lang=ru").get_data(as_text=True)
+    assert "Сумма заказов" in page and "Долги клиентов" in page and 'id="table-search"' in page
+    assert "#5004" in page and "#5001" in page and "позиций: 2" in page and "built-in" not in page and 'data-href="/orders/5001"' in page
+    page = client.get("/orders?status=Cancelled").get_data(as_text=True)
+    assert "#5001" not in page and "Нет заказов с этим статусом" in page   # the sample data has no cancelled order
+    assert client.get("/orders?status=Bad").status_code == 200            # an unknown status shows every order

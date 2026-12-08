@@ -85,7 +85,7 @@ document.querySelectorAll("[data-count]").forEach((element) => {
   requestAnimationFrame(step);
 });
 
-// 7. Search on the Tables page: hide rows that do not contain the text
+// 7. Search on the Orders page: hide rows that do not contain the text
 const search = document.getElementById("table-search");
 if (search) {
   search.addEventListener("input", () => {
@@ -97,9 +97,18 @@ if (search) {
       row.hidden = !match;
       if (match) shown++;
     });
-    document.getElementById("search-count").textContent = text ? `${shown} row(s) found` : "";
+    const found = search.dataset.found || "{n} row(s) found";   // the text comes translated from the page
+    document.getElementById("search-count").textContent = text ? found.replace("{n}", shown) : "";
   });
 }
+
+// 7b. A click anywhere on a row with data-href opens it (the number in the row is a normal link too)
+document.querySelectorAll("tr[data-href]").forEach((row) => {
+  row.addEventListener("click", (event) => {
+    if (event.target.closest("a, button, input")) return;
+    location.href = row.dataset.href;
+  });
+});
 
 // 8. Cursor spotlight: a soft glow on the background follows the mouse (the look is in style.css).
 //    Only with a real mouse / touchpad, and not when the person asked the system for less motion.

@@ -249,17 +249,35 @@ def new_order():
 
 @app.route("/orders")
 def orders():
+    """All orders of the business: a summary on top, tabs by status (?status=Paid) and a search over the rows."""
     conn = db.connect()
-    rows = conn.execute("""
-        SELECT o.order_id, o.order_date, c.full_name AS client, u.full_name AS manager,
-               o.status, o.total_amount
-        FROM orders o
-        JOIN clients c ON o.client_id = c.client_id
-        JOIN users u   ON o.user_id = u.user_id
-        WHERE c.business_id = ?
-        ORDER BY o.order_id DESC""", (db.business_id(),)).fetchall()
+    rows = [dict(r) for r in conn.execute(ORDERS_SQL, (db.business_id(),)).fetchall()]
     conn.close()
-    return render_template("orders.html", orders=rows)
+    for r in rows:                     # a delivered order that is not paid in full = a debt (the same as the Debts page)
+        r["owed"] = r["total_amount"] - r["paid"] if r["status"] == "Delivered" and r["paid"] < r["total_amount"] else 0
+    live = [r for r in rows if r["status"] != "Cancelled"]
+    revenue = sum(r["total_amount"] for r in live)
+    summary = {"orders": len(rows), "revenue": revenue, "average": revenue / len(live) if live else 0,
+               "owed": sum(r["owed"] for r in rows)}
+    counts = {s: sum(1 for r in rows if r["status"] == s) for s in ORDER_STATUSES}
+    status = request.args.get("status", "")
+    if status not in ORDER_STATUSES:
+        status = ""
+    shown = [r for r in rows if r["status"] == status] if status else rows
+    return render_template("orders.html", orders=shown, total=len(rows), status=status, counts=counts,
+                           summary=summary, statuses=ORDER_STATUSES)
+
+
+ORDER_STATUSES = ["New", "Paid", "Delivered", "Cancelled"]      # the same values as CHECK (status IN (...))
+ORDERS_SQL = """SELECT o.order_id, o.order_date, o.delivery_date, o.status, o.total_amount,
+       c.full_name AS client, c.company_name, u.full_name AS manager,
+       (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id) AS item_count,
+       (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.order_id = o.order_id) AS paid
+FROM orders o
+JOIN clients c ON o.client_id = c.client_id
+JOIN users u   ON o.user_id = u.user_id
+WHERE c.business_id = ?
+ORDER BY o.order_id DESC"""
 
 
 LINES_SQL = """SELECT oi.order_item_id, p.product_name, oi.quantity, oi.unit_price,

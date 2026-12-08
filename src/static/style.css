@@ -655,3 +655,29 @@ tr.picked td { background: var(--green-bg); }
 details > summary { cursor: pointer; }
 .vat-choice label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0 12px 0 0; }
 .vat-choice input[type="radio"] { width: auto; margin: 0; }
+
+/* ===== Orders page ===== */
+.page-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; }
+.page-head p { margin-top: 0; }
+.orders-summary { margin-top: 8px; }
+.counter-bad .num { color: var(--red-tx); background: none; -webkit-text-fill-color: currentColor; }
+.orders-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.orders-tools .tabs { margin: 0; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot-New { background: var(--blue-light); } .dot-Paid { background: #f59e0b; }
+.dot-Delivered { background: #10b981; } .dot-Cancelled { background: var(--bad); }
+.search-box { position: relative; display: flex; align-items: center; flex: 0 1 330px; margin: 0; }
+.search-box svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.search-box input { margin: 0; padding-left: 38px; width: 100%; }
+#search-count:empty { display: none; }
+.orders-table td { vertical-align: middle; padding-top: 12px; padding-bottom: 12px; }
+.orders-table .person { display: flex; align-items: center; gap: 10px; }
+.orders-table .person strong { font-weight: 600; }
+.orders-table td .person .avatar { margin: 0; }
+.order-no { font-weight: 700; text-decoration: none; font-variant-numeric: tabular-nums; }
+.order-no:hover { text-decoration: underline; }
+.owed { color: var(--red-tx); font-weight: 600; }
+.row-arrow { width: 28px; padding-left: 0; color: var(--muted); }
+.row-arrow svg { transform: rotate(-90deg); opacity: 0; transition: opacity 120ms ease-out, transform 120ms ease-out; }
+.click-row:hover .row-arrow svg { opacity: 1; transform: rotate(-90deg) translateY(3px); }
+@media (max-width: 700px) { .search-box { flex-basis: 100%; } }
