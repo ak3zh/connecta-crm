@@ -12,7 +12,6 @@
     <a class="btn btn-big" href="{{ url_for('new_order') }}">{{ icon('plus') }} {{ tr('Create a new order') }}</a>
     <a class="btn btn-big btn-outline" href="{{ url_for('database') }}">{{ icon('database') }} {{ tr('See the database') }}</a>
   </div>
-  <p class="muted small">🇰🇿 {{ tr('Prices in tenge (₸) · phones +7 · made by 6 students of KBTU') }}</p>
 </section>
 
 {# User flow (features/flow.py, Assylbek): the first steps of a new business #}
@@ -76,10 +75,18 @@
     </div>
   </section>
 
-  <section class="card">
-    <h2>{{ icon('check') }} {{ tr('Open and overdue tasks') }}</h2>
+  <section class="card" id="tasks-card">
+    <div class="card-head">
+      <h2>{{ icon('check') }} {{ tr('Open and overdue tasks') }}{% if tasks %} <span class="muted small">· {{ tasks|length }}</span>{% endif %}</h2>
+      {% if tasks %}
+        {# Collapse button (static/app.js): hides the table; the choice is saved in this browser #}
+        <button class="btn btn-small btn-outline collapse-btn" type="button" aria-expanded="true" aria-controls="tasks-list"
+                data-save="home-tasks" data-open="{{ tr('Collapse') }}" data-closed="{{ tr('Expand') }}">
+          {{ icon('chevron') }} <span class="collapse-label">{{ tr('Collapse') }}</span></button>
+      {% endif %}
+    </div>
     {% if tasks %}
-      <table>
+      <table id="tasks-list">
         <tr><th>{{ tr('Task') }}</th><th>{{ tr('Client') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Status') }}</th></tr>
         {% for t in tasks %}
           <tr>

@@ -647,6 +647,8 @@ tr.picked td { background: var(--green-bg); }
 .export-card .btn { margin-top: auto; align-self: flex-start; }
 .card-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .card-head h2 { margin-bottom: 6px; }
+.collapse-btn svg { transition: transform .2s; transform: rotate(180deg); }   /* arrow up = "collapse" */
+.collapse-btn[aria-expanded="false"] svg { transform: none; }                 /* arrow down = "expand" */
 .cost-form { flex-wrap: nowrap; }
 .cost-form input { max-width: 110px; margin: 0; }
 .cost-form select { max-width: 200px; margin: 0; }

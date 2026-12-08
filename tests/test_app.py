@@ -199,3 +199,10 @@ def test_cancel_returns_products_to_stock(client):
     page = client.post("/orders/5003/status", data={"status": "Cancelled"}, follow_redirects=True).get_data(as_text=True)
     assert status(5003) == "Cancelled" and stock(4) == 27 and "products returned to stock" in page
     assert count("SELECT COUNT(*) FROM order_status_history WHERE order_id = 5003 AND new_status = 'Cancelled'") == 1
+
+
+def test_home_tasks_can_be_collapsed(client):
+    page = client.get("/").get_data(as_text=True)
+    assert 'aria-controls="tasks-list"' in page and 'id="tasks-list"' in page and "Collapse" in page
+    page = client.get("/?lang=ru").get_data(as_text=True)
+    assert 'data-closed="Развернуть"' in page and "Свернуть" in page

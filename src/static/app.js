@@ -33,6 +33,23 @@ document.querySelectorAll(".toast").forEach((toast) => {
   }
 });
 
+// 4b. "Collapse" buttons: hide or show a block (aria-controls = its id). The choice is saved in this browser.
+document.querySelectorAll(".collapse-btn").forEach((button) => {
+  const block = document.getElementById(button.getAttribute("aria-controls"));
+  const key = "collapsed:" + button.dataset.save;
+  const show = (open) => {
+    block.hidden = !open;
+    button.setAttribute("aria-expanded", open);
+    button.querySelector(".collapse-label").textContent = open ? button.dataset.open : button.dataset.closed;
+  };
+  try { if (localStorage.getItem(key) === "1") show(false); } catch (e) {}
+  button.addEventListener("click", () => {
+    const open = block.hidden;
+    show(open);
+    try { open ? localStorage.removeItem(key) : localStorage.setItem(key, "1"); } catch (e) {}
+  });
+});
+
 // 5. Tooltips: PK / FK / UNIQUE badges explain themselves; any element with data-tip="..." too
 const TIPS = { pk: "Primary key: the unique ID of each row", fk: "Foreign key: points to the primary key of another table",
                uq: "UNIQUE: two rows cannot have the same value" };
