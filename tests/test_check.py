@@ -6,7 +6,7 @@ from contextlib import closing
 import pytest
 
 import db
-from conftest import count
+from conftest import count, sqlite_only
 
 ADMIN = {"kind": "user", "id": 1, "name": "Aida Owner", "role": "Admin"}
 MANAGER = {"kind": "user", "id": 2, "name": "Dana Manager", "role": "Manager"}
@@ -30,6 +30,7 @@ def test_structure_and_health(client):
     assert "no orphan rows" in page and ">ok<" in page
 
 
+@sqlite_only                     # checks SQLite text of the rules (GLOB, trigger syntax)
 def test_column_rules_are_shown(client):
     log_in(client, ADMIN)
     page = client.get("/check").get_data(as_text=True)
@@ -191,6 +192,7 @@ def test_warehouse_sign_in_checks_employee_archive(client):
     assert browser.get("/warehouse/").status_code == 200
 
 
+@sqlite_only                     # checks SQLite text of the rules (GLOB, trigger syntax)
 def test_if_audit_write_fails_the_account_change_is_rolled_back(client):
     log_in(client, ADMIN)
     with closing(db.connect()) as conn:
