@@ -1,4 +1,4 @@
-"""Checks for the Warehouse (Danil): register with a hashed password, create product, receive stock,
+"""Checks for the Warehouse (Danil): no open registration (the Admin invites), create product, receive stock,
 search / filter the products, find a product by its barcode."""
 import sqlite3
 
@@ -24,22 +24,13 @@ def test_page_needs_login(client):
     assert stock(2) == 8                                                   # nothing changed
 
 
-def test_register_saves_only_a_hash(client):
-    page = client.post("/warehouse/register", data=NEW, follow_redirects=True).get_data(as_text=True)
-    assert "Account created" in page
-    assert count("SELECT COUNT(*) FROM users WHERE email = 'new@example.kz' AND role = 'Warehouse' "
-                 "AND password_hash LIKE 'scrypt:%'") == 1
-    assert count("SELECT COUNT(*) FROM users WHERE password_hash LIKE '%secret123%'") == 0
-    assert "Existing products" in log_in(client, "new@example.kz", "secret123").get_data(as_text=True)
-
-
-def test_bad_registration_is_rejected(client):
-    for data, text in [(dict(NEW, email="store@example.kz"), "UNIQUE rule"),
-                       (dict(NEW, email="not-an-email"), "CHECK rule"),
-                       (dict(NEW, password="short"), "at least 8")]:
-        assert text in client.post("/warehouse/register", data=data).get_data(as_text=True), text
-    assert count("SELECT COUNT(*) FROM users") == 4
-    assert "Wrong email or password" in log_in(client, "dana@example.kz").get_data(as_text=True)   # a manager
+def test_open_registration_is_closed(client):
+    """Nobody can make himself a storekeeper: the account comes only from the Admin (Invite, test_accounts.py)."""
+    page = client.get("/warehouse/register").get_data(as_text=True)
+    assert "comes from the owner" in page and 'name="password"' not in page     # no form to fill in
+    assert client.post("/warehouse/register", data=NEW).status_code == 405
+    assert count("SELECT COUNT(*) FROM users WHERE email = 'new@example.kz'") == 0
+    assert "Ask the owner for an invitation" in client.get("/warehouse/login").get_data(as_text=True)
 
 
 def test_create_product_and_price_zero(client):

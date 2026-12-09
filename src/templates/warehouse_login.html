@@ -8,7 +8,7 @@
   <label>Password <input type="password" name="password" autocomplete="current-password"></label>
   <div class="buttons">
     <button class="btn">Log in</button>
-    <a href="{{ url_for('warehouse.register') }}">New employee? Register</a>
+    <a href="{{ url_for('warehouse.register') }}">{{ tr("New employee? Ask the owner for an invitation") }}</a>
     {% if password_reset_link is defined %}<a href="{{ password_reset_link }}">Forgot password?</a>{% endif %}
   </div>
   {% if not config.PUBLIC_SITE %}<p class="muted small">Sample account: <code>store@example.kz</code> / <code>demo1234</code></p>{% endif %}

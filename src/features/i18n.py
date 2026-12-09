@@ -45,6 +45,18 @@ WORDS = {
     "Language": ("Язык", "Тіл"),
     "Light / dark theme": ("Светлая / тёмная тема", "Жарық / қараңғы тақырып"),
     "Log in": ("Войти", "Кіру"),
+    "New employee? Ask the owner for an invitation": ("Новый сотрудник? Попросите владельца прислать приглашение",
+                                                      "Жаңа қызметкерсіз бе? Иесінен шақыру сұраңыз"),
+    "A warehouse account comes from the owner": ("Аккаунт склада выдаёт владелец", "Қойма аккаунтын иесі береді"),
+    "There is no open registration: nobody can make himself a storekeeper.": (
+        "Открытой регистрации нет: стать кладовщиком самому нельзя.",
+        "Ашық тіркелу жоқ: өз бетіңізше қоймашы бола алмайсыз."),
+    "Ask the owner (Admin) of your business to invite you: Invite → role Warehouse. You get an e-mail with a link, "
+    "confirm it and choose your password.": (
+        "Попросите владельца (Admin) вашего бизнеса пригласить вас: «Пригласить» → роль Warehouse. Вам придёт письмо "
+        "со ссылкой: подтвердите e-mail и придумайте пароль.",
+        "Бизнесіңіздің иесінен (Admin) шақыру сұраңыз: «Шақыру» → Warehouse рөлі. Сізге сілтемесі бар хат келеді: "
+        "e-mail-ді растап, құпиясөз ойлап табыңыз."),
     "Log out": ("Выйти", "Шығу"),
     "Switch": ("Сменить", "Ауыстыру"),
     "The business you work in now": ("Бизнес, в котором вы работаете сейчас", "Қазір жұмыс істейтін бизнесіңіз"),

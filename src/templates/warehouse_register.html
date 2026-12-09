@@ -1,20 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Warehouse registration{% endblock %}
+{% block title %}Warehouse account{% endblock %}
 {% block presenter %}Student 5 – Kozlov Danil{% endblock %}
 {% block content %}
-<h1>Register a warehouse employee</h1>
-{% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
+<h1>{{ tr("A warehouse account comes from the owner") }}</h1>
 
 <div class="narrow">
-  <form class="card" method="post">
-    <label>Full name <input name="full_name" value="{{ form.full_name }}"></label>
-    <label>Email <input name="email" value="{{ form.email }}" autocomplete="username"></label>
-    <label>Password (8 or more characters) <input type="password" name="password" autocomplete="new-password"></label>
+  <div class="card">
+    <p>{{ tr("There is no open registration: nobody can make himself a storekeeper.") }}</p>
+    <p>{{ tr("Ask the owner (Admin) of your business to invite you: Invite → role Warehouse. You get an e-mail with a link, confirm it and choose your password.") }}</p>
     <div class="buttons">
-      <button class="btn">Register</button>
-      <a href="{{ url_for('warehouse.login') }}">Already registered? Log in</a>
+      <a class="btn" href="{{ url_for('warehouse.login') }}">{{ tr("Log in") }}</a>
     </div>
-  </form>
-
+  </div>
 </div>
 {% endblock %}

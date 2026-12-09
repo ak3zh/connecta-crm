@@ -1,7 +1,8 @@
 """Warehouse – Danil (Testing, Analytics & Integration).
 
 A warehouse employee:
-  - registers (a new row in USERS with role 'Warehouse'; the password is saved only as a hash);
+  - gets his account from the Admin of the business (Invite, features/accounts.py): there is no open registration,
+    so a stranger cannot make himself a storekeeper and see the stock and the cost prices;
   - logs in with email + password;
   - searches and filters the products: by name or barcode, low stock / out of stock, sorted;
   - SCANS a barcode (a USB scanner types the 13 digits + Enter, or the phone/laptop camera reads it,
@@ -15,7 +16,7 @@ import sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from markupsafe import Markup
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import check_password_hash
 
 import db
 
@@ -33,14 +34,6 @@ SORTS = {"id": ("ID", "product_id"),
          "name": ("Name A–Z", "product_name"),
          "stock": ("Stock: lowest first", "stock_quantity, product_name"),
          "price": ("Price: highest first", "price DESC, product_name")}
-
-
-def has_businesses(conn):
-    try:
-        conn.execute("SELECT 1 FROM business_members LIMIT 1")
-        return True
-    except sqlite3.Error:
-        return False
 
 
 def staff_logged_in():
@@ -139,42 +132,12 @@ def dashboard():
                            barcode_svg=barcode_svg)
 
 
-@bp.route("/register", methods=["GET", "POST"])
+@bp.route("/register")
 def register():
-    form = request.form.to_dict() if request.method == "POST" else {}
-    error = None
-    if request.method == "POST":
-        password = form.get("password", "")
-        if len(password) < 8:
-            # The database cannot check this: it never sees the password, only the hash
-            error = "Password must have at least 8 characters."
-        else:
-            conn = db.connect()
-            user_id = conn.execute("SELECT COALESCE(MAX(user_id), 0) + 1 FROM users").fetchone()[0]
-            try:
-                conn.execute("BEGIN")             # the account + its place in the business: together
-                conn.execute("INSERT INTO users (user_id, full_name, email, role, password_hash) "
-                             "VALUES (?, ?, ?, 'Warehouse', ?)",
-                             (user_id, form.get("full_name", "").strip() or None,
-                              form.get("email", "").strip().lower() or None, generate_password_hash(password)))
-                if has_businesses(conn):          # Database 2.9: he works in the warehouse of business 1
-                    conn.execute("INSERT INTO business_members (business_id, user_id, role) VALUES (1, ?, 'Warehouse')",
-                                 (user_id,))
-                conn.execute("COMMIT")
-                flash(f"Account created: user {user_id} with role Warehouse. Only the password hash was saved.", "ok")
-                return redirect(url_for("warehouse.login"))
-            except sqlite3.IntegrityError as e:
-                conn.execute("ROLLBACK")
-                if "UNIQUE" in str(e):
-                    error = "UNIQUE rule: this email is already registered."
-                elif "email LIKE" in str(e):
-                    error = "CHECK rule: email must look like name@domain.kz."
-                else:
-                    error = "NOT NULL rule: full name and email are required."
-                error += " Nothing was saved."
-            finally:
-                conn.close()
-    return render_template("warehouse_register.html", form=form, error=error)
+    """Closed: nobody can make himself a storekeeper. A warehouse account is made only by the Admin of the business
+    with an invitation (Invite, features/accounts.py): the person confirms his e-mail and chooses his password.
+    The page stays, so an old link explains where to go instead of showing "Not found"."""
+    return render_template("warehouse_register.html")
 
 
 @bp.route("/login", methods=["GET", "POST"])

@@ -108,6 +108,19 @@ def test_admin_invites_an_employee_who_chooses_his_password(client, mailbox):
     assert b"confirmed" in client.get("/accounts/invite").data
 
 
+def test_admin_invites_a_storekeeper(client, mailbox):
+    """The only way to get a warehouse account: the Admin invites (open registration is closed)."""
+    log_in(client, "user", 1, "Aida Owner", "Admin")
+    client.post("/accounts/invite", data={"full_name": "Erlan Store", "email": "erlan@x.kz", "role": "Warehouse"})
+    assert count("SELECT COUNT(*) FROM users u JOIN business_members m ON m.user_id = u.user_id "
+                 "WHERE u.email = 'erlan@x.kz' AND m.business_id = 1 AND m.role = 'Warehouse'") == 1
+    token = re.search(r"token=([\w-]+)", mailbox()).group(1)
+    client.post("/logout")
+    client.post("/account/confirm", data={"token": token, "password": "store1234", "password2": "store1234"})
+    page = client.post("/warehouse/login", data={"email": "erlan@x.kz", "password": "store1234"}, follow_redirects=True)
+    assert "Existing products" in page.get_data(as_text=True)
+
+
 def test_client_forgot_password(client, mailbox):
     client.post("/account/forgot", data={"email": "ARU@example.kz"})
     link = mailbox()
