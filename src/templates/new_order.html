@@ -7,7 +7,7 @@
 
 {% if error %}
   <div class="msg msg-error">
-    <strong>{{ error.rule }}</strong><br>
+    <strong>{{ tr(error.rule) }}</strong><br>
     {{ tr('Failed at:') }} <code>{{ error.step }}</code><br>
     {% if error.sqlite %}SQLite error: <code>{{ error.sqlite }}</code><br>{% endif %}
     <strong>{{ tr('Nothing was saved (ROLLBACK).') }}</strong>

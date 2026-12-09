@@ -12,6 +12,7 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from werkzeug.security import check_password_hash
 
 import db
+from features.i18n import translate as tr
 
 bp = Blueprint("login", __name__)
 
@@ -40,10 +41,11 @@ def staff_login():
                         (typed.lower(), typed.replace(" ", ""))).fetchone()
     conn.close()
     if not password_ok(user, request.form.get("password", "")):
-        flash(WRONG, "error")
+        flash(tr(WRONG), "error")
         return redirect(url_for("login.login_page"))
     session["login"] = {"kind": "user", "id": user["user_id"], "name": user["full_name"], "role": user["role"]}
-    flash(f"Logged in as {user['full_name']} ({user['role']}). The password was checked against its hash.", "ok")
+    flash(tr("Logged in as {name} ({role}). The password was checked against its hash.", name=user['full_name'],
+             role=tr(user['role'])), "ok")
     return redirect(url_for("home"))
 
 
@@ -61,15 +63,15 @@ def client_login():
         flash("This client has no online account yet (password_hash is NULL).", "error")
         return redirect(url_for("login.login_page"))
     if not password_ok(client, request.form.get("password", "")):
-        flash(WRONG, "error")
+        flash(tr(WRONG), "error")
         return redirect(url_for("login.login_page"))
     session["login"] = {"kind": "client", "id": client["client_id"], "name": client["full_name"], "role": "Client"}
-    flash(f"Logged in as client {client['full_name']}.", "ok")
+    flash(tr("Logged in as client {name}.", name=client['full_name']), "ok")
     return redirect(url_for("home"))
 
 
 @bp.route("/logout", methods=["POST"])
 def logout():
     session.pop("login", None)
-    flash("Logged out.", "ok")
+    flash(tr("Logged out."), "ok")
     return redirect(url_for("home"))

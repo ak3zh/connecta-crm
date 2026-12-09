@@ -1,58 +1,58 @@
 {% extends "base.html" %}
 {% from "_ui.html" import avatar %}
-{% block title %}Order history{% endblock %}
+{% block title %}{{ tr("Order history") }}{% endblock %}
 {% block presenter %}Student 2 – Zhengilmes Aslanbek{% endblock %}
 {% block content %}
-<h1>Order history</h1>
-<p class="muted">{% if is_client %}Your orders, the newest first.{% else %}All orders, the newest first.{% endif %}
-  <strong>Repeat</strong> copies an order: the same products at today's prices, as a new order with status New.</p>
+<h1>{{ tr("Order history") }}</h1>
+<p class="muted">{% if is_client %}{{ tr("Your orders, the newest first.") }}{% else %}{{ tr("All orders, the newest first.") }}{% endif %}
+  {{ tr("<strong>Repeat</strong> copies an order: the same products at today's prices, as a new order with status New.") }}</p>
 
 {% if not is_client %}
 <form method="get" action="{{ url_for('reorder.history') }}" class="toolbar">
-  <label class="muted small" for="client">Client</label>
+  <label class="muted small" for="client">{{ tr("Client") }}</label>
   <select name="client_id" id="client" onchange="this.form.submit()">
-    <option value="">– all clients –</option>
+    <option value="">– {{ tr("all clients") }} –</option>
     {% for c in clients %}<option value="{{ c.client_id }}" {{ 'selected' if chosen == c.client_id }}>{{ c.full_name }}</option>{% endfor %}
   </select>
-  <noscript><button class="btn">Show</button></noscript>
+  <noscript><button class="btn">{{ tr("Show") }}</button></noscript>
 </form>
 {% endif %}
 
 {% if last_id %}
   <section class="card repeat-last">
     <div>
-      <h2>Repeat the last order</h2>
-      <p class="muted">The newest order{% if not is_client %} of this client{% endif %} is <strong>#{{ last_id }}</strong>.
-        Check it and save it again in one click.</p>
+      <h2>{{ tr("Repeat the last order") }}</h2>
+      <p class="muted">{% if is_client %}{{ tr("The newest order is <strong>#{id}</strong>.", id=last_id) }}{% else %}{{ tr("The newest order of this client is <strong>#{id}</strong>.", id=last_id) }}{% endif %}
+        {{ tr("Check it and save it again in one click.") }}</p>
     </div>
-    <a class="btn" href="{{ url_for('reorder.repeat_last', client_id=None if is_client else chosen) }}">↻ Repeat last order</a>
+    <a class="btn" href="{{ url_for('reorder.repeat_last', client_id=None if is_client else chosen) }}">↻ {{ tr("Repeat last order") }}</a>
   </section>
 {% elif not is_client %}
-  <p class="muted small">Choose a client to see the button <strong>Repeat last order</strong>.</p>
+  <p class="muted small">{{ tr("Choose a client to see the button <strong>Repeat last order</strong>.") }}</p>
 {% endif %}
 
 <section class="card">
   {% if orders %}
   <div style="overflow-x: auto;">
   <table>
-    <tr><th>Order</th><th>Date</th>{% if not is_client %}<th>Client</th>{% endif %}<th>What was in it</th>
-        <th>Status</th><th class="num-col">Total</th><th></th></tr>
+    <tr><th>{{ tr("Order") }}</th><th>{{ tr("Date") }}</th>{% if not is_client %}<th>{{ tr("Client") }}</th>{% endif %}<th>{{ tr("What was in it") }}</th>
+        <th>{{ tr("Status") }}</th><th class="num-col">{{ tr("Total") }}</th><th></th></tr>
     {% for o in orders %}
       <tr>
         <td><a href="{{ url_for('order_page', order_id=o.order_id) }}">#{{ o.order_id }}</a></td>
         <td class="nowrap">{{ o.order_date }}</td>
         {% if not is_client %}<td class="nowrap">{{ avatar(o.client) }} {{ o.client }}</td>{% endif %}
         <td>{{ o.items or '–' }}</td>
-        <td><span class="status status-{{ o.status }}">{{ o.status }}</span></td>
+        <td><span class="status status-{{ o.status }}">{{ tr(o.status) }}</span></td>
         <td class="num-col">{{ o.total_amount|money }}</td>
-        <td><a class="btn btn-small btn-outline" href="{{ url_for('reorder.preview', order_id=o.order_id) }}">↻ Repeat</a></td>
+        <td><a class="btn btn-small btn-outline" href="{{ url_for('reorder.preview', order_id=o.order_id) }}">↻ {{ tr("Repeat") }}</a></td>
       </tr>
     {% endfor %}
   </table>
   </div>
   {% else %}
-    <div class="empty"><div class="empty-icon">🧾</div><strong>No orders yet</strong>
-      <p class="muted">There is nothing to repeat.</p></div>
+    <div class="empty"><div class="empty-icon">🧾</div><strong>{{ tr("No orders yet") }}</strong>
+      <p class="muted">{{ tr("There is nothing to repeat.") }}</p></div>
   {% endif %}
 </section>
 <style>

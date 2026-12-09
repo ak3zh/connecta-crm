@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Warehouse{% endblock %}
+{% block title %}{{ tr("Warehouse") }}{% endblock %}
 {% block presenter %}Student 5 – Kozlov Danil{% endblock %}
 {# A link to this page that keeps the search / filter / sort unless one of them is changed #}
 {% macro link(q=args.q, stock=args.stock, sort=args.sort, barcode=None) -%}
@@ -12,22 +12,22 @@
   {% if args.sort != 'id' %}<input type="hidden" name="sort" value="{{ args.sort }}">{% endif %}
 {%- endmacro %}
 {% block content %}
-<h1>Warehouse</h1>
-<p class="muted">Logged in as <strong>{{ session.login.name }}</strong> ({{ session.login.role }}).
-  Scan a barcode → the product appears → type how many arrived → stock goes up.</p>
+<h1>{{ tr("Warehouse") }}</h1>
+<p class="muted">{{ tr("Logged in as") }} <strong>{{ session.login.name }}</strong> ({{ tr(session.login.role) }}).
+  {{ tr("Scan a barcode → the product appears → type how many arrived → stock goes up.") }}</p>
 
 <div class="two-cols">
   <section class="card scan-card">
-    <h2>Scan a barcode</h2>
+    <h2>{{ tr("Scan a barcode") }}</h2>
     <form method="get" action="{{ url_for('warehouse.dashboard') }}" id="scan-form">
       {{ keep_view() }}
-      <label>Barcode (13 digits)
+      <label>{{ tr("Barcode (13 digits)") }}
         <input name="barcode" id="barcode" value="{{ code }}" inputmode="numeric" autocomplete="off"
-               placeholder="e.g. 4870123000029" {% if not found %}autofocus{% endif %}>
+               placeholder="{{ tr('e.g.') }} 4870123000029" {% if not found %}autofocus{% endif %}>
       </label>
       <div class="buttons">
-        <button class="btn">Find product</button>
-        <button type="button" class="btn btn-outline" id="camera-btn" hidden>📷 Use camera</button>
+        <button class="btn">{{ tr("Find product") }}</button>
+        <button type="button" class="btn btn-outline" id="camera-btn" hidden>📷 {{ tr("Use camera") }}</button>
       </div>
       <video id="camera" class="camera" hidden playsinline muted></video>
       <p class="muted small" id="camera-msg" aria-live="polite"></p>
@@ -39,12 +39,12 @@
         <div>
           <h3>{{ found.product_name }}</h3>
           <dl class="facts">
-            <dt>Price</dt><dd>{{ found.price|money }}</dd>
-            <dt>In stock now</dt>
+            <dt>{{ tr("Price") }}</dt><dd>{{ found.price|money }}</dd>
+            <dt>{{ tr("In stock now") }}</dt>
             <dd><strong>{{ found.stock_quantity }}</strong>
-              {% if found.stock_quantity == 0 %}<span class="stock-tag out">out of stock</span>
-              {% elif found.stock_quantity < low_stock %}<span class="stock-tag low">low</span>{% endif %}</dd>
-            <dt>Product ID</dt><dd>{{ found.product_id }}</dd>
+              {% if found.stock_quantity == 0 %}<span class="stock-tag out">{{ tr("out of stock") }}</span>
+              {% elif found.stock_quantity < low_stock %}<span class="stock-tag low">{{ tr("low") }}</span>{% endif %}</dd>
+            <dt>{{ tr("Product ID") }}</dt><dd>{{ found.product_id }}</dd>
           </dl>
         </div>
       </div>
@@ -52,85 +52,85 @@
         {{ keep_view() }}
         <input type="hidden" name="barcode" value="{{ found.barcode }}">
         <div class="row">
-          <label>Arrived now
+          <label>{{ tr("Arrived now") }}
             <input type="number" name="arrived" id="arrived" placeholder="10" autofocus
                    data-stock="{{ found.stock_quantity }}">
           </label>
-          <label>Stock after the delivery <input id="after" value="{{ found.stock_quantity }}" readonly></label>
+          <label>{{ tr("Stock after the delivery") }} <input id="after" value="{{ found.stock_quantity }}" readonly></label>
         </div>
-        <div class="buttons"><button class="btn">+ Add to stock</button>
-          <a class="btn btn-outline" href="{{ link() }}">Next scan</a></div>
+        <div class="buttons"><button class="btn">+ {{ tr("Add to stock") }}</button>
+          <a class="btn btn-outline" href="{{ link() }}">{{ tr("Next scan") }}</a></div>
       </form>
     {% elif scan_error %}
-      <div class="msg msg-error">Barcode <code>{{ code }}</code>: {{ scan_error }}</div>
+      <div class="msg msg-error">{{ tr("Barcode") }} <code>{{ code }}</code>: {{ scan_error }}</div>
     {% else %}
-      <p class="muted small">A USB barcode scanner works like a keyboard: it types the 13 digits and presses Enter.
-        No scanner? Type the digits, press <strong>Use camera</strong> (Chrome), or click <strong>Receive</strong> in the list below.</p>
+      <p class="muted small">{{ tr("A USB barcode scanner works like a keyboard: it types the 13 digits and presses Enter. No scanner? Type the digits, press <strong>Use camera</strong> (Chrome), or click <strong>Receive</strong> in the list below.") }}</p>
     {% endif %}
   </section>
 
   <form class="card" id="create" method="post" action="{{ url_for('warehouse.create_product') }}">
-    <h2>Create a new product</h2>
+    <h2>{{ tr("Create a new product") }}</h2>
     {{ keep_view() }}
-    <label>Product name <input name="product_name"></label>
+    <label>{{ tr("Product name") }} <input name="product_name"></label>
     <div class="row">
       {# No min="1" on purpose: the DATABASE must reject price 0, not the browser #}
-      <label>Price (₸) <input type="number" name="price"></label>
-      <label>Stock at start <input type="number" name="stock_quantity" value="0"></label>
+      <label>{{ tr("Price (₸)") }} <input type="number" name="price"></label>
+      <label>{{ tr("Stock at start") }} <input type="number" name="stock_quantity" value="0"></label>
     </div>
-    <label>Barcode <span class="muted small">(empty = automatic shop code 200…)</span>
-      <input name="barcode" value="{{ new_code }}" inputmode="numeric" autocomplete="off" placeholder="13 digits or empty">
+    <label>{{ tr("Barcode") }} <span class="muted small">({{ tr("empty = automatic shop code 200…") }})</span>
+      <input name="barcode" value="{{ new_code }}" inputmode="numeric" autocomplete="off" placeholder="{{ tr('13 digits or empty') }}">
     </label>
-    <div class="buttons"><button class="btn">Create product</button></div>
-    <p class="muted small">Rules in the database: <code>CHECK (price &gt; 0)</code>,
+    <div class="buttons"><button class="btn">{{ tr("Create product") }}</button></div>
+    <p class="muted small">{{ tr("Rules in the database:") }} <code>CHECK (price &gt; 0)</code>,
       <code>barcode NOT NULL UNIQUE</code>, <code>CHECK (length(barcode) = 13)</code></p>
   </form>
 </div>
 
 <section class="card">
-  <h2>Existing products</h2>
+  <h2>{{ tr("Existing products") }}</h2>
   <form method="get" action="{{ url_for('warehouse.dashboard') }}" class="toolbar" id="search-form">
-    <input type="search" name="q" value="{{ args.q }}" placeholder="Search by name or barcode…" aria-label="Search">
+    <input type="search" name="q" value="{{ args.q }}" placeholder="{{ tr('Search by name or barcode…') }}" aria-label="{{ tr('Search') }}">
     {% if args.stock != 'all' %}<input type="hidden" name="stock" value="{{ args.stock }}">{% endif %}
     <select name="sort" id="sort" aria-label="Sort">
       {% for key, (label, sql) in sorts.items() %}
-        <option value="{{ key }}" {{ 'selected' if args.sort == key }}>{{ label }}</option>
+        <option value="{{ key }}" {{ 'selected' if args.sort == key }}>{{ tr(label) }}</option>
       {% endfor %}
     </select>
-    <button class="btn">Search</button>
-    {% if args.q %}<a href="{{ link(q=None) }}" class="btn btn-outline">Clear</a>{% endif %}
+    <button class="btn">{{ tr("Search") }}</button>
+    {% if args.q %}<a href="{{ link(q=None) }}" class="btn btn-outline">{{ tr("Clear") }}</a>{% endif %}
   </form>
 
   <nav class="tabs" aria-label="Stock filter">
     {% for key, (label, sql) in filters.items() %}
-      <a href="{{ link(stock=key) }}" class="{{ 'active' if args.stock == key }}">{{ label }} <span class="count">{{ counts[key] }}</span></a>
+      <a href="{{ link(stock=key) }}" class="{{ 'active' if args.stock == key }}">{{ tr(label) }} <span class="count">{{ counts[key] }}</span></a>
     {% endfor %}
   </nav>
-  <p class="muted small">Showing {{ products|length }} of {{ counts.all }} products{% if args.q %} matching “{{ args.q }}”{% endif %}.</p>
+  <p class="muted small">{{ tr("Showing {shown} of {total} products", shown=products|length, total=counts.all) }}{% if args.q %} · “{{ args.q }}”{% endif %}</p>
 
   {% if products %}
   <table>
-    <tr><th>ID</th><th>Product</th><th>Barcode</th><th class="num-col">Price</th><th class="num-col">In stock</th><th></th></tr>
+    <tr><th>ID</th><th>{{ tr("Product") }}</th><th>{{ tr("Barcode") }}</th><th class="num-col">{{ tr("Price") }}</th><th class="num-col">{{ tr("In stock") }}</th><th></th></tr>
     {% for p in products %}
       <tr class="{{ 'picked' if found and found.product_id == p.product_id }}">
         <td>{{ p.product_id }}</td><td>{{ p.product_name }}</td>
         <td><code>{{ p.barcode }}</code></td>
         <td class="num-col">{{ p.price|money }}</td>
         <td class="num-col">{{ p.stock_quantity }}
-          {% if p.stock_quantity == 0 %}<span class="stock-tag out">out</span>
-          {% elif p.stock_quantity < low_stock %}<span class="stock-tag low">low</span>{% endif %}</td>
-        <td><a class="btn btn-small btn-outline" href="{{ link(barcode=p.barcode) }}#found">Receive</a></td>
+          {% if p.stock_quantity == 0 %}<span class="stock-tag out">{{ tr("out") }}</span>
+          {% elif p.stock_quantity < low_stock %}<span class="stock-tag low">{{ tr("low") }}</span>{% endif %}</td>
+        <td><a class="btn btn-small btn-outline" href="{{ link(barcode=p.barcode) }}#found">{{ tr("Receive") }}</a></td>
       </tr>
     {% endfor %}
   </table>
   {% else %}
     <div class="empty"><div class="empty-icon">📦</div>
-      <p><strong>No products found.</strong></p>
-      <p class="muted"><a href="{{ link(q=None, stock='all') }}">Show all products</a></p></div>
+      <p><strong>{{ tr("No products found.") }}</strong></p>
+      <p class="muted"><a href="{{ link(q=None, stock='all') }}">{{ tr("Show all products") }}</a></p></div>
   {% endif %}
 </section>
 
 <script>
+  const T = {{ {"camera": "📷 " ~ tr("Use camera"), "stop": tr("Stop camera"), "hold": tr("Hold the barcode in front of the camera…"), "noean": tr("This browser cannot read EAN-13 barcodes. Type the digits instead."), "nocam": tr("The camera is not available:")}|tojson }};
   // Sort: the list changes as soon as another order is chosen
   document.getElementById("sort").addEventListener("change", function () { this.form.submit(); });
 
@@ -152,19 +152,19 @@
     const stop = function () {
       clearInterval(timer);
       if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
-      stream = null; video.hidden = true; cameraBtn.textContent = "📷 Use camera";
+      stream = null; video.hidden = true; cameraBtn.textContent = T.camera;
     };
     cameraBtn.addEventListener("click", async function () {
       if (stream) { stop(); msg.textContent = ""; return; }
       try {
         if (!(await BarcodeDetector.getSupportedFormats()).includes("ean_13")) {
-          msg.textContent = "This browser cannot read EAN-13 barcodes. Type the digits instead."; return;
+          msg.textContent = T.noean; return;
         }
         const detector = new BarcodeDetector({ formats: ["ean_13"] });
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         video.srcObject = stream; video.hidden = false; await video.play();
-        cameraBtn.textContent = "Stop camera";
-        msg.textContent = "Hold the barcode in front of the camera…";
+        cameraBtn.textContent = T.stop;
+        msg.textContent = T.hold;
         timer = setInterval(async function () {
           const codes = await detector.detect(video);
           if (codes.length) {
@@ -174,7 +174,7 @@
           }
         }, 250);
       } catch (e) {
-        stop(); msg.textContent = "The camera is not available: " + e.message;
+        stop(); msg.textContent = T.nocam + " " + e.message;
       }
     });
   }

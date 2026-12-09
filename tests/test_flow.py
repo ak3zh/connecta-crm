@@ -82,3 +82,77 @@ def test_clients_page_is_not_for_a_client(client):
     client.post("/login/client", data={"phone": "+77010000001", "password": "demo1234"})
     assert client.get("/clients").status_code in (302, 403)
     assert client.get("/clients/102").status_code in (302, 403)
+
+
+# ----- Edit / delete / restore a client from the card (CRUD on one page) -----
+
+def owner(client):
+    crm.app.config["DEMO_MODE"] = False
+    client.post("/login/staff", data={"email": "owner@example.kz", "password": "demo1234"})
+
+
+EDIT = {"full_name": "Aru Flowers Shop", "phone": "+7 701 000 00 11", "company_name": "Aru Flowers LLP",
+        "bin": "", "assigned_user_id": "2"}
+
+
+def test_edit_client_changes_the_row_and_goes_back_to_the_card(client):
+    log_in(client)                                               # a manager may edit contacts
+    assert 'name="full_name" value="Aru Flowers"' in text(client.get("/clients/101/edit"))
+    answer = client.post("/clients/101/edit", data=EDIT)
+    assert answer.location.endswith("/clients/101")
+    assert count("SELECT COUNT(*) FROM clients WHERE client_id = 101 AND full_name = 'Aru Flowers Shop' "
+                 "AND phone = '+77010000011'") == 1
+    assert "Client Aru Flowers Shop saved." in text(client.get("/clients/101"))
+
+
+def test_edit_client_shows_the_database_rule(client):
+    log_in(client)
+    page = text(client.post("/clients/101/edit", data=dict(EDIT, phone="+77010000002")))    # Nurlan Auto has it
+    assert "UNIQUE rule" in page and "Nothing was saved" in page
+    page = text(client.post("/clients/101/edit", data=dict(EDIT, phone="87010000011")))
+    assert "CHECK rule: phone" in page
+    page = text(client.post("/clients/101/edit", data=dict(EDIT, bin="123456789012")))
+    assert "BIN / IIN is not valid" in page
+    assert count("SELECT COUNT(*) FROM clients WHERE client_id = 101 AND full_name = 'Aru Flowers'") == 1
+
+
+def test_owner_deletes_and_restores_a_client_from_the_card(client):
+    import re
+    owner(client)
+    card = text(client.get("/clients/101"))
+    assert "Edit client" in card and "/check/accounts/client/101/archive?back=card" in card
+    form = text(client.get("/check/accounts/client/101/archive?back=card"))
+    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
+    assert 'name="back" value="card"' in form and "Delete client Aru Flowers?" in form
+    answer = client.post("/check/accounts/client/101/archive",
+                         data={"csrf_token": token, "reason": "Closed the shop", "back": "card"})
+    assert answer.status_code == 303 and answer.location.endswith("/clients/101")
+    card = text(client.get("/clients/101"))
+    assert "This client is deleted" in card and "Closed the shop" in card and "Restore client" in card
+    assert "Aru Flowers" not in text(client.get("/clients"))                 # gone from the list ...
+    assert count("SELECT COUNT(*) FROM orders WHERE client_id = 101") == 2   # ... the orders are kept
+    assert client.get("/clients/101/edit").location.endswith("/clients/101")  # a deleted client is not edited
+    client.post("/check/accounts/client/101/restore", data={"csrf_token": token, "back": "card"})
+    assert "Client restored" in text(client.get("/clients/101"))
+    assert "Aru Flowers" in text(client.get("/clients"))
+
+
+def test_manager_sees_no_delete_button(client):
+    log_in(client)
+    card = text(client.get("/clients/101"))
+    assert "Edit client" in card and "Delete client" not in card
+    assert client.get("/check/accounts/client/101/archive?back=card").status_code == 403
+
+
+def test_pages_of_the_defense_are_in_russian_and_kazakh(client):
+    owner(client)
+    client.get("/?lang=ru")
+    for url, words in [("/clients", "Поиск: имя, компания или телефон"), ("/clients/101", "Изменить клиента"),
+                       ("/tasks", "Новая задача"), ("/warehouse/", "Сканировать штрихкод"),
+                       ("/reports", "Лучшие товары"), ("/orders/history", "Что было в заказе"),
+                       ("/business", "Создать новый бизнес"), ("/accounts/invite", "Пригласить сотрудника")]:
+        assert words in text(client.get(url)), url
+    client.post("/clients/101/edit", data=EDIT)
+    assert "Клиент Aru Flowers Shop сохранён." in text(client.get("/clients/101"))
+    client.get("/?lang=kk")
+    assert "Клиентті өзгерту" in text(client.get("/clients/101")) and "Жаңа тапсырма" in text(client.get("/tasks"))

@@ -1,24 +1,24 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon, avatar, whatsapp %}
-{% block title %}Clients{% endblock %}
+{% block title %}{{ tr("Clients") }}{% endblock %}
 {% block presenter %}Student 4 – Zhumash Assylbek{% endblock %}
 {% block content %}
-<h1>Clients{% if session.login and session.login.business %} of {{ session.login.business }}{% endif %}</h1>
-<p class="muted">Open a client to see everything about him and to do the next step: a new order, a follow-up task.</p>
+<h1>{% if session.login and session.login.business %}{{ tr("Clients of {business}", business=session.login.business) }}{% else %}{{ tr("Clients") }}{% endif %}</h1>
+<p class="muted">{{ tr("Open a client to see everything about him and to do the next step: a new order, a follow-up task.") }}</p>
 
 <section class="card">
   <form method="get" action="{{ url_for('flow.clients') }}" class="toolbar buttons">
-    <input name="q" value="{{ q }}" placeholder="Search: name, company or phone" style="max-width:340px">
-    <button class="btn">{{ icon('search', 16) }} Search</button>
-    {% if q %}<a href="{{ url_for('flow.clients') }}">Show all</a>{% endif %}
+    <input name="q" value="{{ q }}" placeholder="{{ tr('Search: name, company or phone') }}" style="max-width:340px">
+    <button class="btn">{{ icon('search', 16) }} {{ tr("Search") }}</button>
+    {% if q %}<a href="{{ url_for('flow.clients') }}">{{ tr("Show all") }}</a>{% endif %}
     {% if can_open is not defined or can_open('tasks.new_client') %}
-      <a class="btn btn-outline" href="{{ url_for('tasks.new_client') }}">{{ icon('user-plus', 16) }} Add client</a>{% endif %}
+      <a class="btn btn-outline" href="{{ url_for('tasks.new_client') }}">{{ icon('user-plus', 16) }} {{ tr("Add client") }}</a>{% endif %}
   </form>
 
   {% if clients %}
   <table>
-    <tr><th>Client</th><th>Phone</th><th>Manager</th><th class="num-col">Orders</th><th class="num-col">Bought</th>
-        <th>Last order</th><th class="num-col">Open tasks</th><th></th></tr>
+    <tr><th>{{ tr("Client") }}</th><th>{{ tr("Phone") }}</th><th>{{ tr("Manager") }}</th><th class="num-col">{{ tr("Orders") }}</th><th class="num-col">{{ tr("Bought") }}</th>
+        <th>{{ tr("Last order") }}</th><th class="num-col">{{ tr("Open tasks") }}</th><th></th></tr>
     {% for c in clients %}
       <tr>
         <td>{{ avatar(c.full_name) }} <a href="{{ url_for('flow.client_card', client_id=c.client_id) }}"><strong>{{ c.full_name }}</strong></a>
@@ -29,19 +29,19 @@
         <td class="num-col">{{ c.spent|money }}</td>
         <td class="nowrap">{{ c.last_order or '–' }}</td>
         <td class="num-col">{% if c.open_tasks %}<span class="status status-New">{{ c.open_tasks }}</span>{% else %}0{% endif %}</td>
-        <td class="nowrap"><a class="btn btn-small btn-outline" href="{{ url_for('new_order', client_id=c.client_id) }}">+ Order</a></td>
+        <td class="nowrap"><a class="btn btn-small btn-outline" href="{{ url_for('new_order', client_id=c.client_id) }}">+ {{ tr("Order") }}</a></td>
       </tr>
     {% endfor %}
   </table>
-  <p class="muted small">{{ clients|length }} of {{ total }} clients</p>
+  <p class="muted small">{{ tr("{shown} of {total} clients", shown=clients|length, total=total) }}</p>
   {% elif q %}
-    <div class="empty-state">No client matches "{{ q }}". <a href="{{ url_for('flow.clients') }}">Show all</a>
-      {% if can_open is not defined or can_open('tasks.new_client') %} or <a href="{{ url_for('tasks.new_client') }}">add a new client</a>{% endif %}.</div>
+    <div class="empty-state">{{ tr('No client matches "{q}".', q=q) }} <a href="{{ url_for('flow.clients') }}">{{ tr("Show all") }}</a>
+      {% if can_open is not defined or can_open('tasks.new_client') %} · <a href="{{ url_for('tasks.new_client') }}">{{ tr("add a new client") }}</a>{% endif %}</div>
   {% else %}
     <div class="empty-state">
-      <p>This business has no clients yet.</p>
+      <p>{{ tr("This business has no clients yet.") }}</p>
       {% if can_open is not defined or can_open('tasks.new_client') %}
-        <a class="btn btn-big" href="{{ url_for('tasks.new_client') }}">{{ icon('user-plus') }} Add the first client</a>{% endif %}
+        <a class="btn btn-big" href="{{ url_for('tasks.new_client') }}">{{ icon('user-plus') }} {{ tr("Add the first client") }}</a>{% endif %}
     </div>
   {% endif %}
 </section>

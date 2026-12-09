@@ -32,6 +32,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+from features.i18n import translate as tr
 
 try:
     from features import mail                       # one place for every e-mail (Gmail etc.)
@@ -342,7 +343,8 @@ def invite():
                 if mail_or_rollback(conn, lambda: send_mail(
                         email, name, "you are invited", f"You are invited to Connecta CRM as {role}. "
                         f"Open the link to confirm your e-mail and choose your password.", "Choose my password", link)):
-                    flash(f"Invitation sent to {email} ({role}). The link works {HOURS['confirm_user']} hours.", "ok")
+                    flash(tr("Invitation sent to {email} ({role}). The link works {hours} hours.", email=email,
+                             role=tr(role), hours=HOURS['confirm_user']), "ok")
                     conn.close()
                     return redirect(url_for("accounts.invite"))
     in_business = ("AND u.user_id IN (SELECT user_id FROM business_members WHERE business_id = ?) "

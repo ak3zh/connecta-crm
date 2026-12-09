@@ -24,6 +24,7 @@ from datetime import datetime
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 import db
+from features.i18n import translate as tr
 
 bp = Blueprint("business", __name__)
 NAV = [("business.page", "My businesses")]
@@ -148,13 +149,14 @@ def switch():
         row = conn.execute("SELECT name, NULL AS role FROM businesses WHERE business_id = ?", (wanted,)).fetchone()
     conn.close()
     if row is None:
-        flash("You do not work in this business. Nothing was changed.", "error")
+        flash(tr("You do not work in this business. Nothing was changed."), "error")
         return redirect(request.referrer or url_for("home"))
     if login:
         session["login"] = {**login, "business_id": wanted, "business": row["name"], "role": row["role"] or login["role"]}
     else:
         session["business_id"] = wanted
-    flash(f"You are working in {row['name']} now" + (f" as {row['role']}." if row["role"] else "."), "ok")
+    flash(tr("You are working in {name} now", name=row['name'])
+          + (" " + tr("as {role}.", role=tr(row["role"])) if row["role"] else "."), "ok")
     return redirect(url_for("home"))
 
 
@@ -163,7 +165,7 @@ def create():
     name = " ".join(request.form.get("name", "").split())
     me = staff_id()
     if me is None:
-        flash("Log in as an employee to create a business.", "error")
+        flash(tr("Log in as an employee to create a business."), "error")
         return redirect(url_for("business.page"))
     conn = db.connect()
     conn.execute("BEGIN")                # the business + me as its Admin: together or not at all
@@ -181,8 +183,8 @@ def create():
     conn.close()
     login = session["login"]
     session["login"] = {**login, "business_id": new_id, "business": name, "role": "Admin"}
-    flash(f"Business '{name}' created: 1 row in BUSINESSES + you are its Admin in BUSINESS_MEMBERS. "
-          f"You are working in it now – add the first client and products.", "ok")
+    flash(tr("Business '{name}' created: 1 row in BUSINESSES + you are its Admin in BUSINESS_MEMBERS. "
+             "You are working in it now – add the first client and products.", name=name), "ok")
     return redirect(url_for("home"))
 
 
@@ -202,16 +204,16 @@ def add_member():
                         (typed.lower(), typed.replace(" ", ""))).fetchone()
     if user is None:
         conn.close()
-        flash(f"No account with '{typed}'. Invite a new person on the Invite page: he gets an e-mail.", "error")
+        flash(tr("No account with '{login}'. Invite a new person on the Invite page: he gets an e-mail.", login=typed), "error")
         return redirect(url_for("business.page"))
     try:
         conn.execute("INSERT INTO business_members (business_id, user_id, role) VALUES (?, ?, ?)",
                      (db.business_id(), user["user_id"], role))
-        flash(f"{user['full_name']} now works here as {role} (1 row in BUSINESS_MEMBERS). "
-              f"He uses the same login and switches at the top.", "ok")
+        flash(tr("{name} now works here as {role} (1 row in BUSINESS_MEMBERS). "
+                 "He uses the same login and switches at the top.", name=user['full_name'], role=tr(role)), "ok")
     except sqlite3.IntegrityError as e:
-        flash("This person already works in this business." if "UNIQUE" in str(e) or "PRIMARY" in str(e)
-              else f"Not added: choose a role ({e}).", "error")
+        flash(tr("This person already works in this business.") if "UNIQUE" in str(e) or "PRIMARY" in str(e)
+              else tr("Not added: choose a role ({e}).", e=e), "error")
     finally:
         conn.close()
     return redirect(url_for("business.page"))
@@ -225,7 +227,7 @@ def change_role(user_id):
     try:
         changed = conn.execute("UPDATE business_members SET role = ? WHERE business_id = ? AND user_id = ?",
                                (role, db.business_id(), user_id)).rowcount
-        flash(f"Role changed to {role}." if changed else "This person does not work in this business.",
+        flash(tr("Role changed to {role}.", role=tr(role)) if changed else tr("This person does not work in this business."),
               "ok" if changed else "error")
     except sqlite3.IntegrityError as e:
         flash(rule_text(e), "error")
@@ -241,8 +243,8 @@ def remove_member(user_id):
     try:
         removed = conn.execute("DELETE FROM business_members WHERE business_id = ? AND user_id = ?",
                                (db.business_id(), user_id)).rowcount
-        flash("The person does not work in this business any more (his account and other businesses stay)."
-              if removed else "This person does not work in this business.", "ok" if removed else "error")
+        flash(tr("The person does not work in this business any more (his account and other businesses stay).")
+              if removed else tr("This person does not work in this business."), "ok" if removed else "error")
     except sqlite3.IntegrityError as e:
         flash(rule_text(e), "error")
     finally:

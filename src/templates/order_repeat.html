@@ -1,50 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Repeat order {{ order.order_id }}{% endblock %}
+{% block title %}{{ tr("Repeat order #{id}", id=order.order_id) }}{% endblock %}
 {% block presenter %}Student 2 – Zhengilmes Aslanbek{% endblock %}
 {% block content %}
-<h1>Repeat order #{{ order.order_id }}</h1>
-<p class="muted">{{ order.client }} · old order from {{ order.order_date }} ({{ order.status }}).
-  Check the lines: the new order uses <strong>today's prices</strong>. Nothing is saved until you press the button.</p>
+<h1>{{ tr("Repeat order #{id}", id=order.order_id) }}</h1>
+<p class="muted">{{ order.client }} · {{ tr("old order from {date}", date=order.order_date) }} ({{ tr(order.status) }}).
+  {{ tr("Check the lines: the new order uses <strong>today's prices</strong>. Nothing is saved until you press the button.") }}</p>
 
 <section class="card">
   <div style="overflow-x: auto;">
   <table>
-    <tr><th>Product</th><th class="num-col">Quantity</th><th class="num-col">Old price</th><th class="num-col">Price now</th>
-        <th class="num-col">In stock now</th><th class="num-col">Line total now</th></tr>
+    <tr><th>{{ tr("Product") }}</th><th class="num-col">{{ tr("Quantity") }}</th><th class="num-col">{{ tr("Old price") }}</th><th class="num-col">{{ tr("Price now") }}</th>
+        <th class="num-col">{{ tr("In stock now") }}</th><th class="num-col">{{ tr("Line total now") }}</th></tr>
     {% for line in lines %}
       <tr>
         <td>{{ line.product_name }}</td>
         <td class="num-col">{{ line.quantity }}</td>
         <td class="num-col">{{ line.old_price|money }}</td>
         <td class="num-col">{{ line.price_now|money }}
-          {% if line.price_now > line.old_price %}<span class="stock-tag low">↑ more</span>
-          {% elif line.price_now < line.old_price %}<span class="stock-tag ok-tag">↓ less</span>{% endif %}</td>
+          {% if line.price_now > line.old_price %}<span class="stock-tag low">↑ {{ tr("more") }}</span>
+          {% elif line.price_now < line.old_price %}<span class="stock-tag ok-tag">↓ {{ tr("less") }}</span>{% endif %}</td>
         <td class="num-col">{{ line.stock_quantity }}
-          {% if line.quantity > line.stock_quantity %}<span class="stock-tag out">not enough</span>{% endif %}</td>
+          {% if line.quantity > line.stock_quantity %}<span class="stock-tag out">{{ tr("not enough") }}</span>{% endif %}</td>
         <td class="num-col">{{ (line.price_now * line.quantity)|money }}</td>
       </tr>
     {% endfor %}
-    <tr><td colspan="5"><strong>New total</strong>{% if total != old_total %} <span class="muted">(was {{ old_total|money }})</span>{% endif %}</td>
+    <tr><td colspan="5"><strong>{{ tr("New total") }}</strong>{% if total != old_total %} <span class="muted">({{ tr("was {sum}", sum=old_total|money) }})</span>{% endif %}</td>
         <td class="num-col"><strong>{{ total|money }}</strong></td></tr>
   </table>
   </div>
-  <p class="muted">New order date: <strong>{{ order_date }}</strong> · delivery: <strong>{{ delivery_date }}</strong>
-    (the same number of days as before) · manager: {{ order.manager }}.</p>
+  <p class="muted">{{ tr("New order date: <strong>{date}</strong> · delivery: <strong>{delivery}</strong> (the same number of days as before) · manager: {manager}.", date=order_date, delivery=delivery_date, manager=order.manager) }}</p>
 
   {% if archived %}
-    <div class="msg msg-error">This client is archived. The database does not take new orders for him (TRIGGER) –
-      restore the client first.</div>
+    <div class="msg msg-error">{{ tr("This client is archived. The database does not take new orders for him (TRIGGER) – restore the client first.") }}</div>
   {% elif short %}
-    <div class="msg msg-error">Not enough in stock now: {{ short|map(attribute='product_name')|join(', ') }}.
-      The database will reject this order (CHECK stock_quantity &gt;= 0) and save nothing.</div>
+    <div class="msg msg-error">{{ tr("Not enough in stock now: {products}. The database will reject this order (CHECK stock_quantity >= 0) and save nothing.", products=short|map(attribute='product_name')|join(', ')) }}</div>
   {% endif %}
 
   <form method="post" action="{{ url_for('reorder.repeat', order_id=order.order_id) }}" class="buttons">
-    <button class="btn">↻ Save as a new order</button>
-    <a class="btn btn-outline" href="{{ url_for('reorder.history') }}">Back to Order history</a>
+    <button class="btn">↻ {{ tr("Save as a new order") }}</button>
+    <a class="btn btn-outline" href="{{ url_for('reorder.history') }}">{{ tr("Back to Order history") }}</a>
   </form>
-  <p class="muted small">Saved in ONE transaction (the same as New order): ORDERS + ORDER_ITEMS + stock in PRODUCTS +
-    ORDER_STATUS_HISTORY. If one step fails, everything is undone (ROLLBACK).</p>
+  <p class="muted small">{{ tr("Saved in ONE transaction (the same as New order): ORDERS + ORDER_ITEMS + stock in PRODUCTS + ORDER_STATUS_HISTORY. If one step fails, everything is undone (ROLLBACK).") }}</p>
 </section>
 <style>
   .stock-tag.ok-tag { color: var(--green-tx); border-color: var(--green-bd); background: var(--green-bg); }

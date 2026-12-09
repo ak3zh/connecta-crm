@@ -384,6 +384,12 @@ WORDS = {
         "Демо: нақты Kaspi QR-ды дүкен Kaspi Pay-ге қосылғаннан кейін алады. Бұл код тек шот пен соманы көрсетеді."),
 }
 
+# The pages of the defense (clients, tasks, warehouse, reports, ...) and the messages after actions: src/i18n_pages.py
+from i18n_pages import PAGES  # noqa: E402
+
+for _english, _translation in PAGES.items():
+    WORDS.setdefault(_english, _translation)
+
 
 def current():
     lang = session.get("lang")

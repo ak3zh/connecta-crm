@@ -13,11 +13,18 @@ Now every step leads to the next one:
   4) Order page -> "What next?": a follow-up task, the invoice, the client card, one more order.
   5) Home page -> "Getting started" for a new business: add a client, a product, the first order, a person
      of the team. Every item has its button; a done item gets a tick; when all are done the box disappears.
+  6) Edit client (/clients/<id>/edit): name, phone, company, BIN / IIN and manager; the database rules
+     (CHECK, UNIQUE, TRIGGER) have the last word. Delete / restore: the buttons on the card open the account
+     archive (features/check.py, only the owner of the system) and come back to the card.
 All lists are only of the business chosen at the top (Database 2.9, db.business_id()).
 """
-from flask import Blueprint, abort, current_app, render_template, request, session, url_for
+import sqlite3
+
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 
 import db
+import kz
+from features.i18n import translate as tr
 
 bp = Blueprint("flow", __name__)
 NAV = [("flow.clients", "Clients")]
@@ -75,12 +82,77 @@ def client_card(client_id):
                             "WHERE m.business_id = ? AND m.role IN ('Manager', 'Admin') ORDER BY m.role DESC, u.full_name",
                             (db.business_id(),)).fetchall()
     owed = sum(r["owed"] for r in conn.execute(db.DEBT_ORDERS_SQL, (client_id,)).fetchall())   # client debts
+    archive = None
+    if client["deleted_at"]:                         # deleted (soft delete): when, who and why (ACCOUNT_ARCHIVE)
+        try:
+            archive = conn.execute("SELECT a.reason, u.full_name AS deleted_by FROM account_archive a "
+                                   "LEFT JOIN users u ON u.user_id = a.deleted_by "
+                                   "WHERE a.kind = 'client' AND a.account_id = ?", (client_id,)).fetchone()
+        except sqlite3.Error:                        # an old database without the archive table
+            archive = None
     conn.close()
     spent = sum(o["total_amount"] for o in orders if o["status"] != "Cancelled")
     login = session.get("login") or {}
     return render_template("client_card.html", client=client, orders=orders, tasks=tasks, managers=managers,
                            spent=spent, owed=owed, me=login.get("id") if login.get("kind") == "user" else None,
+                           archive=archive,
                            can_task="tasks.new_task" in current_app.view_functions)
+
+
+# Database message -> a clear sentence (the same rules as Add client, features/tasks.py)
+EDIT_RULES = [("UNIQUE", "UNIQUE rule: a client with this phone already exists."),
+              ("phone GLOB", "CHECK rule: phone must look like +7XXXXXXXXXX (+7 and 10 digits)."),
+              ("clients_bin_check", "CHECK rule: BIN / IIN must be 12 digits with a correct check digit."),
+              ("does not work in the business", "Business rule (TRIGGER): this manager does not work in the chosen business."),
+              ("NOT NULL", "NOT NULL rule: name, phone and manager are required.")]
+
+
+@bp.route("/clients/<int:client_id>/edit", methods=["GET", "POST"])
+def edit_client(client_id):
+    """Change the contacts of a client (the U of CRUD). Staff of the chosen business only (features/access.py)."""
+    if not staff():
+        abort(403)
+    conn = db.connect()
+    client = conn.execute("SELECT * FROM clients WHERE client_id = ? AND business_id = ?",
+                          (client_id, db.business_id())).fetchone()
+    if client is None:
+        conn.close()
+        abort(404)
+    if client["deleted_at"]:
+        conn.close()
+        flash(tr("This client is deleted. Restore the client first."), "error")
+        return redirect(url_for("flow.client_card", client_id=client_id))
+    form = request.form.to_dict() if request.method == "POST" else {
+        key: "" if client[key] is None else str(client[key])
+        for key in ("full_name", "phone", "company_name", "bin", "assigned_user_id")}
+    error = None
+    if request.method == "POST":
+        values = {key: (form.get(key) or "").strip() or None
+                  for key in ("full_name", "phone", "company_name", "bin", "assigned_user_id")}
+        if values["phone"]:
+            values["phone"] = values["phone"].replace(" ", "")
+        if values["bin"] and not kz.bin_is_valid(values["bin"]):   # a clear message first; CHECK has the last word
+            error = tr("BIN / IIN is not valid: it must be 12 digits and the last digit is a check digit. Nothing was saved.")
+        else:
+            try:
+                conn.execute("BEGIN")
+                conn.execute("UPDATE clients SET full_name = ?, phone = ?, company_name = ?, bin = ?, assigned_user_id = ? "
+                             "WHERE client_id = ? AND business_id = ?",
+                             (values["full_name"], values["phone"], values["company_name"], values["bin"],
+                              values["assigned_user_id"], client_id, db.business_id()))
+                conn.execute("COMMIT")
+                conn.close()
+                flash(tr("Client {name} saved.", name=values["full_name"]), "ok")
+                return redirect(url_for("flow.client_card", client_id=client_id))
+            except sqlite3.IntegrityError as e:
+                conn.execute("ROLLBACK")
+                rule = next((sentence for key, sentence in EDIT_RULES if key in str(e)), "Database rule failed.")
+                error = tr(rule) + " " + tr("Nothing was saved.")
+    managers = conn.execute("SELECT u.user_id, u.full_name FROM users u JOIN business_members m ON m.user_id = u.user_id "
+                            "WHERE m.business_id = ? AND m.role IN ('Manager', 'Admin') ORDER BY m.role DESC, u.full_name",
+                            (db.business_id(),)).fetchall()
+    conn.close()
+    return render_template("edit_client.html", client=client, form=form, managers=managers, error=error)
 
 
 def getting_started_items():

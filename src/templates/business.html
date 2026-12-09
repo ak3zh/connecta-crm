@@ -1,80 +1,77 @@
 {% extends "base.html" %}
-{% block title %}My businesses{% endblock %}
+{% block title %}{{ tr("My businesses") }}{% endblock %}
 {% block presenter %}Student 3 – Bekberdiuly Almas{% endblock %}
 {% block content %}
-<h1>My businesses</h1>
-<p class="muted">One login (one e-mail or phone, one password) – several businesses. Choose the business you work in
-  now: every list (clients, products, orders, tasks, reports) shows only that business. Your role can be different
-  in every business. Database 2.9: <code>BUSINESSES</code> + <code>BUSINESS_MEMBERS</code>.</p>
+<h1>{{ tr("My businesses") }}</h1>
+<p class="muted">{{ tr("One login (one e-mail or phone, one password) – several businesses. Choose the business you work in now: every list (clients, products, orders, tasks, reports) shows only that business. Your role can be different in every business.") }}
+  Database 2.9: <code>BUSINESSES</code> + <code>BUSINESS_MEMBERS</code>.</p>
 
 <div class="two-cols">
   <section class="card">
-    <h2>{{ 'My businesses' if me else 'Businesses (demo mode)' }}</h2>
+    <h2>{{ tr('My businesses') if me else tr('Businesses (demo mode)') }}</h2>
     <table>
-      <tr><th>Business</th><th>My role</th><th class="num-col">People</th><th class="num-col">Clients</th><th></th></tr>
+      <tr><th>{{ tr("Business") }}</th><th>{{ tr("My role") }}</th><th class="num-col">{{ tr("People") }}</th><th class="num-col">{{ tr("Clients") }}</th><th></th></tr>
       {% for b in mine %}
         <tr>
-          <td><strong>{{ b.name }}</strong>{% if business and b.business_id == business.business_id %} <span class="status status-Paid">now</span>{% endif %}</td>
-          <td>{{ b.role or '–' }}</td>
+          <td><strong>{{ b.name }}</strong>{% if business and b.business_id == business.business_id %} <span class="status status-Paid">{{ tr("now") }}</span>{% endif %}</td>
+          <td>{{ tr(b.role) if b.role else '–' }}</td>
           <td class="num-col">{{ b.people }}</td><td class="num-col">{{ b.clients }}</td>
           <td>{% if not business or b.business_id != business.business_id %}
             <form method="post" action="{{ url_for('business.switch') }}">
               <input type="hidden" name="business_id" value="{{ b.business_id }}">
-              <button class="btn btn-small btn-outline">Switch</button></form>{% endif %}</td>
+              <button class="btn btn-small btn-outline">{{ tr("Switch") }}</button></form>{% endif %}</td>
         </tr>
       {% endfor %}
     </table>
   </section>
 
   <section class="card">
-    <h2>Create a new business</h2>
-    <p class="muted">For example your own shop or a second branch. You become its Admin and work in it at once.
-      It starts empty: add the first client and products – the data of your other businesses is not there.</p>
+    <h2>{{ tr("Create a new business") }}</h2>
+    <p class="muted">{{ tr("For example your own shop or a second branch. You become its Admin and work in it at once. It starts empty: add the first client and products – the data of your other businesses is not there.") }}</p>
     {% if me %}
     <form method="post" action="{{ url_for('business.create') }}">
-      <label>Name of the business <input name="name" placeholder="Aida Newspaper Stand" maxlength="100" required></label>
-      <div class="buttons"><button class="btn">Create the business</button></div>
+      <label>{{ tr("Name of the business") }} <input name="name" placeholder="Aida Newspaper Stand" maxlength="100" required></label>
+      <div class="buttons"><button class="btn">{{ tr("Create the business") }}</button></div>
     </form>
     {% else %}
-      <p class="msg msg-error">Log in as an employee to create a business.</p>
+      <p class="msg msg-error">{{ tr("Log in as an employee to create a business.") }}</p>
     {% endif %}
   </section>
 </div>
 
 <section class="card">
-  <h2>People in {{ business.name if business else 'this business' }}</h2>
+  <h2>{{ tr('People in {business}', business=business.name) if business else tr('People in this business') }}</h2>
   <table>
-    <tr><th>Name</th><th>Login (e-mail / phone)</th><th>Role here</th>{% if can_manage %}<th></th>{% endif %}</tr>
+    <tr><th>{{ tr("Name") }}</th><th>{{ tr("Login (e-mail / phone)") }}</th><th>{{ tr("Role here") }}</th>{% if can_manage %}<th></th>{% endif %}</tr>
     {% for m in members %}
       <tr>
-        <td>{{ m.full_name }}{% if m.user_id == me %} <span class="muted small">(you)</span>{% endif %}</td>
+        <td>{{ m.full_name }}{% if m.user_id == me %} <span class="muted small">({{ tr("you") }})</span>{% endif %}</td>
         <td>{{ m.email }}{% if m.phone %}<div class="muted small">{{ m.phone|phone }}</div>{% endif %}</td>
         <td>
           {% if can_manage %}
           <form method="post" action="{{ url_for('business.change_role', user_id=m.user_id) }}" class="buttons">
-            <select name="role" aria-label="Role">{% for r in roles %}<option {{ 'selected' if r == m.role }}>{{ r }}</option>{% endfor %}</select>
-            <button class="btn btn-small btn-outline">Save</button>
+            <select name="role" aria-label="{{ tr('Role') }}">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == m.role }}>{{ tr(r) }}</option>{% endfor %}</select>
+            <button class="btn btn-small btn-outline">{{ tr("Save") }}</button>
           </form>
-          {% else %}{{ m.role }}{% endif %}
+          {% else %}{{ tr(m.role) }}{% endif %}
         </td>
         {% if can_manage %}
         <td><form method="post" action="{{ url_for('business.remove_member', user_id=m.user_id) }}"
-                  onsubmit="return confirm('Remove {{ m.full_name }} from this business? The account and the other businesses stay.');">
-          <button class="btn btn-small btn-danger">Remove</button></form></td>
+                  onsubmit="return confirm({{ tr('Remove {name} from this business? The account and the other businesses stay.', name=m.full_name)|tojson|forceescape }});">
+          <button class="btn btn-small btn-danger">{{ tr("Remove") }}</button></form></td>
         {% endif %}
       </tr>
     {% endfor %}
   </table>
   {% if can_manage %}
-  <h3>Add a person who already has an account</h3>
+  <h3>{{ tr("Add a person who already has an account") }}</h3>
   <form method="post" action="{{ url_for('business.add_member') }}" class="buttons">
-    <input name="login" placeholder="e-mail or phone, e.g. timur@example.kz" required style="max-width:320px">
-    <select name="role" aria-label="Role">{% for r in roles %}<option {{ 'selected' if r == 'Manager' }}>{{ r }}</option>{% endfor %}</select>
-    <button class="btn">Add</button>
-    {% if can_open is not defined or can_open('accounts.invite') %}<a href="{{ url_for('accounts.invite') }}">A new person? Invite by e-mail →</a>{% endif %}
+    <input name="login" placeholder="{{ tr('e-mail or phone, e.g.') }} timur@example.kz" required style="max-width:320px">
+    <select name="role" aria-label="{{ tr('Role') }}">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == 'Manager' }}>{{ tr(r) }}</option>{% endfor %}</select>
+    <button class="btn">{{ tr("Add") }}</button>
+    {% if can_open is not defined or can_open('accounts.invite') %}<a href="{{ url_for('accounts.invite') }}">{{ tr("A new person? Invite by e-mail →") }}</a>{% endif %}
   </form>
-  <p class="muted">The database keeps the rules (TRIGGERS): a business always keeps at least one Admin, and a person
-    who still has clients here cannot be removed.</p>
+  <p class="muted">{{ tr("The database keeps the rules (TRIGGERS): a business always keeps at least one Admin, and a person who still has clients here cannot be removed.") }}</p>
   {% endif %}
 </section>
 {% endblock %}

@@ -19,6 +19,7 @@ from markupsafe import Markup
 from werkzeug.security import check_password_hash
 
 import db
+from features.i18n import translate as tr
 
 bp = Blueprint("warehouse", __name__, url_prefix="/warehouse")
 NAV = [("warehouse.dashboard", "Warehouse")]
@@ -66,12 +67,12 @@ def clean_barcode(text):
 def why_not_found(code):
     """Explain why a scanned / typed barcode found nothing."""
     if not code.isdigit():
-        return "A barcode has only digits."
+        return tr("A barcode has only digits.")
     if len(code) != 13:
-        return f"A barcode has 13 digits, this one has {len(code)}."
+        return tr("A barcode has 13 digits, this one has {n}.", n=len(code))
     if not db.ean13_ok(code):
-        return "The last (check) digit does not match the other 12 – probably a typing mistake."
-    return "No product has this barcode yet. You can create it on the right – the barcode is already filled in."
+        return tr("The last (check) digit does not match the other 12 – probably a typing mistake.")
+    return tr("No product has this barcode yet. You can create it on the right – the barcode is already filled in.")
 
 
 # EAN-13 drawn as bars, so the barcode can be seen and scanned from the screen.
@@ -101,7 +102,7 @@ def barcode_svg(code):
 @bp.route("/", methods=["GET"])
 def dashboard():
     if not staff_logged_in():
-        flash("Please log in as a warehouse employee.", "error")
+        flash(tr("Please log in as a warehouse employee."), "error")
         return redirect(url_for("warehouse.login"))
     args = view_args()
     code = clean_barcode(request.args.get("barcode"))
@@ -122,7 +123,7 @@ def dashboard():
         found = conn.execute("SELECT * FROM products WHERE barcode = ? AND business_id = ?", (code, biz)).fetchone()
         if found is None:
             other = conn.execute("SELECT 1 FROM products WHERE barcode = ?", (code,)).fetchone()
-            scan_error = ("This barcode belongs to a product of another business. Switch the business at the top."
+            scan_error = (tr("This barcode belongs to a product of another business. Switch the business at the top.")
                           if other else why_not_found(code))
     conn.close()
     counts = {"all": numbers["all_"], "low": numbers["low"] or 0, "out": numbers["out"] or 0}
@@ -150,7 +151,7 @@ def login():
         if user and user["role"] in STAFF and check_password_hash(user["password_hash"], request.form.get("password", "")):
             session["login"] = {"kind": "user", "id": user["user_id"], "name": user["full_name"], "role": user["role"]}
             return redirect(url_for("warehouse.dashboard"))
-        flash("Wrong email or password, or this account is not warehouse staff.", "error")
+        flash(tr("Wrong email or password, or this account is not warehouse staff."), "error")
     return render_template("warehouse_login.html")
 
 
@@ -163,7 +164,7 @@ def create_product():
     # Python checks only the check digit (the database cannot count it). Length, digits only,
     # "no duplicates" and "price > 0" are rules of the DATABASE: CHECK and UNIQUE in connecta_crm.sql.
     if len(code) == 13 and code.isdigit() and not db.ean13_ok(code):
-        flash(f"Barcode {code}: the last (check) digit does not match – probably a typing mistake. Nothing was saved.",
+        flash(tr("Barcode {code}: the last (check) digit does not match – probably a typing mistake. Nothing was saved.", code=code),
               "error")
         return redirect(url_for("warehouse.dashboard", **keep()))
     conn = db.connect()
@@ -174,7 +175,7 @@ def create_product():
                      "VALUES (?, ?, ?, ?, ?, ?)",
                      (product_id, f.get("product_name", "").strip() or None,
                       f.get("price") or None, f.get("stock_quantity") or None, code, db.business_id()))
-        flash(f"Product {product_id} '{f['product_name'].strip()}' created with barcode {code}.", "ok")
+        flash(tr("Product {id} '{name}' created with barcode {code}.", id=product_id, name=f['product_name'].strip(), code=code), "ok")
         return redirect(url_for("warehouse.dashboard", barcode=code, **keep()))
     except sqlite3.IntegrityError as e:
         if "products.barcode" in str(e):
@@ -187,7 +188,7 @@ def create_product():
             rule = "CHECK rule: stock cannot be negative."
         else:
             rule = "NOT NULL rule: name, price and stock are required."
-        flash(f"{rule} SQLite error: {e}. Nothing was saved.", "error")
+        flash(f"{tr(rule)} SQLite error: {e}. {tr('Nothing was saved.')}", "error")
     finally:
         conn.close()
     return redirect(url_for("warehouse.dashboard", **keep()))
@@ -204,7 +205,7 @@ def receive_stock():
         arrived = 0
     if arrived < 1:
         # A delivery cannot be 0 or negative (that would be a write-off, not a delivery)
-        flash("How many items arrived must be a whole number of 1 or more. Nothing was changed.", "error")
+        flash(tr("How many items arrived must be a whole number of 1 or more. Nothing was changed."), "error")
         return redirect(url_for("warehouse.dashboard", barcode=code or None, **keep()))
     conn = db.connect()
     # Add to the old stock, do not overwrite it: 8 in stock + 10 arrived = 18.
@@ -213,9 +214,9 @@ def receive_stock():
                        "RETURNING product_name, stock_quantity", (arrived, code, db.business_id())).fetchone()
     conn.close()
     if row:
-        flash(f"Delivery received: {row['product_name']} {row['stock_quantity'] - arrived} + {arrived} = "
-              f"{row['stock_quantity']} in stock (UPDATE products SET stock_quantity = stock_quantity + {arrived} "
-              f"WHERE barcode = '{code}').", "ok")
+        flash(tr("Delivery received: {name} {old} + {arrived} = {new} in stock", name=row['product_name'],
+                 old=row['stock_quantity'] - arrived, arrived=arrived, new=row['stock_quantity'])
+              + f" (UPDATE products SET stock_quantity = stock_quantity + {arrived} WHERE barcode = '{code}').", "ok")
     else:
-        flash("Scan or type the barcode of a product first. Nothing was changed.", "error")
+        flash(tr("Scan or type the barcode of a product first. Nothing was changed."), "error")
     return redirect(url_for("warehouse.dashboard", **keep()))

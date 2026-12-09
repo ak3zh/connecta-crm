@@ -16,6 +16,7 @@ from markupsafe import Markup
 import db
 import features
 import kz
+from features.i18n import translate as tr
 
 app = Flask(__name__)
 # Signs the session cookie (login + flash messages). On a server: SECRET_KEY in .env (a long random text,
@@ -228,8 +229,8 @@ def new_order():
         order_id, error = save_order(conn, form, lines)
         if order_id:
             conn.close()
-            flash(f"Order {order_id} saved: 1 row in ORDERS, {len(lines)} row(s) in ORDER_ITEMS, "
-                  f"stock updated in PRODUCTS, 1 row in ORDER_STATUS_HISTORY (COMMIT).", "ok")
+            flash(tr("Order {id} saved: 1 row in ORDERS, {n} row(s) in ORDER_ITEMS, stock updated in PRODUCTS, "
+                     "1 row in ORDER_STATUS_HISTORY (COMMIT).", id=order_id, n=len(lines)), "ok")
             return redirect(url_for("order_page", order_id=order_id))
         lines = lines or [("", "1")]
 
@@ -352,7 +353,7 @@ def change_status(order_id):
 
     if new_status in NEXT_STATUS and new_status not in NEXT_STATUS[row["status"]]:
         # A known status, but the wrong step (for example Delivered -> New): our business rule says no
-        flash(f"Not allowed: an order cannot go from {row['status']} to {new_status}.", "error")
+        flash(tr("Not allowed: an order cannot go from {old} to {new}.", old=tr(row["status"]), new=tr(new_status)), "error")
     else:
         try:
             # New status + history row (+ products back in stock for Cancelled) in one transaction.
@@ -360,11 +361,13 @@ def change_status(order_id):
             db.change_order_status(conn, order_id, row["status"], new_status, who_is_working())
             extra = {"Cancelled": "; products returned to stock", "Paid": "; the rest is recorded as paid"}
             on_credit = row["status"] == "New" and new_status == "Delivered"
-            flash(f"Order {order_id}: status changed from {row['status']} to {new_status} "
-                  f"(UPDATE orders + 1 row in ORDER_STATUS_HISTORY{extra.get(new_status, '')})."
-                  + (" Delivered on credit: the client owes the whole sum (Client debts)." if on_credit else ""), "ok")
+            flash(tr("Order {id}: status changed from {old} to {new}", id=order_id, old=tr(row["status"]),
+                     new=tr(new_status))
+                  + f" (UPDATE orders + 1 row in ORDER_STATUS_HISTORY{tr(extra[new_status]) if new_status in extra else ''})."
+                  + (" " + tr("Delivered on credit: the client owes the whole sum (Client debts).") if on_credit else ""),
+                  "ok")
         except sqlite3.IntegrityError as error:
-            flash(f"{explain(error)} Nothing was changed (ROLLBACK).", "error")
+            flash(f"{tr(explain(error))} {tr('Nothing was changed (ROLLBACK).')}", "error")
     conn.close()
     return redirect(url_for("order_page", order_id=order_id))
 
@@ -395,19 +398,20 @@ def add_payment(order_id):
     except ValueError:
         paid_at = None
     if amount is None or paid_at is None:
-        flash("Write the amount as a number (for example 15000) and a date. Nothing was saved.", "error")
+        flash(tr("Write the amount as a number (for example 15000) and a date. Nothing was saved."), "error")
     elif row["status"] == "Paid":
-        flash("This order is already paid in full.", "error")
+        flash(tr("This order is already paid in full."), "error")
     elif method not in db.PAYMENT_METHODS:
-        flash("CHECK rule: payment method can only be Cash, Kaspi or Bank transfer. Nothing was saved.", "error")
+        flash(tr("CHECK rule: payment method can only be Cash, Kaspi or Bank transfer. Nothing was saved."), "error")
     else:
         try:
             db.add_payment(conn, order_id, amount, method, paid_at, who_is_working())
             paid, owed = db.money_of(conn, order_id)
-            flash(f"Order {order_id}: payment {kz.money(amount)} ({method}) saved. "
-                  + (f"Still owed: {kz.money(owed)}." if owed > 0 else "The order is paid in full."), "ok")
+            flash(tr("Order {id}: payment {sum} ({method}) saved.", id=order_id, sum=kz.money(amount), method=tr(method))
+                  + " " + (tr("Still owed: {sum}.", sum=kz.money(owed)) if owed > 0 else tr("The order is paid in full.")),
+                  "ok")
         except sqlite3.IntegrityError as error:
-            flash(f"{explain(error)} Nothing was saved (ROLLBACK).", "error")
+            flash(f"{tr(explain(error))} {tr('Nothing was saved (ROLLBACK).')}", "error")
     conn.close()
     return redirect(url_for("order_page", order_id=order_id) + "#payments")
 

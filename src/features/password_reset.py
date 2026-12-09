@@ -38,6 +38,7 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+from features.i18n import translate as tr
 
 try:
     from features import mail                        # one place for every e-mail (Gmail etc.)
@@ -278,8 +279,8 @@ def change():
                          (generate_password_hash(password), login["id"]))
             conn.close()
             told = me["email"] and tell_password_changed(me["email"], me["full_name"])
-            flash("Your password was changed: only the new hash was saved."
-                  + (f" We sent an e-mail about it to {me['email']}." if told else ""), "ok")
+            flash(tr("Your password was changed: only the new hash was saved.")
+                  + (" " + tr("We sent an e-mail about it to {email}.", email=me['email']) if told else ""), "ok")
             return redirect(url_for("home"))
     conn.close()
     return render_template("password_change.html", error=error, min_password=MIN_PASSWORD,

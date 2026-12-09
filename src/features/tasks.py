@@ -21,6 +21,7 @@ from datetime import date
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 import db
+from features.i18n import translate as tr
 import kz
 
 bp = Blueprint("tasks", __name__)
@@ -58,7 +59,7 @@ ORDER_RULES = [("waits for is not done", "it waits for a task that is not Done y
 def order_rule(error):
     """sqlite3.IntegrityError -> "Task order rule: ..." (which rule of the database said no)."""
     text = next((sentence for key, sentence in ORDER_RULES if key in str(error)), str(error))
-    return f"Task order rule: {text}. Nothing was changed."
+    return tr("Task order rule: {rule}. Nothing was changed.", rule=tr(text))
 # Sorting: only these keys are accepted, so no text from the URL goes into the SQL itself
 SORTS = {"due": ("Due: soonest first", "t.status = 'Done', t.due_time"),
          "late": ("Due: latest first", "t.due_time DESC"),
@@ -167,7 +168,7 @@ def new_task():
     other = conn.execute("SELECT business_id FROM clients WHERE client_id = ?", (f.get("client_id") or None,)).fetchone()
     if other is not None and other[0] != db.business_id():
         conn.close()
-        flash("Task not saved: this client belongs to another business. Switch to that business first.", "error")
+        flash(tr("Task not saved: this client belongs to another business. Switch to that business first."), "error")
         return redirect(url_for("tasks.tasks_page", **keep()))
     task_id = conn.execute("SELECT COALESCE(MAX(task_id), 0) + 1 FROM tasks").fetchone()[0]
     conn.execute("BEGIN")                             # the task and its link are saved together or not at all
@@ -179,11 +180,11 @@ def new_task():
         if after:
             conn.execute("INSERT INTO task_dependencies VALUES (?, ?)", (task_id, after))
         conn.execute("COMMIT")
-        flash(f"Task {task_id} created: 1 row in TASKS with status Open"
-              + (f" + 1 row in TASK_DEPENDENCIES: it waits for task {after}." if after else "."), "ok")
+        flash(tr("Task {id} created: 1 row in TASKS with status Open", id=task_id)
+              + (" + " + tr("1 row in TASK_DEPENDENCIES: it waits for task {after}.", after=after) if after else "."), "ok")
     except sqlite3.IntegrityError as e:
         conn.execute("ROLLBACK")
-        flash(f"Task not saved: {e} (a required field is empty or the client/manager/task does not exist).", "error")
+        flash(tr("Task not saved: {e} (a required field is empty or the client/manager/task does not exist).", e=e), "error")
     finally:
         conn.close()
     # User flow: a task added on the client card goes back to the card (features/flow.py)
@@ -203,14 +204,14 @@ def complete_task(task_id):
         before = conn.execute("SELECT p.task_id FROM task_dependencies d JOIN tasks p ON p.task_id = d.depends_on_task_id "
                               "WHERE d.task_id = ? AND p.status <> 'Done'", (task_id,)).fetchall()
         conn.close()
-        flash(f"Task {task_id} is locked. {order_rule(e)} First complete task "
-              + ", ".join(f"#{row[0]}" for row in before) + ".", "error")
+        flash(tr("Task {id} is locked.", id=task_id) + f" {order_rule(e)} " + tr("First complete task")
+              + " " + ", ".join(f"#{row[0]}" for row in before) + ".", "error")
         return redirect(url_for("tasks.tasks_page", **keep()))
     conn.close()
     if changed:
-        flash(f"Task {task_id} completed (UPDATE tasks SET status = 'Done').", "ok")
+        flash(tr("Task {id} completed", id=task_id) + " (UPDATE tasks SET status = 'Done').", "ok")
     else:
-        flash(f"Task {task_id} does not exist or is already Done.", "error")
+        flash(tr("Task {id} does not exist or is already Done.", id=task_id), "error")
     return redirect(url_for("tasks.tasks_page", **keep()))
 
 
@@ -218,7 +219,7 @@ def complete_task(task_id):
 def reopen_task(task_id):
     user_id = request.form.get("user_id") or None      # who will follow up and confirm
     if user_id is None:
-        flash("Choose who will follow up this task. Nothing was changed.", "error")
+        flash(tr("Choose who will follow up this task. Nothing was changed."), "error")
         return redirect(url_for("tasks.tasks_page", **keep()))
     conn = db.connect()
     try:
@@ -226,11 +227,11 @@ def reopen_task(task_id):
         changed = conn.execute("UPDATE tasks SET status = 'Open', user_id = ? WHERE task_id = ? AND status = 'Done' "
                                "AND " + IN_BUSINESS, (user_id, task_id, db.business_id())).rowcount
         if changed:
-            flash(f"Task {task_id} reopened: status Open again, manager {user_id} must follow it up.", "ok")
+            flash(tr("Task {id} reopened: status Open again, manager {user} must follow it up.", id=task_id, user=user_id), "ok")
         else:
-            flash(f"Task {task_id} does not exist or is not Done.", "error")
+            flash(tr("Task {id} does not exist or is not Done.", id=task_id), "error")
     except sqlite3.IntegrityError as e:
-        flash(f"Task {task_id} not reopened. " + (order_rule(e) if "task order" in str(e) else f"{e}. Nothing was changed."),
+        flash(tr("Task {id} not reopened.", id=task_id) + " " + (order_rule(e) if "task order" in str(e) else f"{e}. " + tr("Nothing was changed.")),
               "error")
     finally:
         conn.close()
@@ -242,7 +243,7 @@ def link_tasks():
     """Task A can be done only after task B: one row in TASK_DEPENDENCIES. The database checks every rule."""
     task_id, before_id = request.form.get("task_id") or None, request.form.get("depends_on_task_id") or None
     if task_id is None or before_id is None:
-        flash("Choose both tasks. Nothing was changed.", "error")
+        flash(tr("Choose both tasks. Nothing was changed."), "error")
         return redirect(url_for("tasks.tasks_page", **keep()))
     conn = db.connect()
     mine = conn.execute("SELECT COUNT(*) FROM tasks WHERE task_id IN (?, ?) AND " + IN_BUSINESS,
@@ -251,14 +252,14 @@ def link_tasks():
         exist = conn.execute("SELECT COUNT(*) FROM tasks WHERE task_id IN (?, ?)", (task_id, before_id)).fetchone()[0]
         if exist == 2:                                # both exist, but one is a task of another business
             conn.close()
-            flash("Not linked: both tasks must belong to the chosen business. Nothing was changed.", "error")
+            flash(tr("Not linked: both tasks must belong to the chosen business. Nothing was changed."), "error")
             return redirect(url_for("tasks.tasks_page", **keep()))
     try:
         conn.execute("INSERT INTO task_dependencies VALUES (?, ?)", (task_id, before_id))
-        flash(f"Linked: task {task_id} can be done only after task {before_id} "
-              f"(INSERT INTO task_dependencies VALUES ({task_id}, {before_id})).", "ok")
+        flash(tr("Linked: task {id} can be done only after task {before}", id=task_id, before=before_id)
+              + f" (INSERT INTO task_dependencies VALUES ({task_id}, {before_id})).", "ok")
     except sqlite3.IntegrityError as e:
-        flash(f"Not linked. {order_rule(e)} SQLite error: {e}.", "error")
+        flash(tr("Not linked.") + f" {order_rule(e)} SQLite error: {e}.", "error")
     finally:
         conn.close()
     return redirect(url_for("tasks.tasks_page", **keep()))
@@ -272,9 +273,9 @@ def unlink_tasks(task_id, before_id):
                            (task_id, before_id, db.business_id())).rowcount
     conn.close()
     if removed:
-        flash(f"Link removed: task {task_id} no longer waits for task {before_id}.", "ok")
+        flash(tr("Link removed: task {id} no longer waits for task {before}.", id=task_id, before=before_id), "ok")
     else:
-        flash("This link does not exist. Nothing was changed.", "error")
+        flash(tr("This link does not exist. Nothing was changed."), "error")
     return redirect(url_for("tasks.tasks_page", **keep()))
 
 
@@ -298,8 +299,8 @@ def new_client():
                              (client_id, name or None, phone or None, form.get("company_name", "").strip() or None,
                               form.get("assigned_user_id") or None, date.today().isoformat(), db.business_id(), bin_))
                 conn.close()
-                flash(f"Client {client_id} '{name}' saved: 1 row in CLIENTS. What next? Create the first order "
-                      f"or a follow-up task right on this page.", "ok")
+                flash(tr("Client {id} '{name}' saved: 1 row in CLIENTS. What next? Create the first order "
+                         "or a follow-up task right on this page.", id=client_id, name=name), "ok")
                 # User flow (Assylbek): straight to the card of the new client, with the next steps on it
                 if "flow.client_card" in current_app.view_functions:
                     return redirect(url_for("flow.client_card", client_id=client_id))

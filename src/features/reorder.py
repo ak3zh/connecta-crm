@@ -15,6 +15,7 @@ from datetime import date, timedelta
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 import db
+from features.i18n import translate as tr
 
 bp = Blueprint("reorder", __name__)
 NAV = [("reorder.history", "Order history")]
@@ -130,11 +131,11 @@ def repeat(order_id):
             reason = "this client is archived, the database does not take new orders for him (TRIGGER)"
         else:
             reason = text
-        flash(f"Order {order_id} was NOT repeated: {reason}. Failed at: {failed['step']}. "
-              f"Nothing was saved (ROLLBACK).", "error")
+        flash(tr("Order {id} was NOT repeated: {reason}.", id=order_id, reason=tr(reason)) + " "
+              + tr("Failed at:") + f" {failed['step']}. " + tr("Nothing was saved (ROLLBACK)."), "error")
         return redirect(url_for("reorder.preview", order_id=order_id))
-    flash(f"Order {order_id} repeated as new order {new_id}: the same products at today's prices, "
-          f"status New, stock updated – one transaction (COMMIT).", "ok")
+    flash(tr("Order {id} repeated as new order {new}: the same products at today's prices, "
+             "status New, stock updated – one transaction (COMMIT).", id=order_id, new=new_id), "ok")
     return redirect(url_for("order_page", order_id=new_id))
 
 
@@ -143,13 +144,13 @@ def repeat_last():
     """Find the newest order of the client and open its check page."""
     client_id = my_client_id() or request.args.get("client_id", type=int)
     if not client_id:
-        flash("Choose a client first.", "error")
+        flash(tr("Choose a client first."), "error")
         return redirect(url_for("reorder.history"))
     conn = db.connect()
     last = conn.execute(LAST_ORDER_SQL, (client_id,)).fetchone()
     conn.close()
     if last is None:
-        flash("This client has no orders yet – there is nothing to repeat.", "error")
+        flash(tr("This client has no orders yet – there is nothing to repeat."), "error")
         return redirect(url_for("reorder.history", client_id=None if my_client_id() else client_id))
     return redirect(url_for("reorder.preview", order_id=last[0]))
 

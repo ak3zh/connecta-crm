@@ -22,6 +22,7 @@ from secrets import compare_digest, token_hex
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
 import db
+from features.i18n import translate as tr
 
 bp = Blueprint("check", __name__)
 NAV = [("check.check_page", "DB check")]
@@ -291,6 +292,8 @@ def account_action(kind, account_id, action):
         abort(404)
     reason = request.form.get("reason", "").strip()
     archiving = action == "archive"
+    # back=card: opened from the client card (features/flow.py) -> after the action go back to that card
+    back = "card" if kind == "client" and request.values.get("back") == "card" else ""
     with closing(db.connect()) as conn:
         if request.method == "GET":
             target = account_state(conn, kind, account_id)
@@ -299,7 +302,7 @@ def account_action(kind, account_id, action):
             if "archive_csrf" not in session:
                 session["archive_csrf"] = token_hex(32)
             return render_template("check_accounts.html", kind=kind, account_id=account_id, action=action,
-                                   target=target, token=session["archive_csrf"], reason=reason)
+                                   target=target, token=session["archive_csrf"], reason=reason, back=back)
 
         token = session.get("archive_csrf")
         if not token or not compare_digest(token.encode(), request.form.get("csrf_token", "").encode()):
@@ -313,17 +316,17 @@ def account_action(kind, account_id, action):
             if target is None:
                 abort(404)
             if bool(target["deleted_at"]) == archiving:
-                error = "This account is already in the requested state."
+                error = tr("This account is already in the requested state.")
             elif archiving and not 1 <= len(reason) <= MAX_REASON_LENGTH:
-                error = f"Enter a reason between 1 and {MAX_REASON_LENGTH} characters."
+                error = tr("Enter a reason between 1 and {limit} characters.", limit=MAX_REASON_LENGTH)
             elif archiving and kind == "employee" and account_id == actor_id:
-                error = "You cannot archive your own account."
+                error = tr("You cannot archive your own account.")
             else:
                 error = None
             if error:
                 flash(error, "error")
                 return render_template("check_accounts.html", kind=kind, account_id=account_id, action=action,
-                                       target=target, token=token, reason=reason), 400
+                                       target=target, token=token, reason=reason, back=back), 400
 
             change_archive(conn, kind, account_id, action, reason, actor_id, target)
             conn.commit()
@@ -331,7 +334,11 @@ def account_action(kind, account_id, action):
             if conn.in_transaction:
                 conn.rollback()
     g.skip_request_audit = True
-    flash("Account moved to the archive." if archiving else "Account restored.", "ok")
+    if back == "card":
+        flash(tr("Client deleted (moved to the archive). Orders and tasks are kept; you can restore the client.")
+              if archiving else tr("Client restored: the client is active again."), "ok")
+        return redirect(url_for("flow.client_card", client_id=account_id), code=303)
+    flash(tr("Account moved to the archive.") if archiving else tr("Account restored."), "ok")
     return redirect(url_for("check.accounts", kind=kind, status="archived" if archiving else "active"), code=303)
 
 
