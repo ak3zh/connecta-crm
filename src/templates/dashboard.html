@@ -31,12 +31,57 @@
   </svg>
 {%- endmacro %}
 
+{% macro line(chart, name) -%}
+  <svg class="viz-svg" viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="{{ name }}">
+    {{ grid(chart) }}
+    <path class="viz-area" d="{{ chart.area }}"/>
+    <path class="viz-line" d="{{ chart.line }}"/>
+    <line class="viz-cross" x1="0" x2="0" y1="14" y2="{{ chart.base }}"/>
+    {% set every = 1 if chart.labels|length <= 7 else 2 %}
+    {% for x, label in chart.labels %}
+      {% if loop.index0 % every == 0 or loop.last %}<text class="viz-tick" x="{{ x }}" y="{{ chart.h - 8 }}" text-anchor="middle">{{ label }}</text>{% endif %}
+    {% endfor %}
+    {% for x, y in chart.points %}<circle class="viz-dot" cx="{{ x }}" cy="{{ y }}" r="4" data-i="{{ loop.index0 }}"/>{% endfor %}
+    {% if chart.end %}<text class="viz-value" x="{{ chart.end[0] - 8 }}" y="{{ chart.end[1] - 10 }}" text-anchor="end">{{ chart.hits[-1].value }}</text>{% endif %}
+    {% for h in chart.hits %}
+      <rect class="viz-hit" x="{{ h.x }}" y="0" width="{{ h.w }}" height="{{ chart.base }}" tabindex="0" data-i="{{ loop.index0 }}" data-cx="{{ h.cx }}"
+            data-viz-label="{{ h.label }}" data-viz-value="{{ h.value }}" data-viz-extra="{{ h.extra }}"/>
+    {% endfor %}
+  </svg>
+{%- endmacro %}
+
+{# A pie with a hole: the total in the middle, the names and shares in the legend beside it #}
+{% macro pie_chart(chart, name, total, caption) -%}
+  <div class="viz-pie">
+    <svg class="viz-pie-svg" viewBox="0 0 {{ chart.size }} {{ chart.size }}" role="img"
+         aria-label="{{ name }}: {% for p in chart.slices %}{{ p.name }} {{ '%.0f'|format(p.share) }}%{{ ', ' if not loop.last }}{% endfor %}">
+      {% for p in chart.slices %}
+        <path class="viz-slice s{{ p.slot }}" d="{{ p.path }}" fill-rule="evenodd" tabindex="0"
+              data-viz-label="{{ p.name }}" data-viz-value="{{ '%.0f'|format(p.share) }} %" data-viz-extra="{{ p.extra }}"/>
+      {% endfor %}
+      <text class="viz-pie-total" x="{{ chart.c }}" y="{{ chart.c + 2 }}" text-anchor="middle">{{ total }}</text>
+      <text class="viz-tick" x="{{ chart.c }}" y="{{ chart.c + 20 }}" text-anchor="middle">{{ caption }}</text>
+    </svg>
+    <ul class="viz-legend viz-legend-col">
+      {% for p in chart.slices %}<li><i class="s{{ p.slot }}"></i><span>{{ p.name }}</span><b>{{ '%.0f'|format(p.share) }}%</b></li>{% endfor %}
+    </ul>
+  </div>
+{%- endmacro %}
+
+{# The chart type: buttons over one card; static/app.js shows the picked view and remembers it in this browser.
+   Without JavaScript the buttons stay hidden and the first view is shown. #}
+{% macro switch(key, views) -%}
+  <div class="viz-switch" role="group" aria-label="{{ tr('Chart type') }}" data-chart="{{ key }}" hidden>
+    {% for view, label in views %}<button type="button" data-view="{{ view }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ tr(label) }}</button>{% endfor %}
+  </div>
+{%- endmacro %}
+
 {% macro split_bar(parts, name) -%}
   {% if parts %}
   <div class="viz-split" role="img" aria-label="{{ name }}: {% for p in parts %}{{ p.name }} {{ '%.0f'|format(p.share) }}%{{ ', ' if not loop.last }}{% endfor %}">
     {% for p in parts %}
       <div class="viz-part s{{ p.slot }}" style="flex: {{ p.share }} 1 0" tabindex="0"
-           data-viz-label="{{ p.name }}" data-viz-value="{{ '%.0f'|format(p.share) }} %" data-viz-extra="{{ p.extra or '' }}">
+           data-viz-label="{{ p.name }}" data-viz-value="{{ '%.0f'|format(p.share) }} %" data-viz-extra="{{ p.extra }}">
         {% if p.share >= 12 %}<span>{{ '%.0f'|format(p.share) }}%</span>{% endif %}</div>
     {% endfor %}
   </div>
@@ -72,26 +117,11 @@
     {% endfor %}
   </div>
 
-  {# Revenue by month: a line with a light area; the last month is labelled, the rest is in the readout and the table #}
-  {% set c = revenue_chart %}
+  {# Revenue by month: a line with a light area (or columns); the last month is labelled, the rest is in the readout #}
   <section class="card viz-card">
-    <h2>{{ tr('Revenue by month') }}</h2>
-    <svg class="viz-svg" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="{{ tr('Revenue by month') }}">
-      {{ grid(c) }}
-      <path class="viz-area" d="{{ c.area }}"/>
-      <path class="viz-line" d="{{ c.line }}"/>
-      <line class="viz-cross" x1="0" x2="0" y1="{{ 14 }}" y2="{{ c.base }}"/>
-      {% set every = 1 if c.labels|length <= 7 else 2 %}
-      {% for x, label in c.labels %}
-        {% if loop.index0 % every == 0 or loop.last %}<text class="viz-tick" x="{{ x }}" y="{{ H - 8 }}" text-anchor="middle">{{ label }}</text>{% endif %}
-      {% endfor %}
-      {% for x, y in c.points %}<circle class="viz-dot" cx="{{ x }}" cy="{{ y }}" r="4" data-i="{{ loop.index0 }}"/>{% endfor %}
-      {% if c.end %}<text class="viz-value" x="{{ c.end[0] - 8 }}" y="{{ c.end[1] - 10 }}" text-anchor="end">{{ c.hits[-1].value }}</text>{% endif %}
-      {% for h in c.hits %}
-        <rect class="viz-hit" x="{{ h.x }}" y="0" width="{{ h.w }}" height="{{ c.base }}" tabindex="0" data-i="{{ loop.index0 }}" data-cx="{{ h.cx }}"
-              data-viz-label="{{ h.label }}" data-viz-value="{{ h.value }}" data-viz-extra="{{ h.extra }}"/>
-      {% endfor %}
-    </svg>
+    <div class="card-head"><h2>{{ tr('Revenue by month') }}</h2>{{ switch('revenue', [('line', 'Line'), ('columns', 'Columns')]) }}</div>
+    <div class="viz-view" data-chart="revenue" data-view="line">{{ line(revenue_line, tr('Revenue by month')) }}</div>
+    <div class="viz-view" data-chart="revenue" data-view="columns" hidden>{{ columns(revenue_columns, tr('Revenue by month')) }}</div>
     <details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
       <table><tr><th>{{ tr('Month') }}</th><th class="num-col">{{ tr('Revenue') }}</th><th class="num-col">{{ tr('Orders') }}</th><th class="num-col">{{ tr('New clients') }}</th></tr>
         {% for month, money, orders, new in table %}<tr><td>{{ month }}</td><td class="num-col">{{ money|money }}</td><td class="num-col">{{ orders }}</td><td class="num-col">{{ new }}</td></tr>{% endfor %}
@@ -100,21 +130,24 @@
 
   <div class="viz-grid2">
     <section class="card viz-card">
-      <h2>{{ tr('New clients by month') }}</h2>
-      {{ columns(clients_chart, tr('New clients by month')) }}
+      <div class="card-head"><h2>{{ tr('New clients by month') }}</h2>{{ switch('clients', [('columns', 'Columns'), ('line', 'Line')]) }}</div>
+      <div class="viz-view" data-chart="clients" data-view="columns">{{ columns(clients_columns, tr('New clients by month')) }}</div>
+      <div class="viz-view" data-chart="clients" data-view="line" hidden>{{ line(clients_line, tr('New clients by month')) }}</div>
     </section>
 
     <section class="card viz-card">
-      <h2>{{ tr('Orders by day of the week') }}</h2>
-      {{ columns(days_chart, tr('Orders by day of the week')) }}
+      <div class="card-head"><h2>{{ tr('Orders by day of the week') }}</h2>{{ switch('days', [('columns', 'Columns'), ('line', 'Line')]) }}</div>
+      <div class="viz-view" data-chart="days" data-view="columns">{{ columns(days_columns, tr('Orders by day of the week')) }}</div>
+      <div class="viz-view" data-chart="days" data-view="line" hidden>{{ line(days_line, tr('Orders by day of the week')) }}</div>
       <details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
         <table>{% for day, v in by_day %}<tr><td>{{ day }}</td><td class="num-col">{{ v }}</td></tr>{% endfor %}</table></details>
     </section>
 
     <section class="card viz-card">
-      <h2>{{ tr('Top 5 products by revenue') }}</h2>
+      <div class="card-head"><h2>{{ tr('Top 5 products by revenue') }}</h2>{% if top %}{{ switch('top', [('bars', 'Bars'), ('pie', 'Pie')]) }}{% endif %}</div>
       {% if top %}
-        <div class="viz-hbars">
+        <div class="viz-view" data-chart="top" data-view="pie" hidden>{{ pie_chart(top_pie, tr('Top 5 products by revenue'), top_pie.slices|sum(attribute='value')|compact_money, tr('Total')) }}</div>
+        <div class="viz-view viz-hbars" data-chart="top" data-view="bars">
           {% for name, money in top %}
             <div class="viz-hrow" tabindex="0" data-viz-label="{{ name }}" data-viz-value="{{ money|money }}" data-viz-extra="">
               <span class="viz-hname">{{ name }}</span>
@@ -127,15 +160,17 @@
     </section>
 
     <section class="card viz-card">
-      <h2>{{ tr('How clients pay') }}</h2>
+      <div class="card-head"><h2>{{ tr('How clients pay') }}</h2>{% if pay_split %}{{ switch('pay', [('bar', 'Bar'), ('pie', 'Pie')]) }}{% endif %}</div>
       <p class="muted small">{{ tr('Payments received in this period, by method.') }}</p>
-      {{ split_bar(pay_split, tr('How clients pay')) }}
+      <div class="viz-view" data-chart="pay" data-view="bar">{{ split_bar(pay_split, tr('How clients pay')) }}</div>
+      {% if pay_pie %}<div class="viz-view" data-chart="pay" data-view="pie" hidden>{{ pie_chart(pay_pie, tr('How clients pay'), pay_total|compact_money, tr('Total')) }}</div>{% endif %}
       {% if pay_split %}<details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
         <table>{% for p in pay_split %}<tr><td>{{ p.name }}</td><td class="num-col">{{ p.value|money }}</td><td class="num-col">{{ '%.0f'|format(p.share) }} %</td></tr>{% endfor %}</table></details>{% endif %}
 
-      <h2 class="viz-second">{{ tr('New and returning buyers') }}</h2>
+      <div class="card-head viz-second"><h2>{{ tr('New and returning buyers') }}</h2>{% if buyer_split %}{{ switch('buyers', [('bar', 'Bar'), ('pie', 'Pie')]) }}{% endif %}</div>
       <p class="muted small">{{ tr('{n} clients bought in this period.', n=buyers) }}</p>
-      {{ split_bar(buyer_split, tr('New and returning buyers')) }}
+      <div class="viz-view" data-chart="buyers" data-view="bar">{{ split_bar(buyer_split, tr('New and returning buyers')) }}</div>
+      {% if buyer_pie %}<div class="viz-view" data-chart="buyers" data-view="pie" hidden>{{ pie_chart(buyer_pie, tr('New and returning buyers'), buyers, tr('clients')) }}</div>{% endif %}
       {% if buyer_split %}<details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
         <table>{% for p in buyer_split %}<tr><td>{{ p.name }}</td><td class="num-col">{{ p.value }}</td><td class="num-col">{{ '%.0f'|format(p.share) }} %</td></tr>{% endfor %}</table></details>{% endif %}
     </section>

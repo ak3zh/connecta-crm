@@ -18,9 +18,33 @@ def test_owner_sees_all_charts(client):
     for words in ("Revenue by month", "New clients by month", "Orders by day of the week", "Top 5 products by revenue",
                   "How clients pay", "New and returning buyers", "Average check", "Show as a table"):
         assert words in page, words
-    assert page.count('class="viz-svg"') == 3                       # line + 2 column charts
-    assert page.count('viewBox="0 0 360 210"') == 2 and 'viewBox="0 0 640 220"' in page   # the sizes are not overwritten
+    assert page.count('class="viz-svg"') == 6                       # 3 charts, each as a line and as columns
+    assert page.count('viewBox="0 0 360 210"') == 4 and page.count('viewBox="0 0 640 220"') == 2   # sizes not overwritten
+    assert page.count('class="viz-pie-svg"') == 3                   # top products, payments, buyers as a pie
+    assert page.count('class="viz-switch"') == 6                    # a chart type switch on every chart
     assert 'class="viz-line"' in page and 'class="viz-bar"' in page and 'class="viz-split"' in page
+
+
+def test_chart_type_switch(client):
+    log_in(client, "owner@example.kz")
+    page = text(client.get("/analytics"))
+    # the first view of every chart is shown, the others wait hidden until the switch picks them
+    assert '<div class="viz-view" data-chart="revenue" data-view="line">' in page
+    assert '<div class="viz-view" data-chart="revenue" data-view="columns" hidden>' in page
+    assert '<div class="viz-view" data-chart="pay" data-view="pie" hidden>' in page
+    assert 'data-view="pie" aria-pressed="false">Pie</button>' in page
+    client.get("/?lang=ru")
+    page = text(client.get("/analytics"))
+    assert ">Линия</button>" in page and ">Столбцы</button>" in page and ">Круговая</button>" in page
+
+
+def test_analytics_is_in_the_top_menu(client):
+    log_in(client, "owner@example.kz")
+    home = text(client.get("/"))
+    menu = home[home.index('id="nav-links"'):home.index('class="nav-more"')]       # the row before the Team menu
+    assert 'href="/analytics"' in menu
+    team = home[home.index('class="nav-menu"'):home.index('class="nav-right"')]
+    assert 'href="/analytics"' not in team                                         # not twice
 
 
 def test_revenue_tile_is_the_sum_of_not_cancelled_orders(client):
@@ -60,6 +84,11 @@ def test_helpers():
     assert dashboard.change(120, 100) == 20 and dashboard.change(5, 0) is None
     parts = dashboard.split([("Cash", 30), ("Kaspi", 0), ("Bank", 70)])
     assert [p["name"] for p in parts] == ["Cash", "Bank"] and round(parts[1]["share"]) == 70
+    assert [p["slot"] for p in parts] == [1, 3]                       # the colour follows the method, not its place
+    ring = dashboard.pie(parts)
+    assert len(ring["slices"]) == 2 and " 0 1 1 " in ring["slices"][1]["path"]    # 70 %: the big arc
+    whole = dashboard.pie(dashboard.split([("Cash", 5)]))
+    assert whole["slices"][0]["path"].count("A") == 4                # one part: a full ring, not an empty arc
 
 
 # ----- small helpers -----

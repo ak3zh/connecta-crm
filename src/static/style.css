@@ -705,6 +705,8 @@ details > summary { cursor: pointer; }
 .topnav.tight-3 .user-box > span { display: none; }                       /* 3) the name (the switch shows the role) */
 .topnav.tight-4 .nav-links a, .topnav.tight-4 .nav-more summary { padding-left: 6px; padding-right: 6px; }
 .topnav.tight-4 .biz-switch select { max-width: 160px; text-overflow: ellipsis; }   /* 4) tighter links, narrow switch */
+.topnav.tight-4b .nav-links a, .topnav.tight-4b .nav-more summary { font-size: 0.9em; }   /* 4b) a bit smaller menu text, */
+.topnav.tight-4b .biz-switch select { max-width: 128px; }                                    /*     a narrower switch */
 .search-part h2 { display: flex; align-items: center; gap: 8px; }
 mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; }
 :root[data-theme="dark"] mark { background: #92400e; }
@@ -744,10 +746,10 @@ mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; 
 /* ===== Analytics (/analytics, features/dashboard.py): SVG charts drawn on the server =====
    Colours: the validated chart palette (blue, orange, aqua, yellow), its own steps for the dark theme.
    Text never takes the series colour; gridlines are hairlines; the data is the only loud thing. */
-.viz { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-surface: var(--card);
+.viz { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-surface: var(--card);
   --viz-grid: #e7e7e7; --viz-axis: #c2c2c2; --viz-ink: var(--text); --viz-ink-2: var(--muted);
   --viz-good: #006c10; --viz-bad: #dc3c3d; }
-:root[data-theme="dark"] .viz { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05;
+:root[data-theme="dark"] .viz { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b;
   --viz-grid: #1f2a44; --viz-axis: #33415f; --viz-good: #53c556; --viz-bad: #eb6263; }
 .viz-period { margin: 4px 0 14px; }
 .viz-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
@@ -760,6 +762,31 @@ mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; 
 .viz-delta .muted { font-weight: 400; }
 .viz-card h2 { margin-bottom: 8px; }
 .viz-card .viz-second { margin-top: 26px; }
+.viz-card .card-head { margin-bottom: 8px; }
+.viz-card .card-head h2 { margin: 0; }
+/* The chart type: small segmented buttons in the head of a card */
+.viz-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); }
+.viz-switch[hidden] { display: none; }
+.viz-view[hidden] { display: none !important; }          /* a view the switch did not pick (its own display must not win) */
+.viz-switch button { border: 0; background: none; color: var(--viz-ink-2); font: inherit; font-size: 0.82em; font-weight: 600;
+  padding: 4px 11px; border-radius: 999px; cursor: pointer; }
+.viz-switch button:hover { color: var(--viz-ink); }
+.viz-switch button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.viz-switch button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* Pie with a hole: the slices split by a 2px gap in the colour of the card; the legend gives names and shares */
+.viz-pie { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 20px; align-items: center; margin: 4px 0 6px; }
+.viz-pie-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.viz-slice { stroke: var(--viz-surface); stroke-width: 2; stroke-linejoin: round; outline: none; transition: opacity 120ms ease-out; }
+.viz-slice.s1 { fill: var(--viz-1); } .viz-slice.s2 { fill: var(--viz-2); } .viz-slice.s3 { fill: var(--viz-3); }
+.viz-slice.s4 { fill: var(--viz-4); } .viz-slice.s5 { fill: var(--viz-5); }
+.viz-pie-svg:hover .viz-slice:not(:hover), .viz-pie-svg:focus-within .viz-slice:not(:focus) { opacity: 0.55; }
+.viz-pie-total { fill: var(--viz-ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.viz-legend-col { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+.viz-legend-col li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; }
+.viz-legend-col span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--viz-ink); }
+.viz-legend-col b { font-variant-numeric: tabular-nums; color: var(--viz-ink); }
+.viz-legend .s5 { background: var(--viz-5); }
+@media (max-width: 520px) { .viz-pie { grid-template-columns: 1fr; justify-items: center; } .viz-pie-svg { max-width: 180px; } }
 .viz-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .viz-grid2 .card { margin: 0; }
 .viz-svg { display: block; width: 100%; height: auto; overflow: visible; font-variant-numeric: tabular-nums; }

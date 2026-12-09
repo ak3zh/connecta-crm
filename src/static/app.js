@@ -157,7 +157,7 @@ document.querySelectorAll("tr[data-href]").forEach((row) => {
   const brand = nav && nav.querySelector(".brand");
   const right = nav && nav.querySelector(".nav-right");
   if (!brand || !right) return;
-  const steps = ["tight-1", "tight-2", "tight-3", "tight-4", "tight-5"];
+  const steps = ["tight-1", "tight-2", "tight-3", "tight-4", "tight-4b", "tight-5"];
   const wrapped = () => right.getBoundingClientRect().top > brand.getBoundingClientRect().top + 12;
   const fit = () => {
     nav.classList.remove(...steps);
@@ -217,3 +217,25 @@ document.querySelectorAll("tr[data-href]").forEach((row) => {
     target.addEventListener("blur", () => hide(target));
   });
 })();
+
+// 11. Analytics: the chart type (line / columns / bars / pie) of every card, remembered in this browser.
+(function vizSwitch() {
+  document.querySelectorAll(".viz-switch").forEach((group) => {
+    const key = group.dataset.chart;
+    const views = document.querySelectorAll(`.viz-view[data-chart="${key}"]`);
+    const show = (name) => {
+      if (![...views].some((v) => v.dataset.view === name)) return;
+      views.forEach((v) => { v.hidden = v.dataset.view !== name; });
+      group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === name)));
+    };
+    group.hidden = false;
+    try { show(localStorage.getItem("viz-view:" + key)); } catch (e) { /* no storage: keep the first view */ }
+    group.addEventListener("click", (e) => {
+      const button = e.target.closest("button[data-view]");
+      if (!button) return;
+      show(button.dataset.view);
+      try { localStorage.setItem("viz-view:" + key, button.dataset.view); } catch (err) { /* private mode */ }
+    });
+  });
+})();
+
