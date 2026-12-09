@@ -87,14 +87,19 @@
       {% endif %}
     </div>
     {% if tasks %}
-      <table id="tasks-list">
-        <tr><th>{{ tr('Task') }}</th><th>{{ tr('Client') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Status') }}</th></tr>
+      {# Calm list: what to do + the client under it, the due time (red = overdue), one quiet WhatsApp button #}
+      {% set card_ok = client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}
+      <table id="tasks-list" class="orders-table people-table task-list">
+        <tr><th>{{ tr('Task') }}</th><th>{{ tr('Due') }}</th><th aria-hidden="true"></th></tr>
         {% for t in tasks %}
           <tr>
-            <td>{{ t.title }}<div class="muted small">{{ t.due_time }}</div></td>
-            <td class="nowrap">{{ avatar(t.full_name) }} {{ t.full_name }}</td>
-            <td class="nowrap">{{ t.phone|phone }} {{ whatsapp(t.phone) }}</td>
-            <td><span class="status status-{{ t.status }}">{{ tr(t.status) }}</span></td>
+            <td><span class="task-title">{{ t.title }}</span>
+              <div class="muted small">{% if card_ok %}<a class="person-name" href="{{ client_card_url(t.client_id) }}">{{ t.full_name }}</a>{% else %}{{ t.full_name }}{% endif %}</div></td>
+            <td class="nowrap">{% set day, _, time = (t.due_time or '').partition(' ') %}
+              <span class="late {{ 'late-bad' if t.status == 'Overdue' else 'due-open' }}">{{ day }}</span>
+              <div class="muted small">{{ time[:5] }}{% if t.status == 'Overdue' %} · {{ tr('Overdue') }}{% endif %}</div></td>
+            <td class="wa-cell"><a class="wa-quiet" href="https://wa.me/{{ t.phone|replace('+', '') }}" target="_blank" rel="noopener"
+                   data-tip="WhatsApp {{ t.phone|phone }}" aria-label="WhatsApp {{ t.phone|phone }}">{{ icon('chat', 15) }}</a></td>
           </tr>
         {% endfor %}
       </table>

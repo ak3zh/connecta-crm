@@ -110,7 +110,7 @@ def explain(error):
 # ---------- 1. Home ----------
 
 # 2.9: only the chosen business (? = db.business_id()). Orders and tasks belong to the business of their client.
-OPEN_TASKS_SQL = """SELECT t.title, t.due_time, t.status, c.full_name, c.phone
+OPEN_TASKS_SQL = """SELECT t.title, t.due_time, t.status, t.client_id, c.full_name, c.phone
 FROM tasks t JOIN clients c ON t.client_id = c.client_id
 WHERE t.status <> 'Done' AND c.business_id = ?
 ORDER BY t.due_time;"""

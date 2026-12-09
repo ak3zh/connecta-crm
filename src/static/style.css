@@ -594,7 +594,6 @@ tr.picked td { background: var(--green-bg); }
 .biz-switch { margin: 0; min-width: 0; }
 .biz-switch select { width: auto; max-width: 230px; margin: 0; padding: 5px 10px; font-size: 0.9em;
   border-radius: var(--r-md); border: 1px solid var(--blue-bd); background: var(--blue-bg); color: var(--blue-tx); font-weight: 600; }
-@media (max-width: 1400px) { .biz-switch select { max-width: 180px; text-overflow: ellipsis; } }
 @media (max-width: 900px) { .biz-switch select { max-width: 160px; } }
 @media (max-width: 480px) {                           /* a phone: the business list gets narrow, nothing goes off screen */
   .biz-switch select { max-width: 112px; padding: 5px 6px; }
@@ -691,11 +690,21 @@ details > summary { cursor: pointer; }
 .nav-search button { position: absolute; right: 4px; display: flex; padding: 5px; border: 0; background: none;
   color: var(--muted); cursor: pointer; box-shadow: none; }
 .nav-search button:hover { color: var(--blue); background: none; }
-@media (max-width: 1499px) {                          /* no room: only the magnifier, it opens the search page */
+/* The header always stays in ONE row: static/app.js (fitHeader) adds these steps one by one while it does not fit,
+   in any language (RU / KZ words are longer) and at any width */
+.topnav.tight-1 .nav-search input { display: none; }                      /* 1) search: only the magnifier */
+.topnav.tight-1 .nav-search button { position: static; padding: 7px; border: 1px solid var(--line-2);
+  border-radius: var(--r-md); background: var(--card); }
+@media (max-width: 1080px) {                          /* tablet / phone (no fitting script there): only the magnifier */
   .nav-search input { display: none; }
   .nav-search button { position: static; padding: 7px; border: 1px solid var(--line-2); border-radius: var(--r-md);
     background: var(--card); }
 }
+.topnav.tight-2 .nav-links > a .icon, .topnav.tight-2 .nav-more summary .icon:first-child,
+.topnav.tight-2 .kz { display: none; }                                    /* 2) no icons in the menu */
+.topnav.tight-3 .user-box > span { display: none; }                       /* 3) the name (the switch shows the role) */
+.topnav.tight-4 .nav-links a, .topnav.tight-4 .nav-more summary { padding-left: 6px; padding-right: 6px; }
+.topnav.tight-4 .biz-switch select { max-width: 160px; text-overflow: ellipsis; }   /* 4) tighter links, narrow switch */
 .search-part h2 { display: flex; align-items: center; gap: 8px; }
 mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; }
 :root[data-theme="dark"] mark { background: #92400e; }
@@ -716,3 +725,18 @@ mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; 
   transition: background 120ms ease-out, color 120ms ease-out; }
 .wa-pill a + a { border-left: 1px solid var(--line-2); }
 .wa-pill a:hover { background: #25d366; color: #fff; }
+/* Open tasks on Home: the same calm style */
+.task-list .task-title { font-weight: 500; }
+.task-list .person-name { font-weight: 500; color: var(--muted); }
+.due-open { color: var(--text); font-weight: 500; }
+.wa-cell { width: 40px; text-align: right; }
+.wa-quiet { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--line-2); color: #22c55e; background: var(--card); transition: background 120ms ease-out, color 120ms ease-out; }
+.wa-quiet:hover { background: #25d366; color: #fff; border-color: #25d366; }
+/* 5) still no room (long KZ words on a laptop): the links fold into the menu button, the same as on a phone */
+.topnav.tight-5 .menu-toggle { display: inline-flex; order: 2; margin-left: 6px; }
+.topnav.tight-5 .nav-links { display: none; order: 3; width: 100%; flex-direction: column; align-items: stretch; padding-top: 6px; }
+.topnav.tight-5 .nav-links.open { display: flex; }
+.topnav.tight-5 .nav-links > a .icon, .topnav.tight-5 .nav-more summary .icon:first-child { display: inline; }
+.topnav.tight-5 .nav-right { order: 1; }
+.topnav.tight-5 .nav-menu { position: static; box-shadow: none; margin: 4px 0 0 18px; }

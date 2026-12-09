@@ -149,3 +149,26 @@ document.querySelectorAll("tr[data-href]").forEach((row) => {
   window.addEventListener("blur", hide);
   calm.addEventListener("change", (event) => { if (event.matches) hide(); });
 })();
+
+// 9. The header stays in ONE row. If it wraps (long RU / KZ words, a narrow window), hide less important parts
+//    step by step: search field -> menu icons -> the name -> tighter links -> links in the menu button (tight-1 ... 5).
+(function fitHeader() {
+  const nav = document.querySelector(".topnav");
+  const brand = nav && nav.querySelector(".brand");
+  const right = nav && nav.querySelector(".nav-right");
+  if (!brand || !right) return;
+  const steps = ["tight-1", "tight-2", "tight-3", "tight-4", "tight-5"];
+  const wrapped = () => right.getBoundingClientRect().top > brand.getBoundingClientRect().top + 12;
+  const fit = () => {
+    nav.classList.remove(...steps);
+    if (window.innerWidth <= 1080) return;          // a tablet / phone has its own layout (style.css @media)
+    for (const step of steps) {
+      if (!wrapped()) break;
+      nav.classList.add(step);
+    }
+  };
+  fit();
+  let frame = 0;
+  window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
