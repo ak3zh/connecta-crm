@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import avatar, icon, wa_texts %}
+{% from "_ui.html" import avatar, icon, wa_pill %}
 {% block title %}{{ tr('Client debts') }}{% endblock %}
 {% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
 {% block content %}
@@ -16,18 +16,19 @@
 <section class="card">
   {% if debts %}
   <div class="scroll">
-  <table>
-    <tr><th>{{ tr('Client') }}</th><th>{{ tr('Owes') }}</th><th>{{ tr('Orders') }}</th><th>{{ tr('Oldest delivery') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Reminder') }}</th></tr>
+  <table class="orders-table people-table">
+    <tr><th>{{ tr('Client') }}</th><th class="num-col">{{ tr('Owes') }}</th><th>{{ tr('Orders') }}</th><th>{{ tr('Oldest delivery') }}</th><th>{{ tr('Contacts') }}</th></tr>
+    {% set card_ok = client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}
     {% for d in debts %}
       <tr>
-        <td class="nowrap">{{ avatar(d.full_name) }}
-          {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}<a href="{{ client_card_url(d.client_id) }}">{{ d.full_name }}</a>{% else %}{{ d.full_name }}{% endif %}
-          {% if d.company_name %}<div class="muted small">{{ d.company_name }}</div>{% endif %}</td>
-        <td class="nowrap"><strong>{{ d.owed|money }}</strong></td>
-        <td>{% for oid in d.order_ids %}<a href="{{ url_for('order_page', order_id=oid) }}#payments">№{{ oid }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
-        <td><span class="stock-tag {{ 'out' if d.days > 14 else 'low' }}">{{ tr('{n} days ago', n=d.days) }}</span> <span class="muted small">{{ d.oldest }}</span></td>
-        <td class="nowrap">{{ d.phone|phone }}</td>
-        <td>{{ wa_texts(d.wa) }}</td>
+        <td><div class="person">{{ avatar(d.full_name) }}<div>
+          {% if card_ok %}<a class="person-name" href="{{ client_card_url(d.client_id) }}">{{ d.full_name }}</a>{% else %}<strong>{{ d.full_name }}</strong>{% endif %}
+          {% if d.company_name %}<div class="muted small">{{ d.company_name }}</div>{% endif %}</div></div></td>
+        <td class="num-col nowrap"><strong>{{ d.owed|money }}</strong></td>
+        <td>{% for oid in d.order_ids %}<a class="order-no" href="{{ url_for('order_page', order_id=oid) }}#payments">№{{ oid }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td class="nowrap"><span class="late {{ 'late-bad' if d.days > 14 else 'late-warn' }}">{{ tr('{n} days ago', n=d.days) }}</span>
+          <div class="muted small">{{ d.oldest }}</div></td>
+        <td class="nowrap"><div class="contact"><span class="muted">{{ d.phone|phone }}</span>{{ wa_pill(d.wa) }}</div></td>
       </tr>
     {% endfor %}
   </table>

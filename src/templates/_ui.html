@@ -57,6 +57,13 @@
   </span>
 {%- endmacro %}
 
+{# wa_pill({'ru': link, 'kk': link}) – the same two messages, but quiet: one outlined pill [chat RU | KZ] for tables #}
+{% macro wa_pill(links) -%}
+  <span class="wa-pill" data-tip="{{ tr('WhatsApp message in this language') }}">{{ icon('chat', 14) }}
+    {%- for lang, label in (('ru', 'RU'), ('kk', 'KZ')) if links[lang] %}<a href="{{ links[lang] }}" target="_blank" rel="noopener" hreflang="{{ lang }}">{{ label }}</a>{% endfor -%}
+  </span>
+{%- endmacro %}
+
 {# steps('Paid', {'New': '2026-10-15 11:20', ...}) – order tracking: New → Paid → Delivered.
    Done steps are green, the current one is blue, a cancelled order shows a red step at the end. #}
 {% macro steps(status, dates={}, small=False) -%}

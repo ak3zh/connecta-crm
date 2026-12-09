@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, avatar, whatsapp, wa_texts %}
+{% from "_ui.html" import icon, avatar, whatsapp, wa_pill %}
 {% block title %}{{ tr('Home') }}{% endblock %}
 {% block presenter %}Student 1 – Akezhan Bekov{% endblock %}
 {% block body_class %}hover-outline{% endblock %}
@@ -40,16 +40,17 @@
   <p class="muted">{{ tr('These clients order regularly, but the next order is late. One click opens WhatsApp with a ready message.') }}</p>
   {% if to_call %}
   <div class="scroll">
-  <table>
-    <tr><th>{{ tr('Client') }}</th><th>{{ tr('Usually orders') }}</th><th>{{ tr('Last order') }}</th><th>{{ tr('Phone') }}</th><th>{{ tr('Message') }}</th></tr>
+  <table class="orders-table people-table">
+    <tr><th>{{ tr('Client') }}</th><th>{{ tr('Last order') }}</th><th>{{ tr('Contacts') }}</th></tr>
+    {% set card_ok = client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}
     {% for c in to_call %}
       <tr>
-        <td class="nowrap">{{ avatar(c.name) }}
-          {% if client_card_url is defined and (can_open is not defined or can_open('flow.client_card')) %}<a href="{{ client_card_url(c.client_id) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</td>
-        <td>{{ tr('every {n} days', n=c.usual) }} <span class="muted small">· {{ tr('orders: {n}', n=c.orders) }}</span></td>
-        <td><span class="stock-tag {{ 'out' if c.ratio >= 2 else 'low' }}">{{ tr('{n} days ago', n=c.since) }}</span> <span class="muted small">{{ c.last }}</span></td>
-        <td class="nowrap">{{ c.phone|phone }}</td>
-        <td>{{ wa_texts(c.wa) }}</td>
+        <td><div class="person">{{ avatar(c.name) }}<div>
+          {% if card_ok %}<a class="person-name" href="{{ client_card_url(c.client_id) }}">{{ c.name }}</a>{% else %}<strong>{{ c.name }}</strong>{% endif %}
+          <div class="muted small">{{ tr('usually every {n} days', n=c.usual) }} · {{ tr('orders: {n}', n=c.orders) }}</div></div></div></td>
+        <td class="nowrap"><span class="late {{ 'late-bad' if c.ratio >= 2 else 'late-warn' }}">{{ tr('{n} days ago', n=c.since) }}</span>
+          <div class="muted small">{{ c.last }}</div></td>
+        <td class="nowrap"><div class="contact"><span class="muted">{{ c.phone|phone }}</span>{{ wa_pill(c.wa) }}</div></td>
       </tr>
     {% endfor %}
   </table>

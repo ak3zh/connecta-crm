@@ -12,7 +12,7 @@
     {% elif session.login.business %}
       <span class="muted small">{{ session.login.business }}</span>
     {% endif %}
-    <span><strong>{{ session.login.name }}</strong> · {{ tr(session.login.role) }}</span>
+    <span><strong>{{ session.login.name }}</strong>{% if not (my_businesses is defined and my_businesses|length > 1) %} · {{ tr(session.login.role) }}{% endif %}</span>
     {% if change_password_link is defined %}<a class="small" href="{{ change_password_link }}" data-tip="{{ tr('Change my password') }}">🔑</a>{% endif %}
     <form method="post" action="{{ url_for('login.logout') }}"><button class="btn btn-small btn-outline">{{ tr('Log out') }}</button></form>
   {% else %}

@@ -594,6 +594,7 @@ tr.picked td { background: var(--green-bg); }
 .biz-switch { margin: 0; min-width: 0; }
 .biz-switch select { width: auto; max-width: 230px; margin: 0; padding: 5px 10px; font-size: 0.9em;
   border-radius: var(--r-md); border: 1px solid var(--blue-bd); background: var(--blue-bg); color: var(--blue-tx); font-weight: 600; }
+@media (max-width: 1400px) { .biz-switch select { max-width: 180px; text-overflow: ellipsis; } }
 @media (max-width: 900px) { .biz-switch select { max-width: 160px; } }
 @media (max-width: 480px) {                           /* a phone: the business list gets narrow, nothing goes off screen */
   .biz-switch select { max-width: 112px; padding: 5px 6px; }
@@ -690,7 +691,7 @@ details > summary { cursor: pointer; }
 .nav-search button { position: absolute; right: 4px; display: flex; padding: 5px; border: 0; background: none;
   color: var(--muted); cursor: pointer; box-shadow: none; }
 .nav-search button:hover { color: var(--blue); background: none; }
-@media (max-width: 1100px) {                          /* no room: only the magnifier, it opens the search page */
+@media (max-width: 1499px) {                          /* no room: only the magnifier, it opens the search page */
   .nav-search input { display: none; }
   .nav-search button { position: static; padding: 7px; border: 1px solid var(--line-2); border-radius: var(--r-md);
     background: var(--card); }
@@ -698,3 +699,20 @@ details > summary { cursor: pointer; }
 .search-part h2 { display: flex; align-items: center; gap: 8px; }
 mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; }
 :root[data-theme="dark"] mark { background: #92400e; }
+
+/* Calm client tables (Home "Who to call today", Debts): names as dark text, how late as coloured text (no pills),
+   one outlined WhatsApp pill [RU | KZ] instead of two bright green buttons */
+.people-table .person-name { color: var(--text); font-weight: 600; text-decoration: none; }
+.people-table .person-name:hover { color: var(--blue); text-decoration: underline; }
+.people-table .avatar { width: 32px; height: 32px; font-size: 0.75em; }
+.late { font-weight: 600; }
+.late-bad { color: var(--red-tx); }
+.late-warn { color: var(--amber-tx); }
+.contact { display: flex; align-items: center; gap: 12px; }
+.wa-pill { display: inline-flex; align-items: center; height: 28px; padding-left: 9px; border: 1px solid var(--line-2);
+  border-radius: 999px; background: var(--card); font-size: 0.82em; font-weight: 600; overflow: hidden; }
+.wa-pill svg { color: #22c55e; margin-right: 3px; }
+.wa-pill a { display: flex; align-items: center; height: 100%; padding: 0 9px; color: var(--text); text-decoration: none;
+  transition: background 120ms ease-out, color 120ms ease-out; }
+.wa-pill a + a { border-left: 1px solid var(--line-2); }
+.wa-pill a:hover { background: #25d366; color: #fff; }

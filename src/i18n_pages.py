@@ -624,4 +624,6 @@ PAGES = {
     "Nothing found.": ("Ничего не найдено.", "Ештеңе табылмады."),
     "Stock": ("Остаток", "Қалдық"),
     "Show all {n} →": ("Показать все {n} →", "Барлық {n} көрсету →"),
+    # ----- calmer client tables (Home "Who to call today", Debts) -----
+    "usually every {n} days": ("обычно раз в {n} дн.", "әдетте {n} күнде бір рет"),
 }
