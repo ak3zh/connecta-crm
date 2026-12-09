@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, avatar %}
+{% block title %}{{ tr("Search everywhere") }}{% endblock %}
+{% block content %}
+{% set NAMES = {'clients': 'Clients', 'orders': 'Orders', 'tasks': 'Tasks', 'products': 'Products'} %}
+{% set ICONS = {'clients': 'users', 'orders': 'list', 'tasks': 'check', 'products': 'box'} %}
+<h1>{{ tr("Search everywhere") }}</h1>
+<p class="muted">{{ tr("One search over the business chosen at the top:") }}
+  {% for p in parts %}{{ tr(NAMES[p]) }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+
+<section class="card">
+  <form method="get" action="{{ url_for('search.page') }}" class="toolbar buttons">
+    <label class="search-box" style="flex-basis:460px">{{ icon('search') }}
+      <input type="search" name="q" value="{{ q }}" autofocus aria-label="{{ tr('Search') }}"
+             placeholder="{{ tr('Name, phone, order number, task or barcode') }}"></label>
+    <button class="btn">{{ tr("Search") }}</button>
+  </form>
+  {% if q %}
+    <p class="muted small">{{ tr('Found for "{q}": {n}', q=q, n=total) }}
+      {% for p in parts %} · <a href="#{{ p }}">{{ tr(NAMES[p]) }} {{ found[p].total }}</a>{% endfor %}</p>
+  {% else %}
+    <p class="muted small">{{ tr("Examples:") }} <a href="?q=Aru">Aru</a> · <a href="?q=5001">5001</a> ·
+      <a href="?q=701 000 00 02">701 000 00 02</a> · <a href="?q=Coffee">Coffee</a></p>
+  {% endif %}
+</section>
+
+{% if q %}
+{% for p in parts %}{% set f = found[p] %}
+<section class="card search-part" id="{{ p }}">
+  <h2>{{ icon(ICONS[p], 18) }} {{ tr(NAMES[p]) }} <span class="muted small">{{ f.total }}</span></h2>
+  {% if not f.rows %}
+    <p class="muted">{{ tr("Nothing found.") }}</p>
+  {% elif p == 'clients' %}
+    <table>
+      <tr><th>{{ tr("Client") }}</th><th>{{ tr("Phone") }}</th><th>E-mail</th><th>{{ tr("Manager") }}</th></tr>
+      {% for c in f.rows %}<tr>
+        <td>{{ avatar(c.full_name) }} <a href="{{ url_for('flow.client_card', client_id=c.client_id) }}"><strong>{{ c.full_name|mark(q) }}</strong></a>
+          {% if c.company_name %}<div class="muted small">{{ c.company_name|mark(q) }}</div>{% endif %}</td>
+        <td class="nowrap">{{ c.phone|phone|mark(q) }}</td><td>{{ c.email|mark(q) }}</td><td>{{ c.manager }}</td></tr>{% endfor %}
+    </table>
+  {% elif p == 'orders' %}
+    <table>
+      <tr><th>№</th><th>{{ tr("Client") }}</th><th>{{ tr("Date") }}</th><th>{{ tr("Status") }}</th><th class="num-col">{{ tr("Total") }}</th><th>{{ tr("Manager") }}</th></tr>
+      {% for o in f.rows %}<tr>
+        <td><a href="{{ url_for('order_page', order_id=o.order_id) }}"><strong>#{{ o.order_id|mark(q.lstrip('#')) }}</strong></a></td>
+        <td>{{ o.client|mark(q) }}{% if o.company_name %}<div class="muted small">{{ o.company_name|mark(q) }}</div>{% endif %}</td>
+        <td class="nowrap">{{ o.order_date }}</td><td><span class="status status-{{ o.status }}">{{ tr(o.status) }}</span></td>
+        <td class="num-col">{{ o.total_amount|money }}</td><td>{{ o.manager|mark(q) }}</td></tr>{% endfor %}
+    </table>
+  {% elif p == 'tasks' %}
+    <table>
+      <tr><th>{{ tr("Task") }}</th><th>{{ tr("Client") }}</th><th>{{ tr("Due") }}</th><th>{{ tr("Who") }}</th><th>{{ tr("Status") }}</th></tr>
+      {% for t in f.rows %}<tr>
+        <td>{{ t.title|mark(q) }}</td>
+        <td><a href="{{ url_for('flow.client_card', client_id=t.client_id) }}">{{ t.client|mark(q) }}</a></td>
+        <td class="nowrap">{{ t.due_time }}</td><td>{{ t.manager }}</td>
+        <td><span class="status status-{{ t.status }}">{{ tr(t.status) }}</span></td></tr>{% endfor %}
+    </table>
+  {% else %}
+    <table>
+      <tr><th>{{ tr("Product") }}</th><th>{{ tr("Barcode") }}</th><th class="num-col">{{ tr("Price") }}</th><th class="num-col">{{ tr("Stock") }}</th></tr>
+      {% for r in f.rows %}<tr>
+        <td><a href="{{ url_for('warehouse.dashboard', q=r.product_name) }}"><strong>{{ r.product_name|mark(q) }}</strong></a></td>
+        <td><code>{{ r.barcode|mark(q.replace(' ', '')) }}</code></td>
+        <td class="num-col">{{ r.price|money }}</td><td class="num-col">{{ r.stock_quantity }}</td></tr>{% endfor %}
+    </table>
+  {% endif %}
+  {% if f.total > f.rows|length %}
+    {% set more = {'clients': url_for('flow.clients', q=q), 'orders': url_for('orders'),
+                   'tasks': url_for('tasks.tasks_page', q=q), 'products': url_for('warehouse.dashboard', q=q)} %}
+    <p class="small"><a href="{{ more[p] }}">{{ tr("Show all {n} →", n=f.total) }}</a></p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

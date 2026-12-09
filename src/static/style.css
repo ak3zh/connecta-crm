@@ -681,3 +681,20 @@ details > summary { cursor: pointer; }
 .row-arrow svg { transform: rotate(-90deg); opacity: 0; transition: opacity 120ms ease-out, transform 120ms ease-out; }
 .click-row:hover .row-arrow svg { opacity: 1; transform: rotate(-90deg) translateY(3px); }
 @media (max-width: 700px) { .search-box { flex-basis: 100%; } }
+
+/* Search everywhere in the top menu (features/search.py) */
+.nav-search { position: relative; display: flex; align-items: center; margin: 0; }
+.nav-search input { width: 170px; margin: 0; padding: 6px 34px 6px 12px; font-size: 0.9em; border-radius: var(--r-md);
+  transition: width 0.2s; }
+.nav-search input:focus { width: 230px; }
+.nav-search button { position: absolute; right: 4px; display: flex; padding: 5px; border: 0; background: none;
+  color: var(--muted); cursor: pointer; box-shadow: none; }
+.nav-search button:hover { color: var(--blue); background: none; }
+@media (max-width: 1100px) {                          /* no room: only the magnifier, it opens the search page */
+  .nav-search input { display: none; }
+  .nav-search button { position: static; padding: 7px; border: 1px solid var(--line-2); border-radius: var(--r-md);
+    background: var(--card); }
+}
+.search-part h2 { display: flex; align-items: center; gap: 8px; }
+mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; }
+:root[data-theme="dark"] mark { background: #92400e; }

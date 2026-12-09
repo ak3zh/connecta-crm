@@ -84,6 +84,14 @@
     </div>
 
     <div class="nav-right">
+      {# Search everywhere (features/search.py): clients, orders, tasks, products – only the parts this person may open #}
+      {% if can_open is defined and can_open('search.page') and not is_client_login %}
+      <form class="nav-search" method="get" action="{{ url_for('search.page') }}" role="search">
+        <input type="search" name="q" value="{{ request.args.get('q', '') if request.endpoint == 'search.page' }}"
+               placeholder="{{ tr('Search…') }}" aria-label="{{ tr('Search everywhere') }}">
+        <button type="submit" aria-label="{{ tr('Search everywhere') }}" data-tip="{{ tr('Search everywhere') }}">{{ icon('search', 16) }}</button>
+      </form>
+      {% endif %}
       {# Language: EN / RU / KZ (features/i18n.py) – the same page with ?lang=… #}
       {% if LANGUAGES is defined %}
       {# Language: one small button (like the theme button) that opens the list EN / RU / KZ #}
