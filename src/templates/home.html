@@ -63,7 +63,8 @@
 
 <div class="two-cols home-grid">
   <section class="card">
-    <h2>{{ icon('chart') }} {{ tr('Orders by status') }}</h2>
+    <div class="card-head"><h2>{{ icon('chart') }} {{ tr('Orders by status') }}</h2>
+      {% if can_open is not defined or can_open('dashboard.page') %}<a class="btn btn-small btn-outline" href="{{ url_for('dashboard.page') }}">{{ tr('All charts →') }}</a>{% endif %}</div>
     <div class="bars">
       {% for s in by_status %}
         <div class="bar-row">

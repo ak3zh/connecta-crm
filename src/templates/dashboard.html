@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}{{ tr('Analytics') }}{% endblock %}
+{% block content %}
+
+{# ----- small pieces of the SVG charts (the numbers come from features/dashboard.py) ----- #}
+{% macro grid(chart) -%}
+  {% set left = chart.left or LEFT %}
+  {% for y, label in chart.ticks %}
+    <line class="viz-grid" x1="{{ left }}" x2="{{ chart.w - RIGHT }}" y1="{{ y }}" y2="{{ y }}"/>
+    <text class="viz-tick" x="{{ left - 8 }}" y="{{ y + 4 }}" text-anchor="end">{{ label }}</text>
+  {% endfor %}
+  <line class="viz-axis" x1="{{ left }}" x2="{{ chart.w - RIGHT }}" y1="{{ chart.base }}" y2="{{ chart.base }}"/>
+{%- endmacro %}
+
+{% macro columns(chart, name) -%}
+  <svg class="viz-svg" viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="{{ name }}">
+    {{ grid(chart) }}
+    {% set every = 1 if chart.bars|length <= 7 else 2 %}
+    {% for b in chart.bars %}
+      {% if b.path %}<path class="viz-bar" d="{{ b.path }}" data-i="{{ loop.index0 }}"/>{% endif %}
+      {% if loop.index0 % every == 0 or loop.last %}
+        <text class="viz-tick" x="{{ b.cx }}" y="{{ chart.h - 8 }}" text-anchor="middle">{{ b.label.split(' ')[0] }}</text>{% endif %}
+      {% if loop.index0 == chart.best %}
+        <text class="viz-value" x="{{ b.cx }}" y="{{ b.top - 6 }}" text-anchor="middle">{{ b.value }}</text>{% endif %}
+    {% endfor %}
+    {% for b in chart.bars %}
+      <rect class="viz-hit" x="{{ b.hx }}" y="0" width="{{ b.hw }}" height="{{ chart.base }}" tabindex="0" data-i="{{ loop.index0 }}"
+            data-viz-label="{{ b.label }}" data-viz-value="{{ b.value }}" data-viz-extra="{{ b.extra }}"/>
+    {% endfor %}
+  </svg>
+{%- endmacro %}
+
+{% macro split_bar(parts, name) -%}
+  {% if parts %}
+  <div class="viz-split" role="img" aria-label="{{ name }}: {% for p in parts %}{{ p.name }} {{ '%.0f'|format(p.share) }}%{{ ', ' if not loop.last }}{% endfor %}">
+    {% for p in parts %}
+      <div class="viz-part s{{ p.slot }}" style="flex: {{ p.share }} 1 0" tabindex="0"
+           data-viz-label="{{ p.name }}" data-viz-value="{{ '%.0f'|format(p.share) }} %" data-viz-extra="{{ p.extra or '' }}">
+        {% if p.share >= 12 %}<span>{{ '%.0f'|format(p.share) }}%</span>{% endif %}</div>
+    {% endfor %}
+  </div>
+  <ul class="viz-legend">
+    {% for p in parts %}<li><i class="s{{ p.slot }}"></i>{{ p.name }}</li>{% endfor %}
+  </ul>
+  {% else %}
+    <p class="muted">{{ tr('No data in this period.') }}</p>
+  {% endif %}
+{%- endmacro %}
+
+<h1>{{ icon('chart', 26) }} {{ tr('Analytics') }}</h1>
+<p class="muted">{{ tr('Sales, clients, products and payments of this business for {first} – {last}. Cancelled orders are not counted.', first=first_name, last=last_name) }}</p>
+{% include "_report_tabs.html" %}
+
+{# Filter: one row above all the charts – every number below uses the same months #}
+<nav class="tabs viz-period" aria-label="{{ tr('Period') }}">
+  {% for p in periods %}<a href="{{ url_for('dashboard.page', months=p) }}" class="{{ 'active' if p == n }}">{{ tr('{n} months', n=p) }}</a>{% endfor %}
+</nav>
+
+<div class="viz">
+  {# 4 numbers and the change against the months just before #}
+  <div class="viz-tiles">
+    {% for t in tiles %}
+      <div class="card viz-tile">
+        <div class="viz-tile-label">{{ tr(t.label) }}</div>
+        <div class="viz-tile-value">{{ t.value|money if t.money else t.value }}</div>
+        {% if t.change is not none %}
+          <div class="viz-delta {{ 'up' if t.change >= 0 else 'down' }}">{{ '▲' if t.change >= 0 else '▼' }} {{ t.change|abs }} %
+            <span class="muted">{{ tr('vs the {n} months before', n=n) }}</span></div>
+        {% else %}<div class="viz-delta muted">{{ tr('nothing to compare with') }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  {# Revenue by month: a line with a light area; the last month is labelled, the rest is in the readout and the table #}
+  {% set c = revenue_chart %}
+  <section class="card viz-card">
+    <h2>{{ tr('Revenue by month') }}</h2>
+    <svg class="viz-svg" viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="{{ tr('Revenue by month') }}">
+      {{ grid(c) }}
+      <path class="viz-area" d="{{ c.area }}"/>
+      <path class="viz-line" d="{{ c.line }}"/>
+      <line class="viz-cross" x1="0" x2="0" y1="{{ 14 }}" y2="{{ c.base }}"/>
+      {% set every = 1 if c.labels|length <= 7 else 2 %}
+      {% for x, label in c.labels %}
+        {% if loop.index0 % every == 0 or loop.last %}<text class="viz-tick" x="{{ x }}" y="{{ H - 8 }}" text-anchor="middle">{{ label }}</text>{% endif %}
+      {% endfor %}
+      {% for x, y in c.points %}<circle class="viz-dot" cx="{{ x }}" cy="{{ y }}" r="4" data-i="{{ loop.index0 }}"/>{% endfor %}
+      {% if c.end %}<text class="viz-value" x="{{ c.end[0] - 8 }}" y="{{ c.end[1] - 10 }}" text-anchor="end">{{ c.hits[-1].value }}</text>{% endif %}
+      {% for h in c.hits %}
+        <rect class="viz-hit" x="{{ h.x }}" y="0" width="{{ h.w }}" height="{{ c.base }}" tabindex="0" data-i="{{ loop.index0 }}" data-cx="{{ h.cx }}"
+              data-viz-label="{{ h.label }}" data-viz-value="{{ h.value }}" data-viz-extra="{{ h.extra }}"/>
+      {% endfor %}
+    </svg>
+    <details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
+      <table><tr><th>{{ tr('Month') }}</th><th class="num-col">{{ tr('Revenue') }}</th><th class="num-col">{{ tr('Orders') }}</th><th class="num-col">{{ tr('New clients') }}</th></tr>
+        {% for month, money, orders, new in table %}<tr><td>{{ month }}</td><td class="num-col">{{ money|money }}</td><td class="num-col">{{ orders }}</td><td class="num-col">{{ new }}</td></tr>{% endfor %}
+      </table></details>
+  </section>
+
+  <div class="viz-grid2">
+    <section class="card viz-card">
+      <h2>{{ tr('New clients by month') }}</h2>
+      {{ columns(clients_chart, tr('New clients by month')) }}
+    </section>
+
+    <section class="card viz-card">
+      <h2>{{ tr('Orders by day of the week') }}</h2>
+      {{ columns(days_chart, tr('Orders by day of the week')) }}
+      <details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
+        <table>{% for day, v in by_day %}<tr><td>{{ day }}</td><td class="num-col">{{ v }}</td></tr>{% endfor %}</table></details>
+    </section>
+
+    <section class="card viz-card">
+      <h2>{{ tr('Top 5 products by revenue') }}</h2>
+      {% if top %}
+        <div class="viz-hbars">
+          {% for name, money in top %}
+            <div class="viz-hrow" tabindex="0" data-viz-label="{{ name }}" data-viz-value="{{ money|money }}" data-viz-extra="">
+              <span class="viz-hname">{{ name }}</span>
+              <span class="viz-htrack"><span class="viz-hbar" style="width: {{ (72 * money / top_max)|round(1) }}%"></span>
+                <span class="viz-hval">{{ money|money }}</span></span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}<p class="muted">{{ tr('No data in this period.') }}</p>{% endif %}
+    </section>
+
+    <section class="card viz-card">
+      <h2>{{ tr('How clients pay') }}</h2>
+      <p class="muted small">{{ tr('Payments received in this period, by method.') }}</p>
+      {{ split_bar(pay_split, tr('How clients pay')) }}
+      {% if pay_split %}<details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
+        <table>{% for p in pay_split %}<tr><td>{{ p.name }}</td><td class="num-col">{{ p.value|money }}</td><td class="num-col">{{ '%.0f'|format(p.share) }} %</td></tr>{% endfor %}</table></details>{% endif %}
+
+      <h2 class="viz-second">{{ tr('New and returning buyers') }}</h2>
+      <p class="muted small">{{ tr('{n} clients bought in this period.', n=buyers) }}</p>
+      {{ split_bar(buyer_split, tr('New and returning buyers')) }}
+      {% if buyer_split %}<details class="viz-table"><summary>{{ tr('Show as a table') }}</summary>
+        <table>{% for p in buyer_split %}<tr><td>{{ p.name }}</td><td class="num-col">{{ p.value }}</td><td class="num-col">{{ '%.0f'|format(p.share) }} %</td></tr>{% endfor %}</table></details>{% endif %}
+    </section>
+  </div>
+  <div class="viz viz-tip" hidden><strong></strong><span></span><small></small></div>
+</div>
+{% endblock %}

@@ -740,3 +740,77 @@ mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; 
 .topnav.tight-5 .nav-links > a .icon, .topnav.tight-5 .nav-more summary .icon:first-child { display: inline; }
 .topnav.tight-5 .nav-right { order: 1; }
 .topnav.tight-5 .nav-menu { position: static; box-shadow: none; margin: 4px 0 0 18px; }
+
+/* ===== Analytics (/analytics, features/dashboard.py): SVG charts drawn on the server =====
+   Colours: the validated chart palette (blue, orange, aqua, yellow), its own steps for the dark theme.
+   Text never takes the series colour; gridlines are hairlines; the data is the only loud thing. */
+.viz { --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-surface: var(--card);
+  --viz-grid: #e7e7e7; --viz-axis: #c2c2c2; --viz-ink: var(--text); --viz-ink-2: var(--muted);
+  --viz-good: #006c10; --viz-bad: #dc3c3d; }
+:root[data-theme="dark"] .viz { --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05;
+  --viz-grid: #1f2a44; --viz-axis: #33415f; --viz-good: #53c556; --viz-bad: #eb6263; }
+.viz-period { margin: 4px 0 14px; }
+.viz-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.viz-tile { margin: 0; padding: 16px 18px; }
+.viz-tile-label { color: var(--viz-ink-2); font-size: 0.9em; }
+.viz-tile-value { font-size: 1.7em; font-weight: 650; margin: 2px 0 4px; color: var(--viz-ink); }
+.viz-delta { font-size: 0.85em; font-weight: 600; }
+.viz-delta.up { color: var(--viz-good); }
+.viz-delta.down { color: var(--viz-bad); }
+.viz-delta .muted { font-weight: 400; }
+.viz-card h2 { margin-bottom: 8px; }
+.viz-card .viz-second { margin-top: 26px; }
+.viz-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.viz-grid2 .card { margin: 0; }
+.viz-svg { display: block; width: 100%; height: auto; overflow: visible; font-variant-numeric: tabular-nums; }
+.viz-grid { stroke: var(--viz-grid); stroke-width: 1; }
+.viz-axis { stroke: var(--viz-axis); stroke-width: 1; }
+.viz-tick { fill: var(--viz-ink-2); font-size: 11px; }
+.viz-value { fill: var(--viz-ink); font-size: 12px; font-weight: 650; }
+.viz-line { fill: none; stroke: var(--viz-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz-area { fill: var(--viz-1); opacity: 0.1; }
+.viz-dot { fill: var(--viz-1); stroke: var(--viz-surface); stroke-width: 2; }
+.viz-dot.on { r: 6; }
+.viz-bar { fill: var(--viz-1); transition: opacity 120ms ease-out; }
+.viz-bar.on { opacity: 0.75; }
+.viz-cross { stroke: var(--viz-axis); stroke-width: 1; visibility: hidden; }
+.viz-cross.on { visibility: visible; }
+.viz-hit { fill: transparent; cursor: default; outline: none; }
+.viz-hit:focus-visible { stroke: var(--blue); stroke-width: 1; }
+/* Top products: thin bars (12px), square at the start, 4px round end, the value at the tip */
+.viz-hbars { display: grid; gap: 12px; }
+.viz-hrow { display: grid; grid-template-columns: minmax(0, 38%) 1fr; align-items: center; gap: 12px; }
+.viz-hname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-htrack { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.viz-hbar { height: 12px; min-width: 2px; background: var(--viz-1); border-radius: 0 4px 4px 0; flex: none; }
+.viz-hval { font-size: 0.85em; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.viz-hrow:hover .viz-hbar, .viz-hrow:focus .viz-hbar { opacity: 0.8; }
+/* One bar split into parts (28px): a 2px surface gap between parts, the share printed inside when it fits */
+.viz-split { display: flex; gap: 2px; height: 28px; margin: 6px 0 10px; }
+.viz-part { display: flex; align-items: center; min-width: 3px; border-radius: 4px; color: #fff;
+  font-size: 0.82em; font-weight: 650; overflow: visible; outline: none; }
+.viz-part:focus-visible { box-shadow: 0 0 0 2px var(--blue); }
+.viz-part span { padding: 0 8px; white-space: nowrap; }
+.viz-part.s1, .viz-legend .s1 { background: var(--viz-1); }
+.viz-part.s2, .viz-legend .s2 { background: var(--viz-2); }
+.viz-part.s3, .viz-legend .s3 { background: var(--viz-3); }
+.viz-part.s4, .viz-legend .s4 { background: var(--viz-4); }
+.viz-part.s4 { color: #0b0b0b; }                         /* dark text on the yellow part */
+.viz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 0.9em; color: var(--viz-ink-2); }
+.viz-legend li { display: flex; align-items: center; gap: 6px; }
+.viz-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.viz-table { margin-top: 10px; font-size: 0.9em; }
+.viz-table summary { cursor: pointer; color: var(--viz-ink-2); }
+.viz-table table { margin-top: 8px; }
+/* The hover readout: the value first (strong), the name after it */
+.viz-tip { position: fixed; z-index: 50; pointer-events: none; display: grid; gap: 1px; padding: 8px 10px; min-width: 120px;
+  border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line-2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 0.85em; }
+.viz-tip strong { font-size: 1.1em; color: var(--viz-ink); }
+.viz-tip span { color: var(--viz-ink); }
+.viz-tip small { color: var(--viz-ink-2); }
+.viz-tip small:empty { display: none; }
+@media (max-width: 900px) {
+  .viz-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .viz-grid2 { grid-template-columns: 1fr; }
+}

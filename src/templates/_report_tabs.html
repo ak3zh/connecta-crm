@@ -1,5 +1,5 @@
-{# Tabs of the reports of the owner: Sales / ABC analysis / Profit / For the accountant (keeps the chosen months) #}
-{% set report_tabs = [('reports.sales', 'Sales report'), ('analytics.abc', 'ABC analysis'), ('analytics.profit', 'Profit'),
+{# Tabs of the reports of the owner: Analytics (charts) / Sales / ABC analysis / Profit / For the accountant (keeps the chosen months) #}
+{% set report_tabs = [('dashboard.page', 'Analytics'), ('reports.sales', 'Sales report'), ('analytics.abc', 'ABC analysis'), ('analytics.profit', 'Profit'),
                       ('analytics.accounting', 'For the accountant')] %}
 <nav class="tabs report-tabs" aria-label="{{ tr('Reports') }}">
   {% for endpoint, label in report_tabs if can_open is not defined or can_open(endpoint) %}

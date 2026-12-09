@@ -172,3 +172,48 @@ document.querySelectorAll("tr[data-href]").forEach((row) => {
   window.addEventListener("resize", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
+
+// 10. Analytics charts (templates/dashboard.html): one readout for every bar, month, product and part.
+//     The texts come from data-viz-* attributes and go in with textContent (never as HTML).
+(function vizReadout() {
+  const root = document.querySelector(".viz");
+  const tip = root && root.querySelector(".viz-tip");
+  if (!tip) return;
+  document.body.appendChild(tip);                   // "fixed" must be relative to the window, not to an animated card
+  const [value, label, extra] = [tip.querySelector("strong"), tip.querySelector("span"), tip.querySelector("small")];
+  const marks = (target, on) => {
+    const svg = target.closest("svg");
+    if (!svg) return;
+    svg.querySelectorAll(`[data-i="${target.dataset.i}"]:not(.viz-hit)`).forEach((m) => m.classList.toggle("on", on));
+    const cross = svg.querySelector(".viz-cross");
+    if (cross && target.dataset.cx) {
+      cross.setAttribute("x1", target.dataset.cx);
+      cross.setAttribute("x2", target.dataset.cx);
+      cross.classList.toggle("on", on);
+    }
+  };
+  const place = (x, y) => {
+    const box = tip.getBoundingClientRect();
+    tip.style.left = Math.min(x + 14, window.innerWidth - box.width - 8) + "px";
+    tip.style.top = Math.max(8, y - box.height - 12) + "px";
+  };
+  const show = (target, x, y) => {
+    value.textContent = target.dataset.vizValue;
+    label.textContent = target.dataset.vizLabel;
+    extra.textContent = target.dataset.vizExtra || "";
+    tip.hidden = false;
+    marks(target, true);
+    place(x, y);
+  };
+  const hide = (target) => { tip.hidden = true; if (target) marks(target, false); };
+  window.addEventListener("scroll", () => {          // the page moved under the pointer: the readout goes away
+    tip.hidden = true;
+    root.querySelectorAll(".on").forEach((m) => m.classList.remove("on"));
+  }, { passive: true });
+  root.querySelectorAll("[data-viz-value]").forEach((target) => {
+    target.addEventListener("pointermove", (e) => show(target, e.clientX, e.clientY));
+    target.addEventListener("pointerleave", () => hide(target));
+    target.addEventListener("focus", () => { const r = target.getBoundingClientRect(); show(target, r.left + r.width / 2, r.top); });
+    target.addEventListener("blur", () => hide(target));
+  });
+})();
