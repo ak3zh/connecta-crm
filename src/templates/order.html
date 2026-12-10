@@ -12,7 +12,6 @@
 {% for h in history %}{% set _ = dates.update({h.new_status: h.changed_at}) %}{% endfor %}
 <section class="card">{{ steps(order.status, dates) }}</section>
 
-<div class="two-cols">
   <section class="card">
     <h2>{{ tr('Order details') }}</h2>
     <dl class="details">
@@ -108,27 +107,64 @@
     {% endif %}
   </section>
 
-  <section class="card connected">
-    <h2>{{ tr('Connected records (foreign keys)') }}</h2>
-    {# Each row: FK in ORDERS  →  PK in the other table #}
-    {% for fk_col, table, pk_col, value, name in [('client_id', 'clients', 'client_id', order.client_id, order.client),
-                                                  ('user_id', 'users', 'user_id', order.user_id, order.manager)] %}
-      <div class="fk-row">
-        <div class="node">
-          <span class="node-title">orders</span>
-          <code class="fk">{{ fk_col }} = {{ value }}</code>
-          <span class="badge fk">FK</span>
-        </div>
-        <span class="arrow">→</span>
-        <div class="node">
-          <span class="node-title">{{ table }}</span>
-          <code class="pk">{{ pk_col }} = {{ value }}</code>
-          <span><span class="badge pk">PK</span> <strong>{{ name }}</strong></span>
-        </div>
-      </div>
-    {% endfor %}
-  </section>
-</div>
+{# Discount simulator (static/deal_sim.js): only a preview for staff, nothing is saved. A client never sees the cost. #}
+{% if order.status != 'Cancelled' and (can_open is not defined or can_open('change_status')) %}
+<form class="card deal-sim" id="discount" data-deal-sim hidden novalidate
+      data-msg-price="{{ tr('Type a price above 0.') }}"
+      data-msg-cost="{{ tr('Type the cost: 0 or more.') }}"
+      data-msg-min="{{ tr('Type the minimum profit: 0 or more.') }}"
+      data-msg-pct="{{ tr('A discount from 0 to 100%.') }}"
+      data-msg-fix="{{ tr('Fix the fields marked in red.') }}"
+      data-msg-never="{{ tr('Even with no discount the profit is below the minimum.') }}"
+      data-msg-short="{{ tr('{sum} short of the minimum profit.') }}"
+      data-msg-ok="{{ tr('The profit is not below the minimum.') }}">
+  <div class="card-head">
+    <h2>{{ tr('Discount simulator') }}</h2>
+    <span class="muted small">{{ tr('Only a preview: the order and its total do not change.') }}</span>
+  </div>
+
+  <div class="sim-fields">
+    <label>{{ tr('Price before the discount, ₸') }}
+      <input data-sim="price" inputmode="decimal" autocomplete="off" aria-describedby="sim-price-note sim-price-err"
+             value="{{ ('%.2f' % order.total_amount).rstrip('0').rstrip('.') }}">
+      <span class="sim-note muted small" id="sim-price-note">{{ tr('From the order total.') }}</span>
+      <span class="sim-error" id="sim-price-err" data-sim-error="price" hidden></span>
+    </label>
+    <label>{{ tr('Cost, ₸') }}
+      <input data-sim="cost" inputmode="decimal" autocomplete="off" aria-describedby="sim-cost-note sim-cost-err"
+             value="{{ ('%.2f' % deal_cost).rstrip('0').rstrip('.') if deal_cost is not none else '' }}"
+             {% if deal_cost is none %}placeholder="{{ tr('Type it by hand') }}"{% endif %}>
+      <span class="sim-note muted small" id="sim-cost-note">{% if deal_cost is not none %}{{ tr('From the products: quantity × cost price.') }}{% elif no_cost %}{{ tr('Products without a cost price in the order: {n}. Type the cost by hand.', n=no_cost) }}{% else %}{{ tr('No cost price in the products: type the cost by hand.') }}{% endif %}</span>
+      <span class="sim-error" id="sim-cost-err" data-sim-error="cost" hidden></span>
+    </label>
+    <label>{{ tr('Minimum profit, ₸') }}
+      <input data-sim="min" inputmode="decimal" autocomplete="off" aria-describedby="sim-min-note sim-min-err">
+      <span class="sim-note muted small" id="sim-min-note">{{ tr('Remembered in this browser.') }}</span>
+      <span class="sim-error" id="sim-min-err" data-sim-error="min" hidden></span>
+    </label>
+  </div>
+
+  <div class="sim-discount">
+    <label for="sim-pct">{{ tr('Discount, %') }}</label>
+    <div class="sim-slider">
+      <input type="range" data-sim="range" min="0" max="100" step="0.1" value="0" aria-label="{{ tr('Discount, %') }}">
+      <div class="sim-zone" data-sim="zone" aria-hidden="true"></div>
+      <div class="sim-scale muted small" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+    </div>
+    <input id="sim-pct" data-sim="pct" class="sim-pct" inputmode="decimal" autocomplete="off" value="0" aria-describedby="sim-pct-err">
+    <button type="button" class="btn btn-small btn-outline" data-sim="use-max">{{ tr('Set the maximum') }}</button>
+    <span class="sim-error" id="sim-pct-err" data-sim-error="pct" hidden></span>
+  </div>
+
+  <div class="sim-result" data-sim="result">
+    <div class="sim-tile"><span class="muted small">{{ tr('Final price') }}</span><output data-sim="final">–</output></div>
+    <div class="sim-tile"><span class="muted small">{{ tr('Profit') }}</span><output data-sim="profit">–</output></div>
+    <div class="sim-tile"><span class="muted small">{{ tr('Maximum allowed discount') }}</span><output data-sim="max">–</output></div>
+    <p class="sim-status" data-sim="status" role="status" aria-live="polite"></p>
+  </div>
+</form>
+<script src="{{ url_for('static', filename='deal_sim.js') }}" defer></script>
+{% endif %}
 
 <section class="card">
   <h2>{{ tr('Order lines') }}</h2>

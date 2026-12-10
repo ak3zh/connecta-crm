@@ -305,6 +305,7 @@ def order_page(order_id):
     payments = conn.execute(PAYMENTS_SQL, (order_id,)).fetchall()
     paid, owed = db.money_of(conn, order_id)
     vat = db.vat_in(order["total_amount"]) if db.is_vat_payer(conn, db.business_id()) else None
+    deal_cost, no_cost = order_cost(conn, order_id)
     conn.close()
     # Made for Kazakhstan (kz.py): WhatsApp texts in Russian and Kazakh, the sum in words, a demo Kaspi QR
     messages = {lang: kz.wa_link(order["phone"], kz.order_message(lang, order["status"], order["client"], order_id,
@@ -317,8 +318,24 @@ def order_page(order_id):
     return render_template("order.html", order=order, lines=lines, history=history,
                            next_status=NEXT_STATUS[order["status"]], messages=messages, words=words, qr=qr,
                            payments=payments, paid=paid, owed=owed, can_pay=can_pay, methods=db.PAYMENT_METHODS,
-                           vat=vat, vat_rate=db.VAT_RATE,
+                           vat=vat, vat_rate=db.VAT_RATE, deal_cost=deal_cost, no_cost=no_cost,
                            today=date.today().isoformat())
+
+
+def order_cost(conn, order_id):
+    """The cost of one order for the discount simulator: (sum of quantity × PRODUCTS.cost_price, lines without a cost).
+    If any line has no cost price, the sum is None: the manager types the cost by hand.
+    An old database without cost_price: (None, 0). Called last, so a failed query breaks nothing after it."""
+    try:
+        rows = conn.execute("SELECT oi.quantity, p.cost_price FROM order_items oi "
+                            "JOIN products p ON oi.product_id = p.product_id WHERE oi.order_id = ?",
+                            (order_id,)).fetchall()
+    except Exception:                                # noqa: BLE001 – a database made before PURCHASES
+        return None, 0
+    missing = sum(1 for r in rows if r["cost_price"] is None)
+    if missing or not rows:
+        return None, missing
+    return round(sum(r["quantity"] * float(r["cost_price"]) for r in rows), 2), 0
 
 
 # Payments of one order (client debts); LEFT JOIN: user_id NULL = demo mode

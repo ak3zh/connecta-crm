@@ -841,3 +841,43 @@ mark { background: #fde68a; color: inherit; padding: 0 1px; border-radius: 3px; 
   .viz-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .viz-grid2 { grid-template-columns: 1fr; }
 }
+
+/* ===== Discount simulator on the order card (templates/order.html, static/deal_sim.js) ===== */
+.deal-sim[hidden] { display: none; }
+.sim-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; }
+.sim-fields label { margin: 0; }
+.sim-note { display: block; margin-top: 4px; font-weight: 400; }
+.sim-error { display: block; margin-top: 4px; color: var(--red-tx); font-size: 0.9em; font-weight: 500; }
+.sim-error[hidden] { display: none; }
+.deal-sim input[aria-invalid="true"] { border-color: var(--red-bd); background: var(--red-bg); }
+.sim-discount { display: grid; grid-template-columns: auto minmax(0, 1fr) 96px auto; gap: 6px 14px; align-items: center; margin-top: 18px; }
+.sim-discount > label { margin: 0; }
+.sim-discount .sim-error { grid-column: 1 / -1; }
+.sim-pct { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.sim-slider { position: relative; padding-top: 4px; }
+.deal-sim input[type="range"] {
+  width: 100%; margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; accent-color: var(--blue);
+}
+/* green = allowed discount, red = profit below the minimum */
+.sim-zone {
+  height: 6px; border-radius: 999px; margin-top: 2px;
+  background: linear-gradient(90deg, var(--green-bd) 0 var(--sim-max, 0%), var(--red-bd) var(--sim-max, 0%) 100%);
+}
+.sim-scale { display: flex; justify-content: space-between; margin-top: 2px; }
+.sim-result {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; margin-top: 18px;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); transition: background 150ms, border-color 150ms;
+}
+.sim-tile { display: flex; flex-direction: column; gap: 2px; }
+.sim-tile output { font-size: 1.35em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sim-status { grid-column: 1 / -1; margin: 0; font-weight: 600; }
+.sim-result.sim-good { border-color: var(--green-bd); background: var(--green-bg); }
+.sim-result.sim-good .sim-status { color: var(--green-tx); }
+.sim-result.sim-bad { border-color: var(--red-bd); background: var(--red-bg); }
+.sim-result.sim-bad .sim-status, .sim-result.sim-bad output[data-sim="profit"] { color: var(--red-tx); }
+@media (max-width: 700px) {
+  .sim-fields, .sim-result { grid-template-columns: 1fr; }
+  .sim-discount { grid-template-columns: 1fr 96px; }
+  .sim-discount > label, .sim-slider { grid-column: 1 / -1; }
+  .sim-discount { grid-template-columns: 96px auto; justify-content: start; }
+}
