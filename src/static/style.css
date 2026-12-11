@@ -158,6 +158,16 @@ html.spotlight-on body::before { opacity: 1; }
 .nav-team .label-small { margin: 2px 0 8px; }
 .nav-team-person { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 0.9em; white-space: nowrap; }
 .nav-team-person .avatar { width: 26px; height: 26px; font-size: 0.7em; }
+/* A drop-down menu (wide screens) is never taller than the window: the pages go in 2 columns,
+   the team in 3, and if it is still too tall the menu scrolls inside */
+@media (min-width: 1081px) {
+  .topnav:not(.tight-5) .nav-menu {
+    display: grid; grid-template-columns: repeat(2, minmax(210px, 1fr)); column-gap: 4px; width: max-content;
+    max-height: calc(100vh - 110px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .topnav:not(.tight-5) .nav-team { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto); column-gap: 18px; }
+  .topnav:not(.tight-5) .nav-team .label-small { grid-column: 1 / -1; }
+}
 
 /* Language: a small button EN ▾ that opens the list of languages */
 .lang-switch > summary {
