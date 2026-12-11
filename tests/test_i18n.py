@@ -119,3 +119,9 @@ def test_hero_and_more_menu_in_three_languages(client):
         assert hero in page, lang
         summary = page[page.index('<details class="nav-more'):][:600] if '<details class="nav-more' in page else page
         assert f"{menu} " in summary and "Команда <" not in summary, lang
+
+
+def test_static_files_have_a_version(client):
+    """style.css and app.js get ?v=...: after an update the browser does not keep an old copy."""
+    page = client.get("/login").get_data(as_text=True)
+    assert "/static/style.css?v=" in page and "/static/app.js?v=" in page

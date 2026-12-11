@@ -27,6 +27,17 @@ app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 # and only over https when the site runs on https (SITE_URL=https://... in .env).
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.environ.get("SITE_URL", "").startswith("https://"))
+
+
+@app.url_defaults
+def static_version(endpoint, values):
+    """style.css, app.js ... get ?v=<time the file changed>: after an update the browser loads the new
+    file at once, instead of an old copy it saved (the hosting sends static files with no cache rules)."""
+    if endpoint == "static" and "filename" in values and "v" not in values:
+        try:
+            values["v"] = int(os.path.getmtime(os.path.join(app.static_folder, values["filename"])))
+        except OSError:
+            pass
 # Real site: every page needs a login (features/access.py). For a class demo without login: DEMO_MODE=1 bash run.sh
 app.config["DEMO_MODE"] = os.environ.get("DEMO_MODE") == "1"
 # The site on the internet (SITE_URL=https://...): the owner changed the sample passwords there,
