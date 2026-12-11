@@ -26,6 +26,7 @@ WORDS = {
     "Tables": ("Таблицы", "Кестелер"),
     "Database": ("База данных", "Дерекқор"),
     "Team": ("Команда", "Команда"),
+    "More": ("Ещё", "Тағы"),               # the menu with the team pages (base.html)
     "Project team": ("Команда проекта", "Жоба командасы"),
     "My orders": ("Мои заказы", "Менің тапсырыстарым"),
     "Audit": ("Аудит", "Аудит"),
@@ -64,7 +65,7 @@ WORDS = {
     "Reset demo data": ("Сбросить демо-данные", "Демо деректерді қайта құру"),
     # home
     "hero_before": ("CRM для ", ""),
-    "hero_grad": ("малого бизнеса", "Шағын бизнеске"),
+    "hero_grad": ("начинающего бизнеса", "Жаңа бастаған бизнеске"),
     "hero_after": ("", " арналған CRM"),
     "Clients, products, orders and tasks in one database.": (
         "Клиенты, товары, заказы и задачи в одной базе данных.",
@@ -403,7 +404,7 @@ def translate(text, **values):
     if lang != "en" and text in WORDS:
         text = WORDS[text][0 if lang == "ru" else 1]
     elif lang == "en" and text.startswith("hero_"):
-        text = {"hero_before": "A CRM for a ", "hero_grad": "small business", "hero_after": ""}[text]
+        text = {"hero_before": "A CRM for a ", "hero_grad": "new business", "hero_after": ""}[text]
     if "<" in text:                                   # our own texts with <strong> / <code>: shown as HTML,
         return Markup(text).format(**values)          # but a value from the database is escaped (no <script>)
     return text.format(**values) if values else text  # plain text: Jinja escapes it on the page

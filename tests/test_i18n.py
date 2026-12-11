@@ -94,7 +94,7 @@ def test_values_in_a_text_are_escaped(client):
 
 def test_english_fallback_without_i18n():
     """app.py has its own tr(): if features/i18n.py is missing, the pages still show English."""
-    assert crm_app.english("hero_grad") == "small business"
+    assert crm_app.english("hero_grad") == "new business"
     assert crm_app.english("Hello {name}", name="Aru") == "Hello Aru"
 
 
@@ -108,3 +108,14 @@ def test_public_site_does_not_show_the_demo_password(client, monkeypatch):
         html = page(client, url)
         assert 'type="password"' in html                               # the page itself is there
         assert "demo1234" not in html
+
+
+def test_hero_and_more_menu_in_three_languages(client):
+    """The home title says "a new business" and the menu with the team pages is called "More"."""
+    for lang, hero, menu in (("en", 'A CRM for a <span class="grad">new business</span>', "More"),
+                             ("ru", 'CRM для <span class="grad">начинающего бизнеса</span>', "Ещё"),
+                             ("kk", '<span class="grad">Жаңа бастаған бизнеске</span> арналған CRM', "Тағы")):
+        page = client.get(f"/?lang={lang}").get_data(as_text=True)
+        assert hero in page, lang
+        summary = page[page.index('<details class="nav-more'):][:600] if '<details class="nav-more' in page else page
+        assert f"{menu} " in summary and "Команда <" not in summary, lang

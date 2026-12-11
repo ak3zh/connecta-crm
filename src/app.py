@@ -548,7 +548,7 @@ def reset():
 # So each person only adds NEW files and nobody overwrites app.py.
 
 # Languages: features/i18n.py replaces this tr() with the real translation. Without that file every text stays English.
-HERO = {"hero_before": "A CRM for a ", "hero_grad": "small business", "hero_after": ""}
+HERO = {"hero_before": "A CRM for a ", "hero_grad": "new business", "hero_after": ""}
 
 
 def english(text, **values):
